@@ -99,11 +99,11 @@ export function AudioToolsDialog({
   };
 
   const size = formatMb(sizeBytes);
-  const tooltip = joinClauses([
-    t("audioTools.title"),
-    phase === "failed" ? error : t("audioTools.downloading"),
-    phase === "downloading" && pct > 0 ? `${Math.round(pct)}%` : "",
-  ]);
+  const tooltip = joinClauses(
+    phase === "downloading"
+      ? [t("audioTools.downloading"), pct > 0 ? `${Math.round(pct)}%` : ""]
+      : [t("audioTools.title"), phase === "failed" ? error : t("audioTools.downloading")],
+  );
 
   return (
     <DockableModal
@@ -129,7 +129,7 @@ export function AudioToolsDialog({
           <div className="mb-5"><ErrorNote feature="download" text={error} compact /></div>
         ) : phase !== "downloading" ? (
           <p className="text-[13px] text-[var(--help)] m-0 mb-5 leading-relaxed">
-            {phase === "done" ? t("audioTools.done") : t("audioTools.desc", { v0: size })}
+            {phase === "done" ? t("audioTools.done") : t("audioTools.desc")}
           </p>
         ) : null}
 

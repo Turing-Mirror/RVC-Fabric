@@ -520,7 +520,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
     return <>
       {(err || jobs.error) && <Warn className="mb-4"><ErrorNote text={err || jobs.error} feature="store" /></Warn>}
       {model ? <VoiceCard {...cardProps(model)} detail />
-        : !err && <p className="text-[13px] text-[var(--help)]">{t(loading ? "s.f950213ab7" : "publication.noMatchingModels")}</p>}
+        : !err && <p className="text-[13px] text-[var(--help)]">{t(loading ? "s.f950213ab7" : "store.voiceNotFound")}</p>}
     </>;
   }
 
@@ -587,12 +587,12 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
             options={[
               { id: "", label: t("store.allSeries") },
               ...seriesGroups.flatMap((node) => [
-                { id: node.key, label: `${node.label} (${node.voices.length})` },
+                { id: node.key, label: t("s.labelWithDetail", { v0: node.label, v1: String(node.voices.length) }) },
                 ...node.groups
                   .filter((g) => g.label)
                   .map((g) => ({
                     id: groupFocusKey(node.key, g.raw),
-                    label: `${g.label} (${g.voices.length})`,
+                    label: t("s.labelWithDetail", { v0: g.label, v1: String(g.voices.length) }),
                     indent: true,
                   })),
               ]),
@@ -625,7 +625,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
           page={pageClamped} dir={catalogDirection || 1}>
           {grouping === "series" && seriesGroups ? (
             seriesGroups.length === 0 ? (
-              <Empty loading={loading} />
+              <Empty loading={loading} filtered={hasVoices && Boolean(q.trim() || source !== "all" || seriesFocus || hideInstalled)} />
             ) : (
               (focusParts(seriesFocus).parent
                 ? seriesGroups.filter((s) => s.key === focusParts(seriesFocus).parent)
@@ -749,7 +749,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
               })
             )
           ) : pageItems.length === 0 ? (
-            <Empty loading={loading} />
+            <Empty loading={loading} filtered={hasVoices && Boolean(q.trim() || source !== "all" || seriesFocus || hideInstalled)} />
           ) : (
             <div className="grid gap-x-4 gap-y-[22px]" style={gridStyle}>
               {pageItems.map((v) => (
@@ -767,10 +767,10 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
   );
 }
 
-function Empty({ loading }: { loading: boolean }) {
+function Empty({ loading, filtered }: { loading: boolean; filtered?: boolean }) {
   return (
     <div className="text-[13px] text-[var(--meta)] py-10 text-center">
-      {loading ? t("s.f950213ab7") : t("s.83bc4b2a5f")}
+      {loading ? t("s.f950213ab7") : filtered ? t("store.noMatchingVoices") : t("s.83bc4b2a5f")}
     </div>
   );
 }

@@ -74,7 +74,7 @@ export function CommunityDownloadOrb({
     : joinClauses([
         store.activeLabel || t("s.communityDownloading"),
         totalActive > 1 ? t("s.communityDownloadCount", { v0: totalActive }) : "",
-        percent !== undefined ? `${Math.round(percent)}%` : "",
+        percent !== undefined ? t("s.metaProgress", { v0: String(Math.round(percent)) }) : "",
       ]);
 
   return (

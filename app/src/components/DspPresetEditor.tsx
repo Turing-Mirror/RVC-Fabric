@@ -209,7 +209,7 @@ export function DspPresetEditor({
         ) : null}
       </div>
       <p className="m-0 mb-3 text-[12.5px] text-[var(--ink-muted)] leading-snug">
-        {t("s.dspEditBlurb")}
+        {t(preset.source === "user" ? "s.dspEditBlurbUser" : "s.dspEditBlurb")}
       </p>
 
       {shown.map((effect) => {
@@ -238,11 +238,14 @@ export function DspPresetEditor({
               const dflt = spec.params[key];
               const step = stepFor(lo, hi, dflt);
               const v = Number(params[effect]?.[key] ?? dflt);
+              const fxLabel = EFFECT_LABEL[effect] ? t(EFFECT_LABEL[effect]) : effect;
+              const paramLabel = PARAM_LABEL[key] ? t(PARAM_LABEL[key]) : key;
+              const ariaLabel = `${fxLabel} ${paramLabel}`;
               return (
                 <div key={key} className={ROW}>
                   <span className="w-[108px] shrink-0 text-[13px] flex items-center gap-2">
                     <span className="truncate">
-                      {PARAM_LABEL[key] ? t(PARAM_LABEL[key]) : key}
+                      {paramLabel}
                     </span>
                     {dspTips().param[key] ? (
                       <HelpMark title={dspTips().param[key]} />
@@ -256,12 +259,12 @@ export function DspPresetEditor({
                       step={step}
                       defaultValue={dflt}
                       onChange={(nv) => setParam(effect, key, nv)}
-                      ariaLabel={`${effect}.${key}`}
+                      ariaLabel={ariaLabel}
                     />
                   </div>
                   <SliderValue value={v} min={lo} max={hi} step={step}
                     onChange={(nv) => setParam(effect, key, nv)} format={(value) => fmt(value, step)}
-                    ariaLabel={`${effect}.${key}`} className="w-[56px] text-right text-[13px] tabular-nums" />
+                    ariaLabel={ariaLabel} className="w-[56px] text-right text-[13px] tabular-nums" />
                 </div>
               );
             })}

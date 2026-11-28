@@ -157,18 +157,16 @@ pub fn move_install(old: &Path, new: &Path) -> Result<(), String> {
     let old_s = clean(old);
     let new_s = clean(new);
     if same_or_inside(&new_s, &old_s) || same_or_inside(&old_s, &new_s) {
-        return Err(format!(
-            "新位置 {new_s} 和原位置 {old_s} 重叠，请选择另一个目录。"
-        ));
+        return Err(crate::i18n::t2("s.installMoveOverlap", &new_s, &old_s));
     }
     let items: Vec<&str> = CARRIED.iter().copied().filter(|i| old.join(i).exists()).collect();
     if items.is_empty() {
         return Ok(());
     }
     if let Some(i) = items.iter().find(|i| occupied(&new.join(i))) {
-        return Err(format!(
-            "新位置已经有 {}。请选择一个空目录，或先处理新位置里的这些文件。",
-            new.join(i).display()
+        return Err(crate::i18n::te(
+            "s.installMoveOccupied",
+            &new.join(i).display(),
         ));
     }
     let same_volume = crate::disk_kind::volume_of(old)
@@ -186,23 +184,23 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
         for i in items {
             sizes.push(
                 tree_size(&old.join(i))
-                    .map_err(|e| format!("读取 {} 失败：{e}", old.join(i).display()))?,
+                    .map_err(|e| crate::i18n::t2("s.installMoveReadFail", &old.join(i).display(), &e))?,
             );
         }
         let need: u64 = sizes.iter().map(|s| s.1).sum::<u64>() + SPACE_MARGIN;
         let probe = new.ancestors().find(|a| a.exists()).unwrap_or(new);
         if let Some(free) = crate::paths::free_space_bytes(probe) {
             if free < need {
-                return Err(format!(
-                    "新位置空间不足：需要 {} GB，剩余 {} GB。",
-                    gb(need),
-                    gb(free)
+                return Err(crate::i18n::t2(
+                    "s.installMoveNoSpace",
+                    &gb(need),
+                    &gb(free),
                 ));
             }
         }
     }
 
-    fs::create_dir_all(new).map_err(|e| format!("无法创建 {new_s}：{e}"))?;
+    fs::create_dir_all(new).map_err(|e| crate::i18n::t2("s.installMoveMkdirFail", &new_s, &e))?;
     let mut done: Vec<Moved> = Vec::new();
     for (k, i) in items.iter().enumerate() {
         let from = old.join(i);
@@ -222,7 +220,7 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
                 if tree_size(&to)? == sizes[k] {
                     Ok(false)
                 } else {
-                    Err(io::Error::other("复制后的文件数或大小与原文件不一致"))
+                    Err(io::Error::other(crate::i18n::t("s.installMoveSizeMismatch")))
                 }
             })
         };
@@ -234,7 +232,7 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
                     let _ = remove_tree(&to);
                 }
                 undo(&done);
-                return Err(format!("搬移 {} 失败：{e}。原位置未改动。", from.display()));
+                return Err(crate::i18n::t2("s.installMoveCopyFail", &from.display(), &e));
             }
         }
     }
@@ -243,7 +241,7 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
     if user_data.is_dir() {
         if let Err(e) = rewrite_tree(&user_data, &old_s, &new_s) {
             undo(&done);
-            return Err(format!("更新设置里的路径失败：{e}。原位置未改动。"));
+            return Err(crate::i18n::te("s.installMoveRewriteFail", &e));
         }
     }
 

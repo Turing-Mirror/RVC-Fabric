@@ -41,7 +41,7 @@ it("saves entry bindings by stable entry id", async () => {
   mounted = mount(<I18nProvider><AudioHotkeyEditor entryId="entry-7" entries={[{ id: "entry-7", name: "片段" }]} /></I18nProvider>);
   await tick();
   const add = Array.from(mounted.container.querySelectorAll("button"))
-    .find((button) => button.textContent === "添加绑定");
+    .find((button) => button.textContent === "添加快捷键");
   expect(add).toBeDefined();
   act(() => add!.click());
   await tick();

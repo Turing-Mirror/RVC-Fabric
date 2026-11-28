@@ -396,7 +396,7 @@ fn config_get(state: State<'_, Mutex<AppState>>) -> Result<Value, crate::diagnos
 fn i18n_set_locale(locale: String) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
     if !i18n::supported(&locale) {
-        return Err(format!("unsupported locale: {locale}"));
+        return Err(i18n::te("s.unsupportedLocale", &locale));
     }
     i18n::set_locale(&locale);
     Ok(json!({"ok": true, "locale": locale}))
@@ -966,7 +966,7 @@ fn open_sound_settings() -> Result<(), crate::diagnostics::CommandError> {
     }
     #[cfg(not(windows))]
     {
-        Err("only on Windows".into())
+        Err(i18n::t("s.vcrWindowsOnly"))
     }
 
     })();
@@ -3973,7 +3973,7 @@ pub fn run() {
 fn diagnostic_navigate(app: AppHandle, destination: String) -> Result<(), diagnostics::CommandError> {
     let result = (|| -> Result<(), String> {
         if !matches!(destination.as_str(), "runtime" | "devices" | "community") {
-            return Err("unsupported diagnostic destination".into());
+            return Err(i18n::t("s.unsupportedDiagDest"));
         }
         let main = app.get_webview_window("main").ok_or_else(|| i18n::t("s.toolMainWindowGone"))?;
         main.unminimize().map_err(|e| e.to_string())?;
@@ -3999,12 +3999,12 @@ fn diagnostic_system_settings(kind: String) -> Result<(), diagnostics::CommandEr
                     command.args(["/c", "start", "", "ms-settings:storagesense"]);
                     command
                 }
-                _ => return Err("unsupported system settings action".into()),
+                _ => return Err(i18n::t("s.unsupportedSystemAction")),
             };
             command.creation_flags(0x0800_0000).spawn().map(|_| ()).map_err(|e| e.to_string())
         }
         #[cfg(not(windows))]
-        { let _ = kind; Err("only on Windows".into()) }
+        { let _ = kind; Err(i18n::t("s.vcrWindowsOnly")) }
     })();
     result.map_err(|e| diagnostics::command_error("diagnostic_system_settings", e))
 }

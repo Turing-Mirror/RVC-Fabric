@@ -119,9 +119,9 @@ export function DiagnosticsDialog({
         full = true;
         break;
       }
-      const shot = await prepareShot(f, f.name || "clipboard");
+      const shot = await prepareShot(f, f.name || t("s.diagShotClipboard"));
       if (shot) accepted.push(shot);
-      else if (!failed) failed = f.name || "clipboard";
+      else if (!failed) failed = f.name || t("s.diagShotClipboard");
     }
     if (accepted.length) setShots((prev) => [...prev, ...accepted].slice(0, MAX_SHOTS));
     if (failed) setShotMsg(t("s.diagShotUnreadable", { v0: failed }));

@@ -387,7 +387,7 @@ function ChangelogPage({ changelog, onBack }: { changelog: ChangelogEntry[]; onB
           >{t("s.5b254c438b")}</Btn>
         }
       />
-      <Block title={t("s.pageOf", { cur: cur + 1, total })}>
+      <Block title={total > 1 ? t("s.pageOf", { cur: cur + 1, total }) : undefined}>
         <CatalogTransition scope="changelog" page={cur + 1}>
           <Group>
             {slice.length ? (

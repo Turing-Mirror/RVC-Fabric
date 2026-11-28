@@ -18,7 +18,6 @@ import { HOTKEYS, comboFromEvent } from "../lib/hotkeys";
 import { setHot, type EngineStatus } from "../lib/engine";
 import { backendLabel, normalizeAccel } from "../lib/backend";
 import { t, LOCALES, useI18n, type LocaleCode } from "../i18n";
-import { joinClauses } from "../lib/text";
 
 const TAB_KEYS = [
   "device",
@@ -248,7 +247,7 @@ function SettingsPageImpl({
     try {
       const advice = assessDevices(c.cfg, raw ?? {});
       if (advice.patch) await setConfig(advice.patch);
-      setAutoDevMsg(advice.reasons.map((k) => t(k)).join(" "));
+      setAutoDevMsg(advice.reasons.map((k) => t(k)).join(locale.startsWith("zh") || locale.startsWith("ja") ? "" : " "));
     } catch (e) {
       setAutoDevMsg(String(e));
     }
@@ -319,7 +318,7 @@ function SettingsPageImpl({
               ) : undefined
             }
           >
-            <p className="text-[12.5px] text-[var(--help)] leading-relaxed m-0 mb-4 w-full min-w-0">{t("s.d4b9d6c80f")}<br />{t("s.6c4698ee82")}</p>
+            <p className="text-[12.5px] text-[var(--help)] leading-relaxed m-0 mb-4 w-full min-w-0">{t("s.d4b9d6c80f")}</p>
             <AudioRecoverySettings config={c.cfg} />
             <div className={CARD}>
               <Field
@@ -357,7 +356,7 @@ function SettingsPageImpl({
                     max={24}
                     step={0.5}
                     onChange={(v) => c.set("in_gain_db", v)}
-                    format={(v) => v.toFixed(2)}
+                    format={(v) => `${v.toFixed(2)} dB`}
                   />
                 }
               />
@@ -435,7 +434,6 @@ function SettingsPageImpl({
 
         {c.loaded && tab === "voice" ? (
           <Block title={t("s.ae7cbbecbc")} note={t("s.d48a0bf3c8")} className="!mt-6">
-            <p className="text-[12.5px] text-[var(--help)] leading-relaxed m-0 mb-4 w-full min-w-0">{t("s.a9e4eb7a51")}</p>
             <div className={CARD}>
               <Field
                 label={t("s.bda11a3c2d")}
@@ -507,6 +505,7 @@ function SettingsPageImpl({
                     max={0}
                     step={1}
                     onChange={(v) => c.set("threhold", v)}
+                    format={(v) => `${v} dB`}
                   />
                 }
               />
@@ -520,7 +519,7 @@ function SettingsPageImpl({
                     max={24}
                     step={0.5}
                     onChange={(v) => c.set("out_gain_db", v)}
-                    format={(v) => v.toFixed(2)}
+                    format={(v) => `${v.toFixed(2)} dB`}
                   />
                 }
               />
@@ -590,10 +589,7 @@ function SettingsPageImpl({
                   还显示核显，就是后端没遵守选择。 */}
               {backendLine ? (
                 <div className="text-[12.5px] text-[var(--help)] -mt-2">
-                  {joinClauses([
-                    t("s.accelBackendNow", { v0: backendLine }),
-                    c.restartKeys.includes("accel_backend") && t("s.accelRestart"),
-                  ])}
+                  {t("s.accelBackendNow", { v0: backendLine })}
                 </div>
               ) : null}
               <Field
@@ -867,7 +863,6 @@ function SettingsPageImpl({
               />
               <Field
                 label={t("settings.theme")}
-                tip={TIPS.theme_mode}
                 inline
                 control={
                   <Select
@@ -889,7 +884,6 @@ function SettingsPageImpl({
               />
               <Field
                 label={t("s.e5c12c3be5")}
-                tip={TIPS.wallpaper_path}
                 desc={t("s.3451ca742f")}
                 control={
                   <div className="flex items-center gap-2.5 flex-wrap">

@@ -100,7 +100,7 @@ impl<'a> CommunityJob<'a> {
         let mut jobs = STORE_CANCELS.lock().unwrap_or_else(|e| e.into_inner());
         let jobs = jobs.get_or_insert_with(HashMap::new);
         let std::collections::hash_map::Entry::Vacant(job) = jobs.entry(id.to_owned()) else {
-            return Err("This Community package is already being processed.".into());
+            return Err(crate::i18n::t("s.communityPkgBusy"));
         };
         let cancel = job.insert(Arc::new(AtomicBool::new(false))).clone();
         Ok(Self { id, cancel })
@@ -1150,7 +1150,7 @@ fn commit_community_voice(
 ) -> Result<(), String> {
     if !replacing {
         if dest.exists() {
-            return Err("A different voice already uses this location.".into());
+            return Err(crate::i18n::t("s.communityVoiceOccupied"));
         }
         return fs::rename(incoming, dest).map_err(|e| e.to_string());
     }
@@ -1427,7 +1427,7 @@ pub(crate) fn install_community_voice(
     package_path: &Path,
 ) -> Result<Value, String> {
     if !package_path.is_file() {
-        return Err("Choose a downloaded ZIP package.".into());
+        return Err(crate::i18n::t("s.communityNeedZip"));
     }
     let _job = CommunityJob::start(asset_id)?;
     let entry = community_catalog::release_entry(asset_id, version_id, file_id)?;

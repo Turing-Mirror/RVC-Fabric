@@ -690,10 +690,11 @@ pub fn run_perf_bench(root: &Path) -> Result<PathBuf, String> {
     );
     let status = cmd.status().map_err(|e| crate::i18n::te("s.84256012c6", &(e)))?;
     if !status.success() {
-        return Err(crate::i18n::te(
-            "s.470a002848",
-            &status.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into()),
-        ));
+        crate::logging::shell_log!(
+            "perf bench failed: exit={}",
+            status.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into())
+        );
+        return Err(crate::i18n::t("s.470a002848"));
     }
     if !json_out.is_file() {
         return Err(crate::i18n::t("s.f9e62f8c38").into());
@@ -1237,12 +1238,13 @@ pub fn summary_text(root: &Path) -> String {
     let or_dash = |s: String| if s.trim().is_empty() { dash.clone() } else { s };
 
     let gpus = crate::provision::list_gpus();
+    let sep = crate::i18n::t("s.clauseSep");
     let backend = {
         let b = sv("compute_backend");
         let d = sv("compute_device");
         match (b.is_empty(), d.is_empty()) {
             (true, true) => dash.clone(),
-            (false, false) => format!("{b} / {d}"),
+            (false, false) => format!("{b}{sep}{d}"),
             _ => format!("{b}{d}"),
         }
     };
@@ -1251,7 +1253,7 @@ pub fn summary_text(root: &Path) -> String {
         _ => crate::i18n::t("s.sumAuto"),
     };
     let audio = format!(
-        "{} / {} → {}",
+        "{}{sep}{} → {}",
         or_dash(sv("sg_hostapi")),
         or_dash(sv("sg_input_device")),
         or_dash(sv("sg_output_device"))
@@ -1278,7 +1280,7 @@ pub fn summary_text(root: &Path) -> String {
         format!(
             "{}: {}",
             crate::i18n::t("s.sumGpu"),
-            if gpus.is_empty() { dash.clone() } else { gpus.join(" / ") }
+            if gpus.is_empty() { dash.clone() } else { crate::i18n::join_list(&gpus) }
         ),
         format!("{}: {}", crate::i18n::t("s.sumBackend"), backend),
         format!("{}: {}", crate::i18n::t("s.sumMainGpu"), main_gpu),

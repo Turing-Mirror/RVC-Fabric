@@ -222,7 +222,7 @@ export function ProvisionGate({
   const message = pausing ? t("s.setupPausing")
     : retry ? t("s.dlReconnect", { v0: Number(retry[1]) })
     : phase === "verify" ? t("s.setupVerifying")
-    : phase === "extract" ? t("s.setupInstalling")
+    : phase === "extract" ? t(step === "runtime" ? "s.setupInstalling" : "s.setupExtracting")
     : phase === "installing" ? t(step === "vbcable" ? "s.vbcableInstalling" : "s.vcrInstalling")
     : preparing || phase.startsWith("connecting:") ? t("s.setupConnecting")
     : phase === "done" ? t("s.2105061e3e")
@@ -312,8 +312,7 @@ export function ProvisionGate({
         ) : null}
         {!busy && step === "core" ? (
           <p className="m-0 text-[13px] text-[var(--help)]">
-            {t("s.provCoreAsk")}
-            {coreSize > 0 ? t("s.e592773b6a", { v0: formatBytes(coreSize) }) : ""}
+            {coreSize > 0 ? t("s.provCoreAskWithSize", { v0: formatBytes(coreSize) }) : t("s.provCoreAsk")}
           </p>
         ) : null}
         {!busy && step === "vcredist" ? (

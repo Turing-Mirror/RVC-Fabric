@@ -266,7 +266,7 @@ export function MorePage({
   const latency =
     status?.state === "running"
       ? dsp
-        ? t("dock.delayLineDsp", { delay, infer })
+        ? t("s.moreDelayDsp", { v0: delay, v1: infer })
         : t("s.4461ca9594", { v0: delay, v1: infer })
       : status?.worker_alive
         ? t("s.1a0db8dc43")
@@ -302,7 +302,7 @@ export function MorePage({
 
   return (
     <PagePad width="read">
-      <PageHead title={t("s.1a26edf94a")} sub={t("s.d0b65d2fd2")} />
+      <PageHead title={t("s.1a26edf94a")} />
       <Block title={t("overlay.open")}>
         <Group><ListItem title={t("overlay.open")} desc={t("overlay.openHint")}
           right={<Btn onClick={openOverlay}>{t("s.65fc81e161")}</Btn>} /></Group>
@@ -332,7 +332,7 @@ export function MorePage({
             titleTip={tip(t("s.cef8154370"))}
             desc={
               runtimeRecommendationLine ||
-              (status?.product_root ? String(status.product_root) : t("s.002dcbcd28"))
+              (status?.product_root ? String(status.product_root) : undefined)
             }
             right={
               <span className="text-[13px] text-[var(--ink-muted)]">{runtimeLine}</span>
@@ -488,11 +488,7 @@ export function MorePage({
           ) : null}
           <ListItem
             title={t("s.8b720e5330")}
-            desc={
-              diagnosticOf(busyMsg) ? undefined : busyMsg.startsWith(t("s.8b720e5330"))
-                ? busyMsg
-                : t("s.df51787548")
-            }
+            desc={diagnosticOf(busyMsg) ? undefined : busyMsg || t("s.df51787548")}
             right={
               <Btn onClick={() => setDiagOpen(true)}>{t("s.4aa2306395")}</Btn>
             }

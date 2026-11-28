@@ -31,7 +31,7 @@ type Props = {
 const FALLBACK_OPTIONS: MigrationOption[] = [
   { id: "nvidia", label: "NVIDIA" },
   { id: "nvidia50", label: "NVIDIA 50" },
-  { id: "amd", label: "AMD / Intel" },
+  { id: "amd", label: "AMD 与 Intel" },
 ];
 
 export function RuntimeMigrationDialog({ open, onDone }: Props) {
@@ -203,7 +203,9 @@ export function RuntimeMigrationDialog({ open, onDone }: Props) {
             >
               {busy
                 ? t("runtimeMigration.busy")
-                : t("runtimeMigration.continue", { v0: selectedLabel })}
+                : choice
+                  ? t("runtimeMigration.continue", { v0: selectedLabel })
+                  : t("runtimeMigration.start")}
             </Btn>
           ) : error ? (
             <Btn

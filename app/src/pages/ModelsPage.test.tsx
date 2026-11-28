@@ -145,8 +145,8 @@ describe("模型页使用中徽标", () => {
     await tick();
     await tick();
     const badges = Array.from(
-      m.container.querySelectorAll("span"),
-    ).filter((s) => s.textContent === badge && !s.closest("button"));
+      m.container.querySelectorAll("button"),
+    ).filter((b) => b.textContent === badge && b.disabled);
     expect(badges).toHaveLength(1);
     // 徽章所在的卡片容器里得有乙的名字。
     const card = badges[0].closest("div");

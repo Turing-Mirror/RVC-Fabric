@@ -474,7 +474,7 @@ it("manages an owned model in My submissions and requires its updated ZIP for a 
   await act(async () => button("New version", actions).click());
   expect(invoke).toHaveBeenCalledWith("community_publication", { request: { action: "version", id: asset.id, versionId: current.id } });
   const editor = host.querySelector<HTMLElement>('[data-trm-pane="publish"]')!;
-  expect(editor.textContent).toContain("Current version v1");
+  expect(editor.textContent).toContain("Current version: v1");
   expect(editor.textContent).toContain(path);
   expect(editor.textContent).toContain("fixed-revision-for-v1");
   expect(editor.querySelector<HTMLInputElement>('input[aria-label="Source link"]')?.value).toBe(repository);

@@ -35,7 +35,7 @@ export function AudioRecoveryBanner({ status }: { status?: EngineStatus }) {
     catch (e) { setError(String(e)); }
     finally { setBusy(false); }
   };
-  return <Leave>{show ? <Nudge title={t("neptune.deviceIgnore")} actions={<>
+  return <Leave>{show ? <Nudge title={t("neptune.deviceIssueTitle")} actions={<>
     <Btn disabled={busy} onClick={() => setDismissed(reason)}>{t("neptune.close")}</Btn>
     <Btn disabled={busy} onClick={() => void run("check")}>{t("neptune.deviceIgnore")}</Btn>
     <Btn disabled={busy} onClick={() => void run("compatibility")}>{t("neptune.deviceCompatibility")}</Btn>

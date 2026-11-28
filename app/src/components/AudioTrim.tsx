@@ -153,7 +153,7 @@ export function AudioTrimEditor({ input, disabled, onApply, onBusyChange }: Audi
       label={t("neptune.waveform")} onRangeChange={(nextStart, nextEnd) => { setStart(nextStart); setEnd(nextEnd); }} />
     {waveform.loading ? <p className="m-0 text-[12.5px] text-[var(--help)]">{t("neptune.waveformLoading")}</p> : null}
     {waveform.error ? <p className="m-0 text-[12.5px] text-[var(--help)]">{t("neptune.waveformFailed")}</p> : null}
-    <p className="m-0 text-[12.5px] text-[var(--help)]">{t("neptune.waveformHint")}</p>
+    {!waveform.loading && !waveform.error ? <p className="m-0 text-[12.5px] text-[var(--help)]">{t("neptune.waveformHint")}</p> : null}
     <div className="flex flex-wrap items-center gap-3">
       {/* design-allow: py-1+border(--surface) 与 compact 高度差 4px 且 .trm-input 覆盖背景为透明。 */}
       <label>{t("neptune.trimStart")} <input type="number" min={0} max={end} step="0.01"

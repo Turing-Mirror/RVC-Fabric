@@ -247,7 +247,7 @@ pub fn safe_model_dir_name(name: &str) -> Result<String, String> {
     let n = re.replace_all(name.trim(), "_");
     let n = n.trim_matches(|c| c == '.' || c == '_');
     if n.is_empty() || n == "." || n == ".." {
-        return Err(format!("invalid model name: {name:?}"));
+        return Err(crate::i18n::t("s.voiceInvalidName"));
     }
     Ok(n.chars().take(80).collect())
 }
@@ -375,7 +375,7 @@ fn ensure_index_in_model_dir(model_dir: &Path, index_src: &Path) -> Result<Strin
             .to_ascii_lowercase()
             != "index"
     {
-        return Err(format!("not a .index file: {}", index_src.display()));
+        return Err(crate::i18n::t("s.voiceNotIndexFile"));
     }
     fs::create_dir_all(model_dir).map_err(|e| e.to_string())?;
     if path_inside_dir(index_src, model_dir) {
@@ -2154,7 +2154,7 @@ fn trash_voice(root: &Path, md: &Path) -> Result<PathBuf, String> {
     let stamp = chrono::Local::now().format("%Y%m%d_%H%M%S");
     let dest = dir.join(format!("{stamp}_{name}"));
     if dest.exists() {
-        return Err("destination exists".into());
+        return Err(crate::i18n::t("s.voiceDestExists"));
     }
     fs::rename(md, &dest).map_err(|e| e.to_string())?;
     Ok(dest)

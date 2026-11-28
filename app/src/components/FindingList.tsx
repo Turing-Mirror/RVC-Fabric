@@ -85,8 +85,7 @@ export function FindingList({ findings }: { findings: Finding[] }) {
                 key={j}
                 className="mt-0.5 font-mono text-[11.5px] text-[var(--meta)] break-all"
               >
-                {e.file}
-                {e.line != null ? `:${e.line}` : ""} — {e.text}
+                {t("s.kv", { v0: e.line != null ? `${e.file}:${e.line}` : e.file, v1: e.text })}
               </div>
             ))}
           </li>

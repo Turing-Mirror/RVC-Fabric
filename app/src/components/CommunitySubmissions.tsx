@@ -177,7 +177,7 @@ export function CommunitySubmissions({ auth, drafts, recent, onAuthor, onBack, o
             <Btn busy={auth.action === "sign_in"} disabled={auth.loading} onClick={() => void auth.run("sign_in")}>{t("community.signIn")}</Btn>
           </div>
         ) : publishedModels ? (
-          <CommunityModelList key={account} list={ownedModels} onManage={onManage} onView={onOpenPublished} />
+          <CommunityModelList key={account} list={ownedModels} showRetry={false} onManage={onManage} onView={onOpenPublished} />
         ) : items.length ? (
           <CommunityPublicationCards>
             {items.map((item) => {
@@ -219,7 +219,7 @@ export function CommunitySubmissions({ auth, drafts, recent, onAuthor, onBack, o
           <p className="mt-0 text-[13px]">{t(confirm?.kind === "draft" ? "publication.removeDraftConfirm" : "publication.withdrawConfirm")}</p>
           <div className="flex justify-end gap-2">
             <Btn disabled={applying} onClick={() => setConfirm(undefined)}>{uiText("ui.common.cancel")}</Btn>
-            <Btn primary busy={applying} onClick={() => void apply()}>{uiText("ui.common.confirm")}</Btn>
+            <Btn primary busy={applying} onClick={() => void apply()}>{t(confirm?.kind === "draft" ? "publication.removeDraft" : "publication.withdraw")}</Btn>
           </div>
         </div>
       </Modal>

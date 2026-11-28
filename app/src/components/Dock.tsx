@@ -83,7 +83,7 @@ export function Dock({
   // 空串也要落到占位文案。App 那边已经不在 useState 的初值里塞 t(…) 了 ——
   // 初值只在首帧求值一次，那时语言包还没加载完，那句占位会永远停在
   // DEFAULT_LOCALE。现在它初始就是空串，占位由这里在渲染时取，语言换了就跟着换。
-  const profile = profileSummary?.trim() ? profileSummary : t("dock.none");
+  const profile = profileSummary?.trim() || "";
   const title = statusTitle ?? t("dock.engineReady");
   // 开启变声的途中按步写：第几步、在做什么；其余时候照旧
   const sub = step ? t("dock.stepOf", { n: step.index + 1, total: step.count, label: t(step.labelKey) }) : statusSub ?? t("dock.engineIdle");
@@ -119,7 +119,7 @@ export function Dock({
               title={t("dock.dspStopHint")}
               className="truncate max-w-[92px] underline decoration-dotted underline-offset-2 hover:text-[var(--ink)]"
             >
-              {dspName}
+              {voiceName?.trim() ? dspName : t("dock.dspStop")}
             </button>
           </div>
         ) : null}
@@ -128,12 +128,14 @@ export function Dock({
             {voiceIndex}
           </div>
         ) : null}
-        <div
-          className="text-[11.5px] text-[var(--meta)] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap"
-          title={profile}
-        >
-          {profile}
-        </div>
+        {profile ? (
+          <div
+            className="text-[11.5px] text-[var(--meta)] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap"
+            title={profile}
+          >
+            {profile}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3">

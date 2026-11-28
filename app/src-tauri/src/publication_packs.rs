@@ -74,7 +74,7 @@ pub(crate) async fn publication_read_manifest(window: tauri::WebviewWindow) -> R
         use std::io::Read;
         let mut bytes = Vec::new();
         fs::File::open(path).map_err(|e| e.to_string())?.take(2_000_001).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-        if bytes.len() > 2_000_000 { return Err("Export list is too large.".into()); }
+        if bytes.len() > 2_000_000 { return Err(crate::i18n::t("s.pubExportListTooLarge")); }
         let value: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         let records = if let Some(entries) = value.as_object() {
             entries.iter().filter_map(|(name, entry)| {
@@ -144,14 +144,14 @@ fn pack_metadata(root: &Path, path: &Path, exported: Option<&Path>) -> Result<Va
     for index in 0..zip.len() {
         let entry = zip.by_index_raw(index).map_err(|e| e.to_string())?;
         if entry.enclosed_name().is_none() {
-            return Err("Invalid package path.".into());
+            return Err(crate::i18n::t("s.pubInvalidPkgPath"));
         }
         if !entry.is_dir() && entry.name().to_ascii_lowercase().ends_with(".pth") {
             weights.push((index, entry.name().to_string()));
         }
     }
     let [(weight_index, weight)] = weights.as_slice() else {
-        return Err("An RVC voice package needs one weight.".into());
+        return Err(crate::i18n::t("s.pubNeedOneWeight"));
     };
     let adjacent = weight.rsplit_once('/').map(|(folder, _)| format!("{folder}/config.json"));
     let config_path = if zip.index_for_name("config.json").is_some() {
@@ -162,7 +162,7 @@ fn pack_metadata(root: &Path, path: &Path, exported: Option<&Path>) -> Result<Va
     let mut config: serde_json::Map<String, Value> = if let Ok(entry) = zip.by_name(config_path) {
         let mut bytes = Vec::new();
         entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-        if bytes.len() > 1024 * 1024 { return Err("Package metadata is too large.".into()); }
+        if bytes.len() > 1024 * 1024 { return Err(crate::i18n::t("s.pubMetadataTooLarge")); }
         serde_json::from_slice(&bytes).map_err(|e| e.to_string())?
     } else {
         serde_json::Map::new()

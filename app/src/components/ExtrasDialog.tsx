@@ -188,11 +188,11 @@ export function ExtrasPanel({
    */
   const remove = async (it: Item) => {
     if (coreBusy || removeKey || busyKeys[it.key]) return;
+    const sizeText = mb(it.size_bytes);
     const ok = await askConfirm(
-      t("s.extraRemoveConfirm", {
-        v0: extraLabel(it),
-        v1: mb(it.size_bytes) || t("s.2b9d013177"),
-      }),
+      sizeText
+        ? t("s.extraRemoveConfirm", { v0: extraLabel(it), v1: sizeText })
+        : t("s.extraRemoveConfirmNoSize", { v0: extraLabel(it) }),
     );
     if (!ok) return;
     setRemoveKey(it.key);
@@ -272,13 +272,11 @@ export function ExtrasPanel({
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-semibold">
                 {t("extras.engineTitle")}
-                {engineReady === true ? (
-                  <span className="ml-2 text-[12.5px] font-normal text-[var(--meta)]">{t("s.f2afde8960")}</span>
-                ) : engineReady === false ? (
+                {engineReady === false ? (
                   <span className="ml-2 text-[12.5px] font-normal text-[var(--accent-text)]">{t("s.f9cbb1e0c6")}</span>
-                ) : (
+                ) : engineReady === null ? (
                   <span className="ml-2 text-[12.5px] font-normal text-[var(--meta)]">{t("s.5fc65af5b3")}</span>
-                )}
+                ) : null}
               </div>
               <p className="m-0 mt-1 text-[12.5px] text-[var(--help)] leading-relaxed">
                 {t("extras.engineDesc")}

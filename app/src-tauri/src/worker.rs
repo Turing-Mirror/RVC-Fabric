@@ -1198,12 +1198,12 @@ fn send_command_wait(
             Ok(g) => break g,
             Err(TryLockError::WouldBlock) => {
                 if Instant::now() >= deadline {
-                    return Err(format!("{}: dispatch", engine_busy_msg()));
+                    return Err(engine_busy_msg());
                 }
                 thread::sleep(Duration::from_millis(15));
             }
             Err(TryLockError::Poisoned(_)) => {
-                return Err("command dispatch lock poisoned".to_string());
+                return Err(crate::i18n::t("s.wkDispatchPoisoned"));
             }
         }
     };

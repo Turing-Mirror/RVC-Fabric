@@ -192,7 +192,7 @@ export function StorageSection() {
         {usage ? (
           <Ring segments={segments} center={human(usage.total_bytes)} sub={t("s.storageTitle")} size={132} />
         ) : (
-          <p className="m-0 text-[12.5px] text-[var(--meta)]">{busy ? t("s.storageScanning") : t("s.cleanupDesc")}</p>
+          <p className="m-0 text-[12.5px] text-[var(--meta)]">{busy ? t("s.storageScanning") : t("s.storageNotScanned")}</p>
         )}
       </div>
 

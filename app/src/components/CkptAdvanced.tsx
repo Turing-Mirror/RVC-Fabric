@@ -362,7 +362,6 @@ export function CkptAdvanced() {
             />
             <Field
               label={t("s.ckptOnnxOut")}
-              tip={t("s.ckptOnnxOutHint")}
               control={
                 <div className="flex items-center gap-2">
                   <span className={PATH}>{dest || t("s.ckptOnnxOutAuto")}</span>

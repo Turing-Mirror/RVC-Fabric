@@ -581,7 +581,7 @@ mod tests {
             "message_code": "train.epoch",
             "message_params": {"epoch": 3, "total": 20},
         });
-        assert_eq!(t_worker_msg(&line), "Epoch 3 / 20");
+        assert_eq!(t_worker_msg(&line), "Epoch 3 of 20");
     }
 
     #[test]

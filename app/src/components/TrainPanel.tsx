@@ -13,6 +13,7 @@ import { CkptAdvanced } from "./CkptAdvanced";
 import { ErrorNote } from "./ErrorNote";
 import { ToolActions, ToolBody, ToolTitleActions } from "./ToolWindow";
 import { t } from "../i18n/t";
+import { listText } from "../lib/text";
 import { pickPath } from "trm-ui/fabric";
 import { askConfirm } from "trm-ui/fabric";
 import { auditionVoice } from "../lib/audition";
@@ -220,8 +221,6 @@ export function TrainPanel() {
   const batchTouchedRef = useRef(false);
   const batchRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
-  // Btn 不转发 ref（它到处都在用，不为这一处改签名），所以套一层 span。
-  const startRef = useRef<HTMLSpanElement | null>(null);
   const [resetting, setResetting] = useState(false);
   // 训完之后立刻能听一下像不像。「训完才发现白训」是这个产品里最贵的一种失望，
   // 而「像不像」只有用户自己判断得了 —— 我们能做的是把这一步从「导出、找文件、
@@ -241,12 +240,6 @@ export function TrainPanel() {
     } finally {
       setAuditing(false);
     }
-  };
-  // 「补齐并继续」不另起一条代码路径：它就是开始按钮，两条路会分叉。这里只是
-  // 把它滚进视野，省得用户在长表单里自己找。
-  const focusStart = () => {
-    startRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-    startRef.current?.querySelector("button")?.focus();
   };
   const resetStages = async () => {
     const exp = name.trim();
@@ -374,13 +367,6 @@ export function TrainPanel() {
    * 地方失败。
    */
   const goDownloads = () => openDownloadModels({ filter: "train" });
-  const repick = () => {
-    void pickPath<string | null>(
-      "train_pick_dataset",
-      undefined,
-      t("s.pickBusyFolder"),
-    ).then((p) => p && setDataset(p));
-  };
   const focusName = () => {
     nameRef.current?.focus();
     nameRef.current?.select();
@@ -393,17 +379,28 @@ export function TrainPanel() {
     action?: { label: string; run: () => void };
   };
   const checks: Check[] = [];
-  const dl = { label: t("s.0c593a479c"), run: goDownloads };
+  const needEngine = !st.runtime_ready || !st.worker_present || !st.mute_present || !st.hubert_present || needRmvpe;
+  let dlAttached = false;
+  const takeDl = () => {
+    if (dlAttached) return undefined;
+    dlAttached = true;
+    const label = needEngine && !srReady
+      ? t("s.trainDlResources")
+      : needEngine
+        ? t("s.trainFixEngine")
+        : t("s.0c593a479c");
+    return { label, run: goDownloads };
+  };
   if (!st.runtime_ready) {
-    checks.push({ level: "must", text: t("s.bc45fc14b1"), term: t("s.cef8154370"), action: dl });
+    checks.push({ level: "must", text: t("s.bc45fc14b1"), term: t("s.cef8154370"), action: takeDl() });
   } else if (!st.worker_present || !st.mute_present) {
-    checks.push({ level: "must", text: t("s.946a92f5a2"), action: dl });
+    checks.push({ level: "must", text: t("s.946a92f5a2"), action: takeDl() });
   } else {
     if (!st.hubert_present) {
-      checks.push({ level: "must", text: t("s.e700c7ba47"), term: t("s.b269c54674"), action: dl });
+      checks.push({ level: "must", text: t("s.e700c7ba47"), term: t("s.b269c54674"), action: takeDl() });
     }
     if (needRmvpe) {
-      checks.push({ level: "must", text: t("s.trainRmvpeMissing"), action: dl });
+      checks.push({ level: "must", text: t("s.trainRmvpeMissing"), action: takeDl() });
     }
     if (!st.nvidia) {
       // 这条没有动作按钮：换显卡不是软件能代劳的事，给一个点了没用的按钮更伤。
@@ -414,19 +411,14 @@ export function TrainPanel() {
         level: "must",
         text: t("s.b453debe2c", { v0: sr }),
         term: t("s.4bdd408f42"),
-        action: dl,
+        action: takeDl(),
       });
     }
   }
+  const emptyDataset = Boolean(dataset && scan && !scanning && scan.files === 0 && !resume);
   // 数据集这两条只在真选了目录之后才谈得上；续跑不需要数据集。
   if (dataset && scan && !scanning) {
-    if (scan.files === 0 && !resume) {
-      checks.push({
-        level: "must",
-        text: t("s.trainCheckNoAudio"),
-        action: { label: t("s.trainCheckRepick"), run: repick },
-      });
-    } else if (scan.files > 0 && scan.files < 10) {
+    if (scan.files > 0 && scan.files < 10) {
       checks.push({ level: "should", text: t("s.trainCheckFewFiles", { v0: scan.files }) });
     }
     // 中间产物（切片 + 音高 + 特征）大致是源素材的三倍上下。给的是量级，
@@ -454,7 +446,7 @@ export function TrainPanel() {
       action: { label: t("s.trainCheckRename"), run: focusName },
     });
   }
-  const mustFix = checks.some((c) => c.level === "must");
+  const mustFix = emptyDataset || checks.some((c) => c.level === "must");
 
   const start = async () => {
     if (addingRef.current) return;
@@ -569,9 +561,11 @@ export function TrainPanel() {
               {(inspect.sample_rates?.length ?? 0) > 1 ? (
                 <p className="m-0 text-[12.5px] text-[var(--meta)] leading-snug">
                   {t("s.trainInspectMixedRate", {
-                    v0: (inspect.sample_rates ?? [])
-                      .map((r) => `${Math.round(r.rate / 1000)}k×${r.files}`)
-                      .join(" / "),
+                    v0: listText(
+                      (inspect.sample_rates ?? []).map((r) =>
+                        t("s.trainRateItem", { v0: String(Math.round(r.rate / 1000)), v1: String(r.files) }),
+                      ),
+                    ),
                   })}
                 </p>
               ) : null}
@@ -594,9 +588,15 @@ export function TrainPanel() {
               {(inspect.channels?.length ?? 0) > 1 ? (
                 <p className="m-0 text-[12.5px] text-[var(--meta)] leading-snug">
                   {t("s.trainInspectMixedCh", {
-                    v0: (inspect.channels ?? [])
-                      .map((c) => `${c.channels}ch×${c.files}`)
-                      .join(" / "),
+                    v0: listText(
+                      (inspect.channels ?? []).map((c) =>
+                        c.channels === 1
+                          ? t("s.trainChMono", { v0: String(c.files) })
+                          : c.channels === 2
+                            ? t("s.trainChStereo", { v0: String(c.files) })
+                            : t("s.trainChMulti", { v0: String(c.channels), v1: String(c.files) }),
+                      ),
+                    ),
                   })}
                 </p>
               ) : null}
@@ -614,7 +614,7 @@ export function TrainPanel() {
               {scanning || !scan
                 ? t("s.trainDatasetScanning")
                 : scan.files === 0
-                  ? t("s.trainDatasetEmpty", { v0: scan.supported.join(" / ") })
+                  ? t("s.trainDatasetEmpty", { v0: listText(scan.supported) })
                   : t("s.trainDatasetFound", {
                       a0: String(scan.files),
                       a1: humanBytes(scan.total_bytes),
@@ -664,7 +664,6 @@ export function TrainPanel() {
                 label: p.sample_rate + (p.ready ? "" : t("s.3d19649847")),
               }))}
             />
-            <span className="text-[12.5px] text-[var(--meta)]">{t("s.f9786f5b73")}</span>
           </div>
           {/* 只给相对判断，不给「48k 需要 8 GB」这种绝对承诺 —— 那取决于批大小、
               数据集长度和显卡，说死了就会有人拿着它来对账。 */}
@@ -831,8 +830,7 @@ export function TrainPanel() {
                         key={f.name}
                         className="py-0.5 text-[11.5px] text-[var(--meta)] break-all leading-snug"
                       >
-                        <span className="font-medium text-[var(--ink-muted)]">{f.name}</span>
-                        {" — "}
+                        <span className="font-medium text-[var(--ink-muted)]">{t("s.itemPrefix", { v0: f.name })}</span>
                         <ErrorNote text={f.reason} feature="training" />
                       </li>
                     ))}
@@ -841,9 +839,6 @@ export function TrainPanel() {
               </div>
             ) : null}
             <div className="mt-2 flex flex-wrap gap-2">
-              {/* 「补齐并继续」就是现在的开始按钮，这里只是把话说清楚，不另开一条
-                  代码路径 —— 两条路会分叉。 */}
-              <Btn onClick={focusStart}>{t("s.trainResumeFill")}</Btn>
               <Btn
                 onClick={() => void resetStages()}
                 busy={resetting}
@@ -899,7 +894,6 @@ export function TrainPanel() {
           {adv ? t("s.ckptAdvancedHide") : t("s.ckptAdvanced")}
         </Btn>
         <div className="ml-auto flex items-center gap-2.5">
-          <span ref={startRef}>
           <Btn
             primary
             busy={adding}
@@ -908,7 +902,6 @@ export function TrainPanel() {
           >
             {t("trainingQueue.Add")}
           </Btn>
-          </span>
         </div>
       </ToolActions>
     </ToolBody>

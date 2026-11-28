@@ -1626,7 +1626,7 @@ export default function App() {
         slowDisk={slowDisk}
         micDb={engine.micDb}
         thresholdDb={engine.thresholdDb}
-        showSelfCheck={engine.status?.state === "error"}
+        showSelfCheck={engine.status?.state === "error" && !(trouble && !unplugged)}
         onSelfCheck={() => setSelfCheckOpen(true)}
       />
       <Leave>{selfCheckOpen ? <LinkCheckDialog onClose={() => setSelfCheckOpen(false)} /> : null}</Leave>

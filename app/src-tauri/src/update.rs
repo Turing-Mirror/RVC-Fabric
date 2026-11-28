@@ -442,7 +442,7 @@ mod tests {
         for bad in ["", "abc", "not-a-hash"] {
             let err = apply_gui_patch(&root, "https://x/y.zip", bad, cancel.clone())
                 .unwrap_err();
-            assert!(err.contains("sha256"), "expected sha256 refusal, got {err}");
+            assert_eq!(err, crate::i18n::t("s.a6af760282"), "expected checksum refusal, got {err}");
         }
     }
 

@@ -180,7 +180,7 @@ export function SeparatePanel() {
           <div className={ROW}>
             <span className={LABEL}>{t("s.e8850440f2")}</span>
             <span className={PATH}>{input || t("s.53e2db7016")}</span>
-            <Btn onClick={() => void pick(false)}>{t("s.70b208202c")}</Btn>
+            <Btn onClick={() => void pick(false)}>{t("s.sepPickFile")}</Btn>
             <Btn onClick={() => void pick(false, true)}>{t("s.sepFolder")}</Btn>
           </div>
           <div className={ROW}>
@@ -200,15 +200,12 @@ export function SeparatePanel() {
             />
           </div>
           <div className={ROW}>
-            <span className={`${LABEL} flex items-center gap-1.5`}>
-              {t("s.sepFormat")}
-              <HelpMark title={t("s.sepFormatHint")} />
-            </span>
+            <span className={LABEL}>{t("s.sepFormat")}</span>
             <Select
               box={TOOL_BOX}
               value={fmt}
               onChange={(v) => setFmt(v as (typeof FORMATS)[number])}
-              options={FORMATS.map((f) => ({ id: f, label: f }))}
+              options={FORMATS.map((f) => ({ id: f, label: f.toUpperCase() }))}
             />
           </div>
           <div className={ROW}>

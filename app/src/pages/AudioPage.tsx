@@ -248,7 +248,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     return new Map(library.sources.map((source, index) => {
       const parts = leaves[index];
       const name = parts[parts.length - 1] ?? source.path;
-      return [source.id, (counts.get(name) ?? 0) > 1 ? parts.join(" / ") : name];
+      return [source.id, (counts.get(name) ?? 0) > 1 ? source.path : name];
     }));
   }, [library.sources]);
   const selected = library.entries.find((entry) => entry.id === selectedId);
@@ -403,7 +403,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     const start = Number(clipStart);
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!Number.isFinite(start) || start < 0 || (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.clipInvalid"));
+      setError(t("audio.rangeInvalid"));
       return;
     }
     void run(async () => {
@@ -416,7 +416,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     const start = Number(clipStart);
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!Number.isFinite(start) || start < 0 || (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.clipInvalid"));
+      setError(t("audio.rangeInvalid"));
       return;
     }
     setExportBusy(true);
@@ -434,7 +434,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     const start = Number(clipStart);
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!Number.isFinite(start) || start < 0 || (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.clipInvalid"));
+      setError(t("audio.rangeInvalid"));
       return;
     }
     void run(async () => {
@@ -528,7 +528,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
           </div>
           <div className="flex-none mt-2 flex items-center text-[11.5px] text-[var(--meta)] px-3">
             <span>{t("audio.entryCount", { count: shown.length })}</span>
-            <span className="ml-auto">{t("audio.dblHint")}</span>
+            {shown.length > 0 ? <span className="ml-auto">{t("audio.dblHint")}</span> : null}
           </div>
           {/* 换来源时底板不动：留下的条目滑到新位置，不属于这个来源的收拢 */}
           <div className="mt-1.5 flex-1 min-h-0 overflow-y-auto overscroll-contain">
@@ -548,7 +548,9 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
                 );
               }} />
               <Collapse open={!shown.length}>
-                <p className="text-[13px] text-[var(--meta)] py-4 px-2.5 m-0">{t("audio.empty")}</p>
+                <p className="text-[13px] text-[var(--meta)] py-4 px-2.5 m-0">
+                  {search.trim() ? t("audio.emptySearch") : showExcluded ? t("audio.emptyExcluded") : t("audio.empty")}
+                </p>
               </Collapse>
             </div>
           </div>
@@ -613,7 +615,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
               </div>
               <div className="flex items-end gap-2 flex-wrap">
                 <label className="text-[12.5px] text-[var(--meta)]">{t("audio.localOutput")}
-                  <Select value={deviceId} options={[{ id: "", label: t("audio.chooseDevice") }, ...devices.map((device) => ({ id: device.id, label: device.name }))]}
+                  <Select value={deviceId} options={[{ id: "", label: t("audio.deviceUnselected") }, ...devices.map((device) => ({ id: device.id, label: device.name }))]}
                     onChange={(id) => { setDeviceId(id); void invoke("config_set", { patch: { audio_preview_device_id: id } }).catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "settings"))); }} width={200} />
                 </label>
                 <Btn disabled={busy || !deviceId || unplayable(selectedAsset)} onClick={startPreview}>{t("audio.preview")}</Btn>
@@ -661,12 +663,12 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
                 length={instance.length_frames / Math.max(1, instance.sample_rate)}
                 onSeek={(seconds) => seekVoice(instance.instance_id, seconds)} />
             </div>
-            <span className="flex-none tabular-nums w-[84px] text-right">
+            <span className="flex-none tabular-nums text-right whitespace-nowrap">
               <SliderValue value={instance.played_frames / Math.max(1, instance.sample_rate)} min={0}
                 max={instance.length_frames / Math.max(1, instance.sample_rate)} step={0.1}
-                onChange={(seconds) => seekVoice(instance.instance_id, seconds)} format={(seconds) => seconds.toFixed(1)}
+                onChange={(seconds) => seekVoice(instance.instance_id, seconds)} format={(seconds) => t("s.0cc05a38ad", { v0: seconds.toFixed(1) })}
                 ariaLabel={instance.name} disabled={!(instance.length_frames > 0)} className="tabular-nums" />
-              {" / "}{(instance.length_frames / Math.max(1, instance.sample_rate)).toFixed(1)} s
+              {t("audio.totalSeconds", { v0: (instance.length_frames / Math.max(1, instance.sample_rate)).toFixed(1) })}
             </span>
             <Btn onClick={() => void invoke<VoicePlaybackStatus>("audio_voice_pause", {
               paused: instance.state !== "paused", instanceId: instance.instance_id,

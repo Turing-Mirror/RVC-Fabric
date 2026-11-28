@@ -60,8 +60,8 @@ describe("音频库页面", () => {
     mounts.push(mounted);
     await tick();
     await tick();
-    expect(mounted.container.textContent).toContain("D: / Music / A");
-    expect(mounted.container.textContent).toContain("E: / Music / A");
+    expect(mounted.container.textContent).toContain("D:\\Music\\A");
+    expect(mounted.container.textContent).toContain("E:\\Music\\A");
     const lost = Array.from(mounted.container.querySelectorAll("button"))
       .find((button) => button.textContent?.includes("失联"));
     expect(lost).toBeDefined();

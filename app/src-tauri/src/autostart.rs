@@ -92,7 +92,8 @@ mod imp {
                 std::ptr::null_mut(),
             ) != ERROR_SUCCESS
             {
-                return Err(format!("open Run key: {}", last_win_error()));
+                crate::logging::shell_log!("autostart open Run key failed: {}", last_win_error());
+                return Err(crate::i18n::t("s.autostartReadFail"));
             }
             let rc = if enabled {
                 let exe = std::env::current_exe()
@@ -112,7 +113,8 @@ mod imp {
             };
             RegCloseKey(key);
             if rc != ERROR_SUCCESS {
-                return Err(format!("write Run value: {}", last_win_error()));
+                crate::logging::shell_log!("autostart write Run value failed: {}", last_win_error());
+                return Err(crate::i18n::t("s.autostartWriteFail"));
             }
         }
         Ok(())
@@ -126,7 +128,7 @@ mod imp {
         AutostartStatus { enabled: false, path: String::new() }
     }
     pub fn write_value(_enabled: bool) -> Result<(), String> {
-        Err("autostart is only supported on Windows".into())
+        Err(crate::i18n::t("s.autostartWindowsOnly"))
     }
 }
 

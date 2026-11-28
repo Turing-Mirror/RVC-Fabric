@@ -381,7 +381,7 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
                       setMicNote("");
                     }}
                   >
-                    {t("s.44e681a374")}
+                    {t("s.lcMicStop")}
                   </Btn>
                 ) : data?.runtime_ready ? (
                   <Btn onClick={startMic}>{t("s.lcMicRun")}</Btn>
@@ -389,7 +389,7 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
               </div>
               <div className="mt-1 ml-[48px] text-[12.5px] text-[var(--ink-muted)] leading-relaxed">
                 {diagnosticOf(micNote) ? <ErrorNote text={micNote} feature="recording" /> : micState === "idle" || micState === "running"
-                  ? micNote || t("s.lcMicIdle")
+                  ? micNote || (data?.runtime_ready ? t("s.lcMicIdle") : t("s.lcMicNeedRuntime"))
                   : micNote}
               </div>
             </div>

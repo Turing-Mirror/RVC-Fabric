@@ -127,7 +127,7 @@ export function DspPresetGrid({
   if (!view.length) {
     return (
       <div className="text-[13px] text-[var(--ink-muted)] py-10 px-2">
-        {query ? t("s.041c85897b", { v0: query }) : t("s.dspNoPresets")}
+        {query ? t("s.dspNoMatchingPresets", { v0: query }) : t("s.dspNoPresets")}
       </div>
     );
   }

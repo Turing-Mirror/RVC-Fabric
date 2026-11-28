@@ -39,10 +39,9 @@ export function UpdateNudge({
           <Btn onClick={onDismiss}>{t("s.cb63c62e50")}</Btn>
         }
       >
-        {t("s.3956a2d8bb", {
-          v0: offer.local,
-          v1: offer.notes || t("s.58941d30b7"),
-        })}
+        {offer.notes
+          ? t("s.3956a2d8bb", { v0: offer.local, v1: offer.notes })
+          : t("s.updateLocalVersion", { v0: offer.local })}
       </Nudge>
     );
   }

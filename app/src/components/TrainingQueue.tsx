@@ -41,7 +41,7 @@ export function TrainingQueue({ jobs, error, loaded = true, waitingForRealtime, 
                 <span className="font-medium break-all">{job.req.exp}</span>
                 <Tag tone={job.state === "failed" ? "warn" : running || job.state === "completed" ? "accent" : "muted"}>{t(STATE_KEYS[job.state])}</Tag>
               </div>
-              <div className="text-[12.5px] text-[var(--meta)]">{job.req.sample_rate}</div>
+              <div className="text-[12.5px] text-[var(--meta)]">{t("s.kv", { v0: t("s.ab4dae189d"), v1: job.req.sample_rate })}</div>
               <div className="text-[12.5px] text-[var(--help)]">{t("trainingQueue.Parameters", { v0: String(job.req.total_epoch), v1: String(job.req.batch_size) })}</div>
               {running ? <>
                 <div className="flex justify-between gap-2 text-[12.5px] text-[var(--help)]">

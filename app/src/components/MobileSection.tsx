@@ -70,7 +70,7 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
   };
   return <Block title={t("mobile.pairing")}>
     <Group>
-      <ListItem title={status.connected ? status.device?.name || t("mobile.paired") : t("mobile.connectPhone")}
+      <ListItem title={status.connected ? status.device?.name || t("mobile.connectedPhone") : t("mobile.connectPhone")}
         desc={status.connected ? (status.device?.phone?.microphone_ready ? t("mobile.microphoneReady") : t("mobile.waitMicrophone")) : t("mobile.pairHint")}
         right={<div className="flex flex-wrap gap-2">
           <Btn disabled={pairing} onClick={() => void pair(invitation?.host)}>{t(invitation ? "mobile.refreshQr" : "mobile.showQr")}</Btn>
@@ -84,7 +84,7 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
             onChange={host => void pair(host)} disabled={pairing} />
           <span className="text-[13px] break-all">{invitation.endpoint}</span>
           <span className="text-xs text-[var(--meta)]">{t("mobile.expires", { seconds: left })}</span>
-          <Btn disabled={!left} onClick={() => { void navigator.clipboard.writeText(invitation.payload).then(() => setCopied(true)).catch(() => setError("clipboard_failed")); }}>{t(copied ? "mobile.copied" : "mobile.copy")}</Btn>
+          <Btn disabled={!left} onClick={() => { void navigator.clipboard.writeText(invitation.payload).then(() => setCopied(true)).catch(() => setError(t("mobile.clipboardFailed"))); }}>{t(copied ? "mobile.copied" : "mobile.copy")}</Btn>
         </div>
       </div>}
       {status.connected && <>

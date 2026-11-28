@@ -358,10 +358,10 @@ function StsTitleActions({ right }: { right?: ReactNode }) {
 // ---------------------------------------------------------------------------
 
 function formatElapsed(sec: number): string {
-  if (sec < 60) return `${sec}s`;
+  if (sec < 60) return t("s.0cc05a38ad", { v0: String(sec) });
   const m = Math.floor(sec / 60);
   const s = sec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
+  return t("s.2a94e5c93f", { v0: String(m), v1: String(s) });
 }
 
 /** 根据已用时间和整体 pct 估剩余时间；pct 太低时不报，避免乱跳。 */
@@ -1008,7 +1008,7 @@ function StsSection() {
     ? t("s.bc45fc14b1")
     : st.engine_core_ready === false
       ? t("s.156ff9271b", {
-          v0: formatLocalizedList(st.engine_core_missing || []) || "hubert/rmvpe",
+          v0: formatLocalizedList(st.engine_core_missing || []) || formatLocalizedList(["Hubert", "RMVPE"]),
         })
       : !st.worker_present
         ? t("s.84b7d7b6b0")
@@ -1499,7 +1499,7 @@ function StsSection() {
       : prog
         ? Math.min(prog.done + (prog.phase === "run" ? 1 : 0), prog.total)
         : 0;
-  const fileHint = multi ? `${current}/${prog!.total}` : "";
+  const fileHint = multi ? t("s.stsFileProgress", { v0: String(current), v1: String(prog!.total) }) : "";
   const okN = prog?.ok ?? 0;
   const skipN = prog?.skip ?? skipped.length;
   const eta = running ? formatEta(elapsed, pct) : "";
@@ -1525,7 +1525,7 @@ function StsSection() {
               pickVoice(m);
             }}
             options={voices.map((m) => ({ id: m.path, label: m.name || m.file || m.path }))}
-            placeholder={t("s.03877888b6")}
+            placeholder={t("s.9bbf6a5dce")}
           />
           <Btn
             disabled={running || !compareChoices.length || targets.length > STS_COMPARE_MAX}
@@ -1539,9 +1539,9 @@ function StsSection() {
             {t("s.stsCompareAdd")}
           </Btn>
         </div>
-        {!blocked && modelName ? (
+        {!blocked && modelName && indexPath ? (
           <p className="m-0 px-0 pb-1 text-[12.5px] text-[var(--meta)]">
-            {joinClauses([t("s.6c415e91bb", { v0: modelName }), !!indexPath && t("s.0ca99fa9f1")])}
+            {t("s.0ca99fa9f1")}
           </p>
         ) : null}
         <Leave>{compareMenu ? (
@@ -1944,7 +1944,7 @@ function StsSection() {
                   ...(fileMenu.file.excluded
                     ? [
                         {
-                          label: t("s.stsRestoreSel"),
+                          label: t("s.stsRestoreOne"),
                           action: () => {
                             setFileMenu(null);
                             void invoke("sts_sources_restore", {
@@ -1955,7 +1955,7 @@ function StsSection() {
                       ]
                     : [
                         {
-                          label: t("s.stsExcludeSel"),
+                          label: t("s.stsExcludeOne"),
                           action: () => {
                             setFileMenu(null);
                             void invoke("sts_sources_exclude", {
@@ -2057,7 +2057,7 @@ function StsSection() {
             className="flex-1"
             value={fmt}
             onChange={(v) => setFmt(v as (typeof STS_FMTS)[number])}
-            options={STS_FMTS.map((f) => ({ id: f, label: f }))}
+            options={STS_FMTS.map((f) => ({ id: f, label: f.toUpperCase() }))}
           />
         </div>
       </div>
@@ -2132,7 +2132,7 @@ function StsSection() {
               className="flex-1"
               value={String(resample)}
               onChange={(v) => setResample(Number(v) || 0)}
-              options={STS_RATES.map((n) => ({ id: String(n), label: n === 0 ? t("s.stsResampleOff") : `${n}` }))}
+              options={STS_RATES.map((n) => ({ id: String(n), label: n === 0 ? t("s.stsResampleOff") : `${n} Hz` }))}
             />
           </div>
           </div>
@@ -2410,14 +2410,9 @@ function TtsSection({ draft }: { draft: ReturnType<typeof useTtsDraft> }) {
 
   return (
     <>
-      <p className="m-0 mb-3 text-[12.5px] text-[var(--meta)]">{t("s.b052ea8cb8")}</p>
-
       {blocked ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <p className="m-0 text-[13px] text-[var(--danger-text)]">{blocked}</p>
-          {useRvc && !st.infer_present ? (
-            <Btn onClick={() => openDownloadModels()}>{t("s.1252c81119")}</Btn>
-          ) : null}
         </div>
       ) : null}
 

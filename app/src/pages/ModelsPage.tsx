@@ -271,6 +271,11 @@ function ModelsPageImpl({
   );
 
   const statusSub = useMemo(() => {
+    if (kind === "dsp") {
+      return dspActive
+        ? translate("s.dspStatusActive", { v0: dspActive.name })
+        : translate("s.dspStatusNone");
+    }
     if (!loaded) return "";
     if (!models.length) return translate("s.b4ac696046");
     if (query.trim() && view.length !== models.length) {
@@ -279,7 +284,7 @@ function ModelsPageImpl({
     // 没有确认在用的音色就写「未选择」，不能拿目录第一条冒充当前。
     const cur = selected?.name || translate("s.noneSelected");
     return translate("s.425fb93e79", { v0: models.length, v1: cur });
-  }, [loaded, models, query, view.length, selected, translate]);
+  }, [kind, dspActive, loaded, models, query, view.length, selected, translate]);
 
   const reload = useCallback(async (fresh = false) => {
     if (!pageOn.current) return;
@@ -573,7 +578,7 @@ function ModelsPageImpl({
             fit
             value={query}
             onChange={setQuery}
-            placeholder={t("s.fc3bad4cea")}
+            placeholder={t(kind === "dsp" ? "s.dspSearchPlaceholder" : "s.fc3bad4cea")}
             className="min-w-[230px]"
           />
           {/* RVC 音色 / DSP 预设二选一。故意不给「全部」—— 两种东西混在
@@ -696,9 +701,6 @@ function ModelsPageImpl({
                           <span className="text-[11.5px] text-[var(--danger-text)]">{t("s.2fe9b75856")}</span>
                         ) : null}
                       </span>
-                    ) : null}
-                    {cur ? (
-                      <span className="absolute top-2.5 right-2.5 text-[11.5px] text-[var(--accent-text)] font-semibold drop-shadow">{t("s.e6aa2cbd7b")}</span>
                     ) : null}
                     {v.has_index || v.index ? (
                       <span className="absolute right-2.5 bottom-2.5 text-[11.5px] px-1.5 py-0.5 rounded-[4px] text-[var(--ink)] bg-[color-mix(in_srgb,var(--surface)_72%,transparent)] shadow-[inset_0_0_0_1px_var(--line)]">{t("s.ec673c54d6")}</span>
@@ -899,11 +901,9 @@ function ModelsPageImpl({
 
       <Block
         title={t("s.5ec6f626c3")}
-        note={t("s.0096454995")}
+        note={manageable ? t("s.0096454995") : undefined}
       >
-        {!manageable ? (
-          <div className="text-[13px] text-[var(--meta)]">{blockReason}</div>
-        ) : (
+        {!manageable ? null : (
           <>
             <Group>
               {profiles.map((p) => (

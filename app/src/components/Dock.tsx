@@ -130,7 +130,7 @@ export function Dock({
         ) : null}
         {profile ? (
           <div
-            className="text-[11.5px] text-[var(--meta)] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap"
+            className="text-[11.5px] text-[var(--meta)] mt-0.5 truncate"
             title={profile}
           >
             {profile}
@@ -213,7 +213,7 @@ export function Dock({
           {/* 与上一行相同时（如「引擎就绪」）不再重复显示。 */}
           {sub && sub !== title ? (
             <div
-              className="text-[11.5px] text-[var(--meta)] mt-0.5 max-w-[280px] ml-auto overflow-hidden text-ellipsis whitespace-nowrap"
+              className="text-[11.5px] text-[var(--meta)] mt-0.5 max-w-[280px] ml-auto truncate"
               title={sub}
             >
               {sub}

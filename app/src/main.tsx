@@ -2,7 +2,7 @@ import { listen } from "./lib/listen";
 import { getConfig, type Config } from "./lib/config";
 import { configSnapshot } from "./lib/configSnapshot";
 import React from "react";
-import { NoticeProvider, Notices } from "trm-ui";
+import { FadeOverflow, NoticeProvider, Notices } from "trm-ui";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -83,6 +83,8 @@ ReactDOM.createRoot(root).render(
             <Notices />
           </NoticeProvider>
         )}
+        {/* 悬浮窗只有一行状态，窗口本身就放不下全文提示。 */}
+        {overlay ? null : <FadeOverflow />}
       </ErrorBoundary>
     </I18nProvider>
   </React.StrictMode>,

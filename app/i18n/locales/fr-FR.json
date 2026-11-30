@@ -2178,7 +2178,11 @@
       "title": "La transformation de voix n’a pas démarré",
       "dismiss": "Fermer",
       "check": "Vérifier",
-      "voice": {},
+      "voice": {
+        "title": "Aucune voix sélectionnée",
+        "body": "Sélectionnez une voix ou un préréglage DSP avant de lancer la transformation de voix.",
+        "act": "Choisir une voix"
+      },
       "runtime": {},
       "devices": {},
       "vram": {},

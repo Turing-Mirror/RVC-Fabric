@@ -2184,7 +2184,11 @@
       "title": "变声未能启动",
       "dismiss": "知道了",
       "check": "运行自检",
-      "voice": {},
+      "voice": {
+        "title": "尚未选择音色",
+        "body": "开启变声前，请先选择一个音色或 DSP 预设。",
+        "act": "选择音色"
+      },
       "runtime": {},
       "devices": {},
       "vram": {},

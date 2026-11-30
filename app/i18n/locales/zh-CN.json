@@ -2402,9 +2402,15 @@
       "pretrained-v2-48k": {
         "label": "底模 48k",
         "notes": "用于训练 48k 采样率音色。音质最高，显存占用也更高，兼容 RVC v2 标准底模。"
+      },
+      "voice-isolation": {
+        "label": "仅本人声音",
+        "notes": "过滤他人说话声，只保留你的声音。"
       }
     },
-    "downloadSize": "下载大小：{size}"
+    "downloadSize": "下载大小：{size}",
+    "catRealtime": "实时变声",
+    "realtimeBlurb": "实时变声的附加功能所需的模型，按需下载。"
   },
   "onboarding": {
     "languageTitle": "选择界面语言",
@@ -2777,7 +2783,10 @@
     "recording": "正在录制。",
     "recorded": "已录制",
     "needSample": "录制声音样本后才能开启「仅本人声音」。",
-    "modelMissing": "缺少所需的模型文件，请更新到最新版本后再使用。",
-    "tooShort": "录音不足 4 秒，请重新录制。"
+    "modelMissing": "需要先下载模型。",
+    "tooShort": "录音不足 4 秒，请重新录制。",
+    "download": "下载模型",
+    "downloadAsk": "开启「仅本人声音」需要先下载模型。是否前往下载？",
+    "downloadReason": "开启「仅本人声音」前，请先下载下方的模型。"
   }
 }

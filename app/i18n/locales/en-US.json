@@ -2396,9 +2396,15 @@
       "pretrained-v2-48k": {
         "label": "Base model 48k",
         "notes": "Used to train 48k sample-rate voices. Highest audio quality with higher video memory usage; compatible with standard RVC v2 base models."
+      },
+      "voice-isolation": {
+        "label": "My voice only",
+        "notes": "Filters out other people's speech and keeps only your voice."
       }
     },
-    "downloadSize": "Download size: {size}"
+    "downloadSize": "Download size: {size}",
+    "catRealtime": "Real-time",
+    "realtimeBlurb": "Models for optional real-time voice changing features. Download them as needed."
   },
   "onboarding": {
     "languageTitle": "Choose language",
@@ -2777,7 +2783,10 @@
     "recording": "Recording.",
     "recorded": "Recorded",
     "needSample": "Record a voice sample to turn on My voice only.",
-    "modelMissing": "Required model files are missing. Update to the latest version to use this feature.",
-    "tooShort": "The recording is shorter than 4 seconds. Record again."
+    "modelMissing": "Download the model first.",
+    "tooShort": "The recording is shorter than 4 seconds. Record again.",
+    "download": "Download model",
+    "downloadAsk": "My voice only requires a model download. Go to the download page?",
+    "downloadReason": "Download the model below before turning on My voice only."
   }
 }

@@ -2396,9 +2396,15 @@
       "pretrained-v2-48k": {
         "label": "베이스 모델 48k",
         "notes": "48k 샘플레이트 음색 학습에 사용됩니다. 음질이 가장 높지만 비디오 메모리 사용량도 더 많으며 표준 RVC v2 기본 모델과 호환됩니다."
+      },
+      "voice-isolation": {
+        "label": "내 목소리만",
+        "notes": "다른 사람의 말소리를 걸러 내고 내 목소리만 남깁니다."
       }
     },
-    "downloadSize": "다운로드 크기: {size}"
+    "downloadSize": "다운로드 크기: {size}",
+    "catRealtime": "실시간",
+    "realtimeBlurb": "실시간 음성 변환 부가 기능에 필요한 모델입니다. 필요할 때 다운로드하세요."
   },
   "onboarding": {
     "languageTitle": "언어 선택",
@@ -2777,7 +2783,10 @@
     "recording": "녹음 중입니다.",
     "recorded": "녹음 완료",
     "needSample": "음성 샘플을 녹음하면 '내 목소리만'을 켤 수 있습니다.",
-    "modelMissing": "필요한 모델 파일이 없습니다. 최신 버전으로 업데이트한 후 사용해 주세요.",
-    "tooShort": "녹음이 4초보다 짧습니다. 다시 녹음해 주세요."
+    "modelMissing": "먼저 모델을 다운로드하세요.",
+    "tooShort": "녹음이 4초보다 짧습니다. 다시 녹음해 주세요.",
+    "download": "모델 다운로드",
+    "downloadAsk": "'내 목소리만'을(를) 사용하려면 모델을 다운로드해야 합니다. 다운로드 페이지로 이동할까요?",
+    "downloadReason": "'내 목소리만'을(를) 켜기 전에 아래 모델을 다운로드하세요."
   }
 }

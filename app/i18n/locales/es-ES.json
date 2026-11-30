@@ -2396,9 +2396,15 @@
       "pretrained-v2-48k": {
         "label": "Modelo base 48k",
         "notes": "Se usa para entrenar voces a 48k. Ofrece la mayor calidad con un mayor uso de memoria de vídeo; compatible con los modelos base RVC v2 estándar."
+      },
+      "voice-isolation": {
+        "label": "Solo mi voz",
+        "notes": "Filtra la voz de otras personas y conserva solo la suya."
       }
     },
-    "downloadSize": "Tamaño de descarga: {size}"
+    "downloadSize": "Tamaño de descarga: {size}",
+    "catRealtime": "Tiempo real",
+    "realtimeBlurb": "Modelos para funciones opcionales de cambio de voz en tiempo real. Descárguelos según los necesite."
   },
   "onboarding": {
     "languageTitle": "Elegir idioma",
@@ -2777,7 +2783,10 @@
     "recording": "Grabando.",
     "recorded": "Grabada",
     "needSample": "Graba una muestra de voz para activar Solo mi voz.",
-    "modelMissing": "Faltan archivos de modelo necesarios. Actualiza a la última versión para usar esta función.",
-    "tooShort": "La grabación dura menos de 4 segundos. Vuelve a grabar."
+    "modelMissing": "Descargue primero el modelo.",
+    "tooShort": "La grabación dura menos de 4 segundos. Vuelve a grabar.",
+    "download": "Descargar modelo",
+    "downloadAsk": "«Solo mi voz» requiere descargar un modelo. ¿Desea ir a la página de descargas?",
+    "downloadReason": "Descargue el modelo siguiente antes de activar «Solo mi voz»."
   }
 }

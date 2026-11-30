@@ -26,3 +26,18 @@ it("shows optional models and allows downloading before the core is installed", 
     expect(bridge.start).toHaveBeenCalledWith("test-separation", "Separation model");
   } finally { await act(async () => root.unmount()); }
 });
+it("opens the real-time category when the catalog has real-time models", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  bridge.invoke.mockResolvedValue({ available: true, items: [
+    { key: "test-separation", label: "Separation model", group: "separate", size_bytes: 1048576, files: ["model.pth"], installed: false },
+    { key: "voice-isolation", label: "Isolation model", group: "realtime", size_bytes: 1048576, files: ["enroll.onnx"], installed: false },
+  ] });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(ExtrasPanel, { filter: "realtime" })));
+    expect(host.textContent).toContain("实时变声");
+    expect(host.textContent).not.toContain("Separation model");
+    expect(host.textContent).toContain("仅本人声音");
+  } finally { await act(async () => root.unmount()); }
+});

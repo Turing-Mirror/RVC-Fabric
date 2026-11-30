@@ -1710,7 +1710,6 @@
     "dlWhyHash": "La descarga terminó pero el contenido no coincide con el catálogo. Se alteró o corrompió en tránsito y no se instalará.",
     "dlWhyDisk": "No queda espacio en disco. El entorno de ejecución ocupa más de 10 GB descomprimido. Libere espacio e inténtelo de nuevo.",
     "dlWhyPerm": "Se denegó la escritura del archivo. Puede bloquearlo el antivirus o la carpeta de instalación no permite escritura.",
-    "dlTriedHosts": "Se probaron {a0} fuente(s): {a1}",
     "listSeparator": ", ",
     "dlDetail": "Detalles técnicos (inclúyalos al informar de un problema): {e}",
     "netCheckNetwork": "Compruebe la conexión de red o la configuración del proxy e inténtelo de nuevo.",
@@ -2684,7 +2683,8 @@
       "tls": "No se pudo establecer una conexión de red segura.",
       "torchCpuOnly": "El entorno de ejecución actual no puede utilizar la tarjeta gráfica para procesar.",
       "unknown": "No es posible determinar la causa por el momento.",
-      "unreachable": "No se puede conectar con el servidor por el momento, lo cual puede deberse a la red o al estado del servidor."
+      "unreachable": "No se puede conectar con el servidor por el momento, lo cual puede deberse a la red o al estado del servidor.",
+      "micPermission": "La configuración de privacidad de Windows no permite que las aplicaciones de escritorio usen el micrófono."
     },
     "step": {
       "access": "Compruebe que el recurso seleccionado permita el acceso. Si requiere iniciar sesión, hágalo primero y confirme que la cuenta tiene permiso de acceso.",
@@ -2719,7 +2719,9 @@
       "submitEdited": "Envíe una nueva tarea de entrenamiento con los parámetros ajustados. La opción «Reintentar» de la tarea original seguirá usando los parámetros anteriores.",
       "tls": "Compruebe que la fecha y la hora de Windows sean correctas, confirme que la conexión de red funcione con normalidad y no desactive la comprobación de seguridad de la conexión.",
       "trainHelp": "Abra «Ayuda», revise los recursos necesarios y los ajustes de parámetros para el entrenamiento, y verifique las condiciones actuales.",
-      "wait": "Deje de enviar solicitudes repetidas, vuelva más tarde a la función original e inténtelo de nuevo."
+      "wait": "Deje de enviar solicitudes repetidas, vuelva más tarde a la función original e inténtelo de nuevo.",
+      "vbcableRetry": "Reinicie el equipo y vuelva a instalar la tarjeta de sonido virtual desde Dispositivos y audio en Ajustes. Cuando Windows solicite la aprobación del administrador, seleccione Sí.",
+      "micPermission": "Abra Privacidad y seguridad en la Configuración de Windows, vaya a Micrófono y active Acceso al micrófono y Permitir que las aplicaciones de escritorio accedan al micrófono."
     },
     "title": {
       "annotation": "No se pudo completar el etiquetado y la transcripción.",
@@ -2745,7 +2747,8 @@
       "trainingSovits": "No se pudo completar el entrenamiento de SoVITS.",
       "tts": "No se pudo completar la conversión de texto a voz.",
       "update": "No se pudo completar la actualización del programa.",
-      "voicechange": "No se pudo completar la conversión de voz."
+      "voicechange": "No se pudo completar la conversión de voz.",
+      "provisionVbcable": "La instalación de la tarjeta de sonido virtual no ha finalizado."
     }
   },
   "mobile.connectedPhone": "Teléfono conectado",

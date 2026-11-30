@@ -1710,7 +1710,6 @@
     "dlWhyHash": "Le téléchargement est terminé mais le contenu ne correspond pas au catalogue. Altéré ou corrompu en transit, il ne sera pas installé.",
     "dlWhyDisk": "Le disque est plein. L'environnement d'exécution occupe plus de 10 Go une fois décompressé. Libérez de l'espace et réessayez.",
     "dlWhyPerm": "L'écriture du fichier a été refusée. L'antivirus la bloque peut-être, ou le dossier d'installation est en lecture seule.",
-    "dlTriedHosts": "{a0} source(s) essayée(s) : {a1}",
     "listSeparator": ", ",
     "dlDetail": "Détails techniques (à joindre en cas de signalement) : {e}",
     "netCheckNetwork": "Vérifiez votre connexion réseau ou vos paramètres de proxy, puis réessayez.",
@@ -2684,7 +2683,8 @@
       "tls": "Impossible d'établir une connexion réseau sécurisée.",
       "torchCpuOnly": "L'environnement d'exécution actuel ne peut pas utiliser la carte graphique pour le traitement.",
       "unknown": "Il est impossible de déterminer la cause pour le moment.",
-      "unreachable": "Impossible de joindre le serveur pour le moment, ce qui peut être lié au réseau ou à l'état du serveur."
+      "unreachable": "Impossible de joindre le serveur pour le moment, ce qui peut être lié au réseau ou à l'état du serveur.",
+      "micPermission": "Les paramètres de confidentialité de Windows n’autorisent pas les applications de bureau à utiliser le microphone."
     },
     "step": {
       "access": "Vérifiez que la ressource sélectionnée autorise l'accès. Si une connexion est requise, connectez-vous d'abord et confirmez que le compte possède les droits d'accès.",
@@ -2719,7 +2719,9 @@
       "submitEdited": "Soumettez une nouvelle tâche d'entraînement avec les paramètres ajustés. Le bouton « Réessayer » de la tâche d'origine utilisera toujours les anciens paramètres.",
       "tls": "Vérifiez que la date et l'heure de Windows sont exactes, assurez-vous que la connexion réseau fonctionne normalement et ne désactivez pas la vérification de sécurité de la connexion.",
       "trainHelp": "Ouvrez « Aide », consultez les ressources et paramètres nécessaires à l'entraînement, puis vérifiez les conditions d'entraînement actuelles.",
-      "wait": "Interrompez les demandes répétées, revenez plus tard à la fonction d'origine et réessayez."
+      "wait": "Interrompez les demandes répétées, revenez plus tard à la fonction d'origine et réessayez.",
+      "vbcableRetry": "Redémarrez l’ordinateur, puis réinstallez la carte son virtuelle depuis Appareils et audio dans les Paramètres. Lorsque Windows demande l’approbation de l’administrateur, sélectionnez Oui.",
+      "micPermission": "Ouvrez Confidentialité et sécurité dans les Paramètres de Windows, accédez à Microphone, puis activez Accès au microphone et Autoriser les applications de bureau à accéder à votre microphone."
     },
     "title": {
       "annotation": "L'annotation et la transcription n'ont pas pu être terminées.",
@@ -2745,7 +2747,8 @@
       "trainingSovits": "L'entraînement SoVITS n'a pas pu être terminé.",
       "tts": "La synthèse texte vers parole n'a pas pu être terminée.",
       "update": "La mise à jour du logiciel n'a pas pu être terminée.",
-      "voicechange": "La conversion vocale n'a pas pu être terminée."
+      "voicechange": "La conversion vocale n'a pas pu être terminée.",
+      "provisionVbcable": "L’installation de la carte son virtuelle n’a pas abouti."
     }
   },
   "mobile.connectedPhone": "Téléphone connecté",

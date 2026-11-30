@@ -519,9 +519,25 @@ fn run_vbcable_setup(setup: &Path, dir: &Path, uninstall: bool) -> Result<(), St
         // 3010 = 做完了，等重启生效。对用户来说是成功。
         Some(0) | Some(3010) => Ok(()),
         Some(1223) => Err(crate::i18n::t(cancel_key)),
-        Some(c) => Err(crate::i18n::te(fail_key, &c)),
-        None => Err(crate::i18n::te(fail_key, &"?")),
+        code => Err(vbcable_failure(setup, uninstall, code, fail_key)),
     }
+}
+
+/// 安装程序失败时带上退出码与程序路径，诊断按「虚拟声卡」归类，而不是笼统的
+/// 「运行环境补全」。VB-Audio 没有公开退出码的含义，这里只如实记录。
+fn vbcable_failure(setup: &Path, uninstall: bool, code: Option<i32>, fail_key: &str) -> String {
+    let mut e = fabric_diagnostics::Evidence::new(fabric_diagnostics::Feature::Provision, crate::diagnostics::error_id());
+    e.stage = Some("vbcable".into());
+    e.source_code = Some(fail_key.into());
+    e.exit_code = code;
+    e.text = match code {
+        Some(c) => format!("VB-Cable setup ({}) exited with code {c} (0x{:08X})", if uninstall { "-u -h" } else { "-i -h" }, c as u32),
+        None => "VB-Cable setup ended without an exit code".into(),
+    };
+    e.context.executable = Some(setup.to_string_lossy().into_owned());
+    e.context.outcome = Some(fabric_diagnostics::Outcome::Failed);
+    e.context.retry_safe = Some(true);
+    crate::diagnostics::failure(e, crate::i18n::t(fail_key)).encoded()
 }
 
 #[cfg(target_os = "windows")]

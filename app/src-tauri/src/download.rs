@@ -255,43 +255,91 @@ pub(crate) fn plain_error(raw: &str) -> String {
     crate::diagnostics::failure(evidence, compatibility).encoded()
 }
 
-/// 报错的完整形状：一句人话 → 试过哪些源 → 能自己做点什么 → 技术细节。
-///
-/// 技术细节留在最后一行而不是删掉：用户来群里问的时候贴的就是这一整段，
-/// 没有它我们只知道「下载失败」，一样查不出是哪一步。
-fn download_error_text(raw: &str, attempts: u32, hosts: &[String]) -> String {
-    let compatibility = (|| -> String {
-    let mut out = String::new();
-    match explain_error(raw) {
-        Some(key) => out.push_str(&crate::i18n::t(key)),
-        None => out.push_str(raw),
+fn record_source_error(source_errors: &mut Vec<(String, String)>, url: &str, error: &str) {
+    if let Some((_, last_error)) = source_errors.iter_mut().find(|(source, _)| source == url) {
+        error.clone_into(last_error);
+    } else {
+        source_errors.push((url.to_owned(), error.to_owned()));
     }
-    if !hosts.is_empty() {
-        out.push_str("\n\n");
-        out.push_str(&crate::i18n::t2(
-            "s.dlTriedHosts",
-            &hosts.len(),
-            &crate::i18n::join_list(hosts),
+}
+
+/// Prefer the earliest usable source's failure, not an unavailable fallback.
+fn primary_source_error<'a>(
+    urls: &[String],
+    source_errors: &'a [(String, String)],
+) -> Option<&'a str> {
+    static UNAVAILABLE: OnceLock<regex::Regex> = OnceLock::new();
+    let unavailable = UNAVAILABLE.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(?:http|status)\b\s*:?\s*(?:401|403|404|410)\b")
+            .expect("unavailable HTTP status pattern")
+    });
+    let mut first_error = None;
+    for url in urls {
+        if let Some((_, error)) = source_errors.iter().find(|(source, _)| source == url) {
+            first_error.get_or_insert(error.as_str());
+            if !unavailable.is_match(error) {
+                return Some(error);
+            }
+        }
+    }
+    first_error
+}
+
+fn source_error_details(attempts: u32, source_errors: &[(String, String)]) -> String {
+    let mut details = format!("\nattempts: {attempts}");
+    for (url, error) in source_errors {
+        let raw = crate::diagnostics::decode(error)
+            .map(|diagnostic| diagnostic.diagnostic.detail.text)
+            .unwrap_or_else(|| error.clone());
+        let single_line: String = raw
+            .chars()
+            .map(|ch| if ch.is_whitespace() { ' ' } else { ch })
+            .take(300)
+            .collect();
+        details.push_str(&format!(
+            "\nsource: {} -> {single_line}",
+            crate::mirrors::host_of(url),
         ));
     }
-    if attempts > 1 {
-        out.push_str(if hosts.is_empty() { "\n\n" } else { "\n" });
-        out.push_str(&crate::i18n::te("s.dlGaveUp", &attempts));
-    }
-    out.push_str("\n\n");
-    out.push_str(&crate::i18n::t("s.dlFailedHelp"));
-    if explain_error(raw).is_some() {
-        out.push_str("\n\n");
-        out.push_str(&crate::i18n::te("s.dlDetail", &raw));
-    }
-    out
+    details
+}
 
+/// 报错的完整形状：一句人话 → 试过哪些源 → 能自己做点什么 → 技术细节。
+///
+/// 技术细节保留每个源的最后一次错误，用户反馈时可以直接复制。
+/// 主错误只用于分类，备用源的错误不参与主原因判断。
+fn download_error_text(raw: &str, attempts: u32, source_errors: &[(String, String)]) -> String {
+    let details = source_error_details(attempts, source_errors);
+    let compatibility = (|| -> String {
+        let mut out = String::new();
+        match explain_error(raw) {
+            Some(key) => out.push_str(&crate::i18n::t(key)),
+            None => out.push_str(raw),
+        }
+        if attempts > 1 {
+            out.push_str("\n\n");
+            out.push_str(&crate::i18n::te("s.dlGaveUp", &attempts));
+        }
+        out.push_str("\n\n");
+        out.push_str(&crate::i18n::t("s.dlFailedHelp"));
+        if explain_error(raw).is_some() {
+            out.push_str("\n\n");
+            out.push_str(&crate::i18n::te("s.dlDetail", &raw));
+        }
+        out.push_str(&details);
+        out
     })();
-    let mut evidence = fabric_diagnostics::Evidence::new(fabric_diagnostics::Feature::Download, crate::diagnostics::error_id());
+    let mut evidence = fabric_diagnostics::Evidence::new(
+        fabric_diagnostics::Feature::Download,
+        crate::diagnostics::error_id(),
+    );
     evidence.text = raw.to_owned();
+    evidence.attempt = Some(attempts);
     evidence.context.operation = Some(fabric_diagnostics::Operation::Download);
     evidence.context.retry_safe = Some(true);
-    crate::diagnostics::failure(evidence, compatibility).encoded()
+    let mut error = crate::diagnostics::failure(evidence, compatibility);
+    error.diagnostic.detail.text.push_str(&details);
+    error.encoded()
 }
 
 fn suffixed(base: &Path, suffix: &str) -> PathBuf {
@@ -777,6 +825,7 @@ pub fn download_request(
     let urls = if ordered { req.urls.clone() } else { probe_order(&req.urls, &cancel) };
 
     let mut last_err = String::new();
+    let mut source_errors: Vec<(String, String)> = Vec::new();
     let mut unavailable = Vec::new();
     let mut attempt = 0u32;
     // 有合法半截时把那个源钉在最前；连着两轮没长进就放开（见 pin_resume_first）。
@@ -888,6 +937,7 @@ pub fn download_request(
                             if let Some(ref root) = req.root {
                                 crate::telemetry::note_download(root, url, Some(&e));
                             }
+                            record_source_error(&mut source_errors, url, &e);
                             last_err = e;
                             continue;
                         }
@@ -941,6 +991,7 @@ pub fn download_request(
                         pinned_stalls += 1;
                     }
                     // Give a working stream the next retry before trying a slower mirror.
+                    record_source_error(&mut source_errors, url, &e);
                     last_err = e;
                     if !ordered && transient
                         && (made_progress
@@ -973,16 +1024,8 @@ pub fn download_request(
     if last_err.is_empty() {
         return Err(crate::i18n::t("s.e0dab22b1a"));
     }
-    // 试过哪些站。用户手上只有一个「下载失败」的时候，最想知道的第一件事
-    // 就是「它到底试没试过别的源」—— 不写出来，看起来就像我们只有一个源。
-    let mut hosts: Vec<String> = Vec::new();
-    for u in &urls {
-        let h = crate::mirrors::host_of(u);
-        if !h.is_empty() && !hosts.iter().any(|x| *x == h) {
-            hosts.push(h);
-        }
-    }
-    Err(download_error_text(&last_err, attempt, &hosts))
+    let primary_error = primary_source_error(&urls, &source_errors).unwrap_or(&last_err);
+    Err(download_error_text(primary_error, attempt, &source_errors))
 }
 
 async fn download_one_url(
@@ -1079,6 +1122,213 @@ mod tests {
     use super::*;
 
     #[test]
+    fn primary_source_selection_uses_url_order_and_latest_error() {
+        let urls: Vec<String> = [
+            "https://primary.test/file",
+            "https://fallback.test/file",
+            "https://last.test/file",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        let mut errors = Vec::new();
+        // Retry/pinning order may differ from the source priority.
+        record_source_error(&mut errors, &urls[2], "resume: status 500");
+        record_source_error(&mut errors, &urls[0], "resume: status 404");
+        record_source_error(&mut errors, &urls[1], "connection reset");
+        record_source_error(&mut errors, &urls[1], "timed out");
+        assert_eq!(errors.len(), 3);
+        assert_eq!(primary_source_error(&urls, &errors), Some("timed out"));
+
+        record_source_error(&mut errors, &urls[0], "sha256 mismatch");
+        assert_eq!(
+            primary_source_error(&urls, &errors),
+            Some("sha256 mismatch")
+        );
+        record_source_error(&mut errors, &urls[1], "resume: status 403");
+        record_source_error(&mut errors, &urls[2], "resume: status 410");
+        for first in [
+            "resume: status 401",
+            "HTTP 403 Forbidden",
+            "status: 404",
+            "HTTP status 410",
+        ] {
+            record_source_error(&mut errors, &urls[0], first);
+            assert_eq!(primary_source_error(&urls, &errors), Some(first));
+        }
+        record_source_error(&mut errors, &urls[0], "resume: status 4040");
+        record_source_error(&mut errors, &urls[1], "timed out");
+        assert_eq!(
+            primary_source_error(&urls, &errors),
+            Some("resume: status 4040")
+        );
+    }
+
+    #[test]
+    fn primary_source_failure_is_kept_when_fallback_is_not_found() {
+        let server_error =
+            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let mut responses = vec![
+            ("/primary", server_error.into(), Duration::ZERO),
+            (
+                "/fallback",
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+                Duration::ZERO,
+            ),
+        ];
+        for _ in 1..MAX_TRANSIENT_ATTEMPTS {
+            responses.push(("/primary", server_error.into(), Duration::ZERO));
+        }
+        let (base, server) = mirror_fixture(responses);
+        let mut req = mirror_request(&base, &["/primary", "/fallback"], "mirror-errors");
+        req.urls[1] = req.urls[1].replace("127.0.0.1", "localhost");
+        let hosts: Vec<_> = req
+            .urls
+            .iter()
+            .map(|url| crate::mirrors::host_of(url))
+            .collect();
+        let dest = req.dest.clone();
+        let result = download_request(req, Arc::new(AtomicBool::new(false)), None);
+        server.join().unwrap();
+        let error = result.unwrap_err();
+        let diagnostic = crate::diagnostics::decode(&error).unwrap().diagnostic;
+        assert_eq!(diagnostic.code, "diag.http_server");
+        assert_eq!(
+            diagnostic.scope.feature,
+            fabric_diagnostics::Feature::Download
+        );
+        assert_eq!(diagnostic.scope.attempt, Some(MAX_TRANSIENT_ATTEMPTS));
+        assert!(diagnostic.detail.text.starts_with("resume: status 500"));
+        assert!(error.contains("resume: status 500"));
+        let sources: Vec<_> = diagnostic
+            .detail
+            .text
+            .lines()
+            .filter(|line| line.starts_with("source: "))
+            .collect();
+        assert_eq!(
+            sources,
+            [
+                format!("source: {} -> resume: status 500", hosts[0]),
+                format!("source: {} -> resume: status 404", hosts[1]),
+            ]
+        );
+        println!("{}", diagnostic.detail.text);
+        std::fs::remove_dir_all(dest.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn verification_failure_is_kept_when_fallback_is_not_found() {
+        let (base, server) = mirror_fixture(vec![
+            (
+                "/bad-hash",
+                "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nwrong fabric"
+                    .into(),
+                Duration::ZERO,
+            ),
+            (
+                "/fallback",
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+                Duration::ZERO,
+            ),
+        ]);
+        let req = mirror_request(
+            &base,
+            &["/bad-hash", "/fallback"],
+            "mirror-verification-error",
+        );
+        let dest = req.dest.clone();
+        let expected_hash = req.expected_sha256.clone();
+        let actual_hash = format!("{:x}", Sha256::digest(b"wrong fabric"));
+        let result = download_request(req, Arc::new(AtomicBool::new(false)), None);
+        server.join().unwrap();
+        let error = result.unwrap_err();
+        let diagnostic = crate::diagnostics::decode(&error).unwrap().diagnostic;
+        let primary_error = crate::i18n::t2("s.73a397a7fd", &expected_hash, &actual_hash);
+        assert!(diagnostic.detail.text.starts_with(&primary_error));
+        assert_eq!(diagnostic.scope.attempt, Some(1));
+        assert_ne!(diagnostic.code, "diag.http_not_found");
+        let sources: Vec<_> = diagnostic
+            .detail
+            .text
+            .lines()
+            .filter(|line| line.starts_with("source: "))
+            .collect();
+        assert_eq!(sources.len(), 2);
+        assert!(sources[0].contains(&expected_hash));
+        assert!(sources[0].contains(&actual_hash));
+        assert!(sources[1].ends_with(" -> resume: status 404"));
+        std::fs::remove_dir_all(dest.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn all_unavailable_sources_report_the_first_url() {
+        let (base, server) = mirror_fixture(vec![
+            (
+                "/primary",
+                "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+                Duration::ZERO,
+            ),
+            (
+                "/fallback",
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+                Duration::ZERO,
+            ),
+        ]);
+        let req = mirror_request(&base, &["/primary", "/fallback"], "mirror-unavailable");
+        let dest = req.dest.clone();
+        let result = download_request(req, Arc::new(AtomicBool::new(false)), None);
+        server.join().unwrap();
+        let error = result.unwrap_err();
+        let diagnostic = crate::diagnostics::decode(&error).unwrap().diagnostic;
+        assert_eq!(diagnostic.code, "diag.http_auth");
+        assert_eq!(diagnostic.scope.attempt, Some(1));
+        assert!(diagnostic.detail.text.starts_with("resume: status 403"));
+        // Different URLs on the same host must still retain separate failures.
+        assert_eq!(
+            diagnostic
+                .detail
+                .text
+                .lines()
+                .filter(|line| line.starts_with("source: "))
+                .count(),
+            2
+        );
+        std::fs::remove_dir_all(dest.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn source_details_are_single_line_and_limited_to_300_characters() {
+        let raw = format!("first\r\nsecond\t{}tail", "\u{9519}".repeat(350));
+        let details = source_error_details(2, &[("https://primary.test/file".into(), raw)]);
+        let line = details
+            .lines()
+            .find(|line| line.starts_with("source: "))
+            .unwrap();
+        let error = line.strip_prefix("source: primary.test -> ").unwrap();
+        assert!(error.starts_with("first  second "));
+        assert_eq!(error.chars().count(), 300);
+        assert!(!error.contains('\t'));
+        assert!(!error.contains("tail"));
+        assert_eq!(details.lines().count(), 3);
+        assert!(details.contains("attempts: 2"));
+    }
+
+    #[test]
+    fn cancellation_keeps_the_existing_direct_error() {
+        let req = mirror_request(
+            "http://127.0.0.1:1",
+            &["/primary", "/fallback"],
+            "mirror-cancelled",
+        );
+        let dest = req.dest.clone();
+        let error = download_request(req, Arc::new(AtomicBool::new(true)), None).unwrap_err();
+        assert_eq!(error, crate::i18n::t("s.a5ffdc95ee"));
+        assert!(!error.contains("source: "));
+        std::fs::remove_dir_all(dest.parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn plain_error_hides_the_raw_request() {
         let raw = "https://cnb.cool/a/index.json?_=1: error sending request for url (https://cnb.cool/a/index.json?_=1)";
         let envelope = crate::diagnostics::decode(&plain_error(raw)).unwrap();
@@ -1116,6 +1366,7 @@ mod tests {
                         Err(error) => panic!("missing request {path}: {error}"),
                     }
                 };
+                stream.set_nonblocking(false).unwrap();
                 stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
                 let mut reader = BufReader::new(&stream);
                 let mut first = String::new();
@@ -1510,11 +1761,30 @@ mod tests {
     /// 只有一个源、一次没成就放弃了。
     #[test]
     fn the_message_names_the_hosts_it_tried() {
-        let hosts = vec!["cnb.cool".to_string(), "hf-mirror.com".to_string()];
-        let text = download_error_text("os error 10060", 3, &hosts);
-        assert!(text.contains("cnb.cool"));
-        assert!(text.contains("hf-mirror.com"));
-        // 技术细节留在末尾：用户反馈时贴的就是这一整段。
-        assert!(text.contains("os error 10060"));
+        let source_errors = vec![
+            (
+                "https://modelscope.cn/runtime.tar".to_owned(),
+                "os error 10060".to_owned(),
+            ),
+            (
+                "https://cnb.cool/runtime.tar".to_owned(),
+                "resume: status 404".to_owned(),
+            ),
+        ];
+        let text = download_error_text("os error 10060", 3, &source_errors);
+        let diagnostic = crate::diagnostics::decode(&text).unwrap().diagnostic;
+        assert_eq!(diagnostic.code, "diag.network_timeout");
+        assert_eq!(diagnostic.scope.attempt, Some(3));
+        assert!(diagnostic.detail.text.contains("attempts: 3"));
+        assert!(diagnostic
+            .detail
+            .text
+            .contains("source: modelscope.cn -> os error 10060"));
+        assert!(diagnostic
+            .detail
+            .text
+            .contains("source: cnb.cool -> resume: status 404"));
+        assert!(!diagnostic.detail.text.contains("hosts: "));
+        assert!(diagnostic.detail.text.starts_with("os error 10060"));
     }
 }

@@ -83,9 +83,26 @@ export function contentFor(value: unknown, feature: Feature = "other"): ErrorNot
   const steps = diagnostic.steps.map(resolve);
   const detail = diagnostic.detail.text +
     (diagnostic.detail.truncated ? `\n\n[truncated=true; log_ref=${diagnostic.detail.log_ref ?? "unavailable"}]` : "");
+  const line = errorLine(diagnostic.detail.text);
   const copy = [title, cause, ...steps.map((step, index) => `${index + 1}. ${step}`),
-    `error_id: ${diagnostic.error_id}`, detail].filter(Boolean).join("\n");
+    `error_id: ${diagnostic.error_id}`, line && `error: ${line}`, detail].filter(Boolean).join("\n");
   return { title, cause, steps, detail, copy };
+}
+
+/**
+ * The line that names the failure. Python tracebacks print it last, so a pasted
+ * error that gets cut off keeps only the call stack. Copied text repeats it near
+ * the top when it is not already the first line of the detail.
+ */
+export function errorLine(detail: string): string {
+  const lines = detail.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const stack = lines.findIndex(line => line.startsWith("Traceback (most recent call last)"));
+  if (stack < 0) return "";
+  const exception = /^[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt)\b.*/;
+  for (let i = lines.length - 1; i > stack; i--) {
+    if (exception.test(lines[i])) return lines[i] === lines[0] ? "" : lines[i];
+  }
+  return "";
 }
 
 export type ActionHandlers = Partial<Record<string, (params: DiagnosticAction["params"]) => Promise<unknown>>>;

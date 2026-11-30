@@ -1201,10 +1201,11 @@ def _compile_extras(entries: list, rep: Report, mirrors: dict) -> dict:
         if not files:
             rep.error(f"{who}: 一个文件都没有")
             continue
-        # group 决定客户端下载列表怎么分组：train=训练音色 / separate=人声分离。
+        # group 决定客户端下载列表怎么分组：train=训练音色 / separate=人声分离 /
+        # realtime=实时变声。不认识这一组的旧客户端不会显示该条目。
         # 老 YAML 没写时按 key 前缀兜底，避免清单一发布客户端就全堆成一坨。
         group = str(e.get("group") or "").strip().lower()
-        if group not in ("train", "separate", "other"):
+        if group not in ("train", "separate", "realtime", "other"):
             if key.startswith("pretrained"):
                 group = "train"
             elif key.startswith("pymss") or key.startswith("uvr"):

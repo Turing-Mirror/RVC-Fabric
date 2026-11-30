@@ -175,6 +175,12 @@ export function enqueueStoreDownload(voice: StoreVoice, kind: Kind = "pack"): vo
   if (next.launch) void startOne(voice.id);
 }
 
+/** 下载列表里显示的角色名。 */
+export function storeJobLabel(id: string): string {
+  const entry = entries.get(id);
+  return entry ? displayVoiceName(entry.voice) : id;
+}
+
 export function cancelStoreJob(id: string): void {
   if (queued.includes(id)) {
     queued = queued.filter((x) => x !== id);

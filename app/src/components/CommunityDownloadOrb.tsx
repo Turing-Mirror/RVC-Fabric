@@ -1,10 +1,16 @@
-import { errorSummary } from "../lib/diagnostics";
-import { useEffect, useState } from "react";
-import { ProgressOrb } from "trm-ui";
+import { contentFor } from "../lib/diagnostics";
+import { useEffect, useMemo, useState } from "react";
+import { DownloadList, type DownloadListItem } from "trm-ui";
 import { useI18n } from "../i18n";
-import { useExtraJobs } from "../lib/extraJobs";
-import { useStoreJobs } from "../lib/storeJobs";
-import { joinClauses } from "../lib/text";
+import {
+  cancelEngineCoreDownload,
+  cancelExtraDownload,
+  dismissFinished,
+  dismissJob,
+  useExtraJobs,
+  type DownloadJob,
+} from "../lib/extraJobs";
+import { cancelStoreJob, storeJobLabel, useStoreJobs } from "../lib/storeJobs";
 
 type Props = {
   activePage: string;
@@ -13,9 +19,24 @@ type Props = {
   onOpenDownloads: () => void;
 };
 
+const STORE_PREFIX = "store:";
+const EXTRA_PREFIX = "extra:";
+
+function jobItem(job: DownloadJob): DownloadListItem {
+  const percent = job.percent ?? (job.total ? ((job.done ?? 0) / job.total) * 100 : undefined);
+  return {
+    id: job.id,
+    title: job.label,
+    status: job.phase,
+    percent,
+    message: job.phase === "error" ? contentFor(job.error || "", "download").title : job.message,
+  };
+}
+
 /**
- * 社区页（角色包、引擎资源、分离/训练模型）在后台继续下载时，
- * 切到其他页面后在左下角显示丝滑的进度小球；无报错完成自动收起，出错时亮红点提醒。
+ * 下载列表小球。社区页之外有下载时停在左下角，点开列出引擎资源、附加资源和
+ * 角色包的全部下载，每项单独取消。全部成功结束后自动收起；有失败时留在原地
+ * 并亮红点，直到用户移除。
  */
 export function CommunityDownloadOrb({
   activePage,
@@ -23,77 +44,62 @@ export function CommunityDownloadOrb({
   onOpenPlaza,
   onOpenDownloads,
 }: Props) {
-  const { t } = useI18n();
+  useI18n();
   const store = useStoreJobs();
   const extras = useExtraJobs();
-  const [alertErr, setAlertErr] = useState<{ text: string; target: "plaza" | "downloads" } | null>(null);
+  const [minimized, setMinimized] = useState(true);
 
-  const offPlaza = activePage !== "plaza";
-  const extraKeys = Object.keys(extras.busyKeys);
-  const extraActive = (extras.coreBusy ? 1 : 0) + extraKeys.length;
-  const storeActive = store.running.length + store.queued.length;
-  const totalActive = extraActive + storeActive;
+  const items = useMemo<DownloadListItem[]>(() => {
+    const list = extras.jobs.map(jobItem);
+    for (const id of store.running) {
+      const p = store.prog[id];
+      list.push({
+        id: STORE_PREFIX + id,
+        title: storeJobLabel(id),
+        status: "run",
+        percent: p?.percent,
+        message: p?.message,
+      });
+    }
+    for (const id of store.queued) {
+      list.push({ id: STORE_PREFIX + id, title: storeJobLabel(id), status: "queued" });
+    }
+    return list;
+  }, [extras.jobs, store.running, store.queued, store.prog]);
 
+  const running = items.some((item) => item.status === "run" || item.status === "queued" || item.status === "cancelling");
+  const failed = items.some((item) => item.status === "error");
+
+  // 全部成功结束：自动清掉，小球随之收起。有失败的留着给用户看。
   useEffect(() => {
-    if (!offPlaza) {
-      setAlertErr(null);
-      return;
-    }
-    if (extras.hasError && extras.msg) {
-      setAlertErr({ text: extras.msg, target: "downloads" });
-      return;
-    }
-    if (store.error) {
-      setAlertErr({ text: store.error, target: "plaza" });
-      return;
-    }
-    if (totalActive > 0) {
-      setAlertErr(null);
-    }
-  }, [offPlaza, extras.hasError, extras.msg, store.error, totalActive]);
+    if (!running && !failed && extras.jobs.length > 0) dismissFinished();
+  }, [running, failed, extras.jobs.length]);
 
-  const pcts: number[] = [];
-  for (const id of store.running) {
-    const p = store.prog[id]?.percent;
-    if (typeof p === "number" && p > 0) pcts.push(p);
-  }
-  if (extras.coreBusy && extras.coreProg) {
-    const p = extras.coreProg.percent ?? (extras.coreProg.total ? ((extras.coreProg.done ?? 0) / extras.coreProg.total) * 100 : undefined);
-    if (typeof p === "number" && p > 0) pcts.push(p);
-  }
-  for (const k of extraKeys) {
-    const p = extras.progByKey[k];
-    if (p?.total) pcts.push(((p.done ?? 0) / p.total) * 100);
-  }
-  const percent = pcts.length > 0 ? Math.min(100, pcts.reduce((a, b) => a + b, 0) / pcts.length) : undefined;
+  const open = activePage !== "plaza" && items.length > 0;
 
-  const showError = offPlaza && totalActive === 0 && alertErr !== null;
-  const open = offPlaza && (totalActive > 0 || showError);
-  const tooltip = showError
-    ? joinClauses([t("s.communityDownloading"), errorSummary(alertErr.text, alertErr.target === "downloads" ? "download" : "store")])
-    : joinClauses([
-        store.activeLabel || t("s.communityDownloading"),
-        totalActive > 1 ? t("s.communityDownloadCount", { v0: totalActive }) : "",
-        percent !== undefined ? t("s.metaProgress", { v0: String(Math.round(percent)) }) : "",
-      ]);
+  const cancel = (id: string) => {
+    if (id.startsWith(STORE_PREFIX)) cancelStoreJob(id.slice(STORE_PREFIX.length));
+    else if (id === "core") cancelEngineCoreDownload();
+    else if (id.startsWith(EXTRA_PREFIX)) cancelExtraDownload(id.slice(EXTRA_PREFIX.length));
+  };
 
+  const hasExtras = extras.jobs.length > 0;
   return (
-    <ProgressOrb
+    <DownloadList
       open={open}
-      contained
-      z={50}
-      slot={orbSlot}
-      bottom={92}
-      percent={showError ? undefined : percent}
-      attention={showError ? "error" : "idle"}
-      label={t("s.orbDownloadLabel")}
-      tooltip={tooltip}
-      onClick={() => {
-        const goDownloads = showError ? alertErr.target === "downloads" : extraActive > 0;
-        setAlertErr(null);
-        if (goDownloads) onOpenDownloads();
+      items={items}
+      minimized={minimized}
+      onMinimizedChange={setMinimized}
+      onCancel={cancel}
+      onDismiss={dismissJob}
+      onClearFinished={dismissFinished}
+      onOpenPage={() => {
+        setMinimized(true);
+        if (hasExtras) onOpenDownloads();
         else onOpenPlaza();
       }}
+      slot={orbSlot}
+      bottom={92}
     />
   );
 }

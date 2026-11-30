@@ -119,6 +119,62 @@ fn fmt_size(n: u64) -> String {
     }
 }
 
+static ENGINE_CORE_CANCEL: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>> = Mutex::new(None);
+
+struct EngineCoreDownload(extra_assets::DownloadGuard);
+
+impl EngineCoreDownload {
+    fn begin(root: &Path) -> Result<Self, String> {
+        let mut active = ENGINE_CORE_CANCEL.lock().unwrap_or_else(|e| e.into_inner());
+        if active.is_some() {
+            return Err(crate::i18n::t("s.42b898eb36"));
+        }
+        let guard = extra_assets::reserve_engine_core(engine_assets::engine_core_write_paths(root))?;
+        *active = Some(guard.cancel.clone());
+        Ok(Self(guard))
+    }
+}
+
+impl Drop for EngineCoreDownload {
+    fn drop(&mut self) {
+        ENGINE_CORE_CANCEL.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+}
+
+#[tauri::command]
+fn assets_cancel_engine_core() {
+    if let Some(cancel) = ENGINE_CORE_CANCEL.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod engine_core_download_tests {
+    use super::*;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn core_is_single_flight_cancellable_and_releases_its_files() {
+        let root = crate::testutil::scratch("core-single-flight");
+        let extra = extra_assets::begin_download("test-core-parallel-extra").unwrap();
+        extra.claim_paths(vec![root.join("assets/pymss/model.ckpt")]).unwrap();
+        let task = EngineCoreDownload::begin(&root).unwrap();
+        assert!(EngineCoreDownload::begin(&root).is_err());
+        assets_cancel_engine_core();
+        assert!(task.0.cancel.load(Ordering::SeqCst));
+        assert!(!extra.cancel.load(Ordering::SeqCst));
+        assert!(EngineCoreDownload::begin(&root).is_err(), "取消请求还未释放任务");
+        drop(task);
+        let retry = EngineCoreDownload::begin(&root).unwrap();
+        assert!(!retry.0.cancel.load(Ordering::SeqCst));
+        drop(retry);
+        extra.claim_paths(vec![root.join("assets/rmvpe/rmvpe.pt")]).unwrap();
+        assert!(EngineCoreDownload::begin(&root).is_err());
+        drop(extra);
+        assert!(EngineCoreDownload::begin(&root).is_ok(), "冲突不能留下 core 占用");
+    }
+}
+
 /// 补全引擎资源（hubert / rmvpe / ffmpeg）。
 ///
 /// 下载进度转发到 `provision-progress` 事件（phase=engine-core）。以前这里
@@ -131,7 +187,8 @@ async fn assets_ensure_engine_core(
 ) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
-    let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    // 在 spawn_blocking 排队前登记，刚开始就取消也不会丢掉请求。
+    let task = EngineCoreDownload::begin(&root)?;
     tauri::async_runtime::spawn_blocking(move || {
         let cb: download::ProgressFn = Arc::new(move |done, total, phase| {
             let pct = ((done as f64 / total.max(1) as f64) * 100.0).clamp(0.0, 100.0);
@@ -157,7 +214,9 @@ async fn assets_ensure_engine_core(
                 }),
             );
         });
-        engine_assets::ensure_engine_core(&root, cancel, Some(cb)).map(|_| json!({"ok": true}))
+        engine_assets::ensure_engine_core(&root, &task.0, Some(cb))
+            .map_err(|error| extra_assets::check_cancel(&task.0.cancel).err().unwrap_or(error))
+            .map(|_| json!({"ok": true}))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -2371,7 +2430,8 @@ async fn extra_download(
 ) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || extra_assets::download(&app, &root, &key))
+    let guard = extra_assets::begin_download(&key)?;
+    tauri::async_runtime::spawn_blocking(move || extra_assets::download(&app, &root, &key, guard))
         .await
         .map_err(|e| e.to_string())?
 
@@ -2380,8 +2440,8 @@ async fn extra_download(
 }
 
 #[tauri::command]
-fn extra_cancel() {
-    extra_assets::cancel();
+fn extra_cancel(key: Option<String>) {
+    extra_assets::cancel(key.as_deref());
 }
 
 /// 卸载一条已下载的附加资源，把磁盘还给用户。
@@ -3623,6 +3683,7 @@ pub fn run() {
             close_finish,
             assets_status,
             assets_ensure_engine_core,
+            assets_cancel_engine_core,
             assets_ensure_audio_tools,
             assets_ensure_vbcable,
             tearing_step,

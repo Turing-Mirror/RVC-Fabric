@@ -1,13 +1,13 @@
 {
   "name": "rvc-fabric",
   "private": true,
-  "version": "1.7.2",
+  "version": "1.8.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "lint": "eslint .",
     "test": "vitest run",
-    "check:i18n": "node scripts/check_i18n.mjs",
+    "check:i18n": "node scripts/check_i18n.mjs && python ../scripts/sync_diag_locales.py --check",
     "check:design": "trm-design-check",
     "build": "eslint . && tsc && node scripts/check_i18n.mjs && trm-design-check && vite build",
     "preview": "vite preview",
@@ -21,7 +21,7 @@
     "@tauri-apps/plugin-opener": "^2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "trm-ui": "github:Turing-Mirror/TRM-UI#06a594602744580e490ba2a76ee56ad55ead4d44"
+    "trm-ui": "github:Turing-Mirror/TRM-UI#f72b4239dde00b81540b1ffb6abdd4bc02fab117"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

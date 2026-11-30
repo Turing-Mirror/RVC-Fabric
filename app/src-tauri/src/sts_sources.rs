@@ -113,7 +113,7 @@ fn load_for_write(root: &Path) -> Result<SourcesFile, String> {
         }
         Err(e) => return Err(crate::i18n::te("s.stsStateUnreadable", &e)),
         Ok(m) if !m.is_file() => {
-            return Err(crate::i18n::t("s.stsStateUnreadable").into());
+            return Err(crate::i18n::t("s.stsStateNotFile"));
         }
         Ok(_) => {}
     }
@@ -350,7 +350,7 @@ pub fn remove(root: &Path, id: &str) -> Result<Value, String> {
         .collect();
     st.sources.retain(|s| s.id != id);
     if st.sources.len() == before {
-        return Err("来源不存在".into());
+        return Err(crate::i18n::t("s.stsSourceMissing"));
     }
     if let Some(src) = removed.first() {
         let base = norm_key(Path::new(&src.path));
@@ -388,7 +388,7 @@ pub fn set_recursive(root: &Path, id: &str, recursive: bool) -> Result<(), Strin
             s.recursive = recursive;
             save(root, &st)
         }
-        None => Err("来源不存在".into()),
+        None => Err(crate::i18n::t("s.stsSourceMissing")),
     }
 }
 

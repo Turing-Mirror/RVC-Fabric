@@ -1,6 +1,9 @@
+import { ErrorNote } from "./ErrorNote";
+import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { useI18n as useUiI18n, Field, Pane, Panes, SearchBox, SegmentControl, TextArea, TextInput, useNotify, usePaged } from "trm-ui";
 import { useI18n } from "../i18n";
+import { joinClauses } from "../lib/text";
 import { chooseManifest, choosePacks, newBatch, readBatch, resolveBatchDraft, saveBatch, setBatchFile,
   batchRequest, matchesSnapshot, uniqueMatches, suggestedTitle, fillPackDetails, type BatchDraft, type BatchRow, type Pack } from "../lib/communityBatch";
 import { AUTHOR_URL_LABEL_LIMIT, authorLinkName, isSha256, newDraft, prepareSubmission, providerHash, publication,
@@ -171,7 +174,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
       update({ rows: next });
       if (!matched.size) setError(t("publication.noMatches"));
       else tip(t("publication.matchedCount", { v0: matched.size }));
-    } catch { setError(t("publication.packReadError")); }
+    } catch (cause) { setError(errorWithTitle(cause, "publication.packReadError", "importexport")); }
     finally { setBusy(undefined); }
   }
 
@@ -181,7 +184,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
       await saveBatch(account, batch);
       if (leave) onBack();
       else tip(t("publication.saved"));
-    } catch { setError(t("publication.saveFailed")); }
+    } catch (cause) { setError(errorWithTitle(cause, "publication.saveFailed", "store")); }
     finally { setBusy(undefined); }
   }
 
@@ -234,7 +237,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
         setBatch(snapshot);
         setSubmitProgress(Object.values(snapshot.rows).filter((item) => item.submitted).length);
         if (results.items.some((item) => item.error?.code === "rate_limited")) {
-          setError(t("publication.retryQueued"));
+          setError(t("publication.rateLimitRetry"));
           break;
         }
       }
@@ -269,7 +272,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
     </>} />
     <SegmentControl value={step} options={steps.map((id) => ({ id, label: labels[id], disabled: id !== "source" && !rows.length }))}
       onChange={(value) => { if (!busy) setStep(value as Step); }} />
-    {error && <Warn className="my-3">{error}</Warn>}
+    {error && <Warn className="my-3">{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error}</Warn>}
     <Panes value={step} order={steps} transition="slide" className="mt-4" keepScroll>
       <Pane id="source">
         <div className="space-y-4 py-3">
@@ -356,13 +359,13 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
               {field(t("publication.licenseLink"), row.draft.license.url || "", (url) => updateRow(active, { license: { ...row.draft.license, url }, licenseEdited: true }))}
               {field(t("publication.licenseTerms"), row.draft.license.text || "", (text) => updateRow(active, { license: { ...row.draft.license, text }, licenseEdited: true }), { multiline: true })}
               {row.draft.selection && <>
-                {!providerHash(row.draft.selection.file) && field("SHA-256", row.draft.checksum, (checksum) => updateRow(active, { checksum }))}
+                {!providerHash(row.draft.selection.file) && field(t("publication.sha256"), row.draft.checksum, (checksum) => updateRow(active, { checksum }))}
                 <Btn disabled={Boolean(busy) || !source} onClick={() => void matchPacks(false, active)}>{t("publication.useLocalZip")}</Btn>
               </>}
               <CommunityCover value={row.draft.cover} original={row.draft.coverPath} name={row.draft.title}
                 onChange={(cover, coverPath) => updateRow(active, { cover, coverPath })} disabled={Boolean(busy)} />
             </>}
-            {row?.error && <Warn>{row.error}</Warn>}
+            {row?.error && <Warn>{diagnosticOf(row.error) ? <ErrorNote text={row.error} feature="store" /> : row.error}</Warn>}
             {details && (row?.submitted || row?.draft.pending) && <p className="text-[13px]">{t(row.submitted ? "publication.sent" : "publication.retryQueued")}</p>}
           </div>
         </div>
@@ -379,10 +382,14 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
                 {draft.cover && <img src={draft.cover} alt="" draggable={false} className="h-12 w-16 rounded-[var(--rs)] object-cover" />}
                 <div className="min-w-0 flex-1 break-words">
                   <div>{draft.title || draft.selection?.file.path}</div>
-                  <div className="text-[var(--help)]">{[draft.originalAuthor, draft.label, draft.license.id].filter(Boolean).join("  ")}</div>
+                  <div className="text-[var(--help)]">{joinClauses([
+                    draft.originalAuthor && t("s.kv", { v0: t("publication.author"), v1: draft.originalAuthor }),
+                    draft.label && t("s.kv", { v0: t("publication.version"), v1: draft.label }),
+                    draft.license.id && t("s.kv", { v0: t("community.license"), v1: draft.license.id }),
+                  ])}</div>
                   {draft.publisherRole !== "original_author" && draft.authorUrl && <div className="break-words text-[var(--help)]"
                     title={draft.authorUrl}>{authorLinkName(draft.authorUrl, draft.authorUrlLabel)}</div>}
-                  {item.error && <div className="text-[var(--warn)]">{item.error}</div>}
+                  {item.error && (diagnosticOf(item.error) ? <ErrorNote text={item.error} feature="store" /> : <div className="text-[var(--warn)]">{item.error}</div>)}
                 </div>
                 {item.submitted ? <span className="text-[var(--help)]">{t("publication.pending")}</span> :
                   <Btn disabled={Boolean(busy)} onClick={() => { setActive(id); setStep("details"); }}>
@@ -401,7 +408,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
         <Pager className="mb-4" page={preview.page} pages={preview.pages} onChange={preview.setPage} />
         <div className="flex flex-wrap items-center justify-end gap-3">
           {busy === "submit" && <span role="status" className="text-[13px] text-[var(--help)]">
-            {waiting ? t("publication.retryQueued") : submitProgress + " / " + rows.length}
+            {waiting ? t("publication.waitingRetry") : t("publication.submittedCount", { v0: submitProgress, v1: rows.length })}
           </span>}
           <Btn primary disabled={!allReady || Boolean(busy)} busy={busy === "submit"} onClick={() => void submit()}>{t("publication.submit")}</Btn>
         </div>

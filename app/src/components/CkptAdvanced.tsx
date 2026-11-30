@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../lib/invoke";
 import { TextInput } from "trm-ui";
 import { Btn } from "./ui";
 import { ErrorNote } from "./ErrorNote";
@@ -362,7 +362,6 @@ export function CkptAdvanced() {
             />
             <Field
               label={t("s.ckptOnnxOut")}
-              tip={t("s.ckptOnnxOutHint")}
               control={
                 <div className="flex items-center gap-2">
                   <span className={PATH}>{dest || t("s.ckptOnnxOutAuto")}</span>
@@ -391,7 +390,7 @@ export function CkptAdvanced() {
         ) : null}
 
         {msg ? (
-          <ErrorNote text={msg} error={msgErr} />
+          <ErrorNote feature="importexport" text={msg} error={msgErr} />
         ) : null}
       </div>
       </CatalogTransition>

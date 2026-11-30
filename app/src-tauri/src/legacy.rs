@@ -152,13 +152,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn missing_scripts_report_the_path() {
+    fn missing_scripts_report_the_missing_component() {
+        let _g = crate::i18n::testing::pin("zh-CN");
         let empty = crate::testutil::scratch("legacy-empty");
         let _ = std::fs::create_dir_all(&empty);
         let e = open_realtime_panel(&empty).unwrap_err();
-        assert!(e.contains("gui_v1.py"), "got {e}");
+        assert_eq!(e, crate::i18n::t("s.0c5475c6d8"), "got {e}");
         let e = open_webui(&empty).unwrap_err();
-        assert!(e.contains("infer-web.py"), "got {e}");
+        assert_eq!(e, crate::i18n::t("s.fb5c249625"), "got {e}");
     }
 
     #[test]

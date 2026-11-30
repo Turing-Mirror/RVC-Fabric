@@ -69,7 +69,7 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(r["sample_rate"], "48k")
         self.assertEqual(r["total_epoch"], 200)
         self.assertEqual(r["f0_method"], "rmvpe")
-        self.assertFalse(r["save_every_weights"])
+        self.assertTrue(r["save_every_weights"])
         self.assertGreaterEqual(r["n_cpu"], 1)
 
     def test_rejects_unknown_f0_method(self):
@@ -89,6 +89,9 @@ class NormalizeTests(unittest.TestCase):
     def test_half_precision_follows_the_device(self):
         self.assertTrue(tw.normalize({"exp": "x", "device": "cuda"})["is_half"])
         self.assertFalse(tw.normalize({"exp": "x", "device": "cpu"})["is_half"])
+
+    def test_explicitly_disabled_snapshot_saving_stays_disabled(self):
+        self.assertFalse(tw.normalize({"exp": "x", "save_every_weights": False})["save_every_weights"])
 
 
 class TrainLogParsingTests(unittest.TestCase):
@@ -227,6 +230,28 @@ class MetaSrTests(unittest.TestCase):
 
 
 class PublishVoiceTests(unittest.TestCase):
+    def test_training_origin_and_final_epoch_are_merged_into_existing_metadata(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            weights = root / "assets/weights/voice.+test.pth"
+            weights.parent.mkdir(parents=True)
+            weights.write_bytes(b"final")
+            dest = root / "User_Data/models/voice.+test"
+            dest.mkdir(parents=True)
+            (dest / "config.json").write_text(json.dumps({
+                "author": "Author", "cover": "cover.png", "pitch": -2,
+                "training": {"selected": {"rvc": {"file": "old.pth"}}},
+            }), encoding="utf-8")
+            self.assertIsNotNone(tw.publish_voice(root, {
+                "exp": "voice.+test", "sample_rate": "48k", "total_epoch": 23,
+            }, weights, None))
+            side = json.loads((dest / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual((side["author"], side["cover"], side["pitch"]), ("Author", "cover.png", -2))
+            self.assertEqual(side["training"], {
+                "experiment": "voice.+test", "weights_dir": str(weights.parent.resolve()),
+                "final": {"rvc": {"file": weights.name, "epoch": 23, "step": None}},
+            })
+
     def test_copies_pth_and_index_into_user_models(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -312,7 +337,7 @@ class CountFilesTests(unittest.TestCase):
 class FilelistTests(unittest.TestCase):
     """filelist 拼错，训练会在最后一步（读数据）才炸，前面几十分钟全白费。"""
 
-    def _fixture(self, td: Path, *, names=("0", "1"), with_mute=True):
+    def _fixture(self, td: Path, *, names=("0", "1"), with_mute=True, mute_path="logs/mute"):
         root = td
         exp = root / "logs" / "voice"
         for sub in ("0_gt_wavs", "3_feature768", "2a_f0", "2b-f0nsf"):
@@ -323,26 +348,27 @@ class FilelistTests(unittest.TestCase):
             (exp / "2a_f0" / f"{n}.wav.npy").write_text("x")
             (exp / "2b-f0nsf" / f"{n}.wav.npy").write_text("x")
         if with_mute:
-            m = root / "logs" / "mute" / "0_gt_wavs"
+            m = root / mute_path / "0_gt_wavs"
             m.mkdir(parents=True)
             (m / "mute48k.wav").write_text("x")
         return root, exp
 
     def test_appends_two_mute_rows(self):
-        with tempfile.TemporaryDirectory() as td:
-            root, exp = self._fixture(Path(td))
-            req = tw.normalize({"exp": "voice", "sample_rate": "48k"})
-            with _Capture():
-                n = tw.write_filelist(req, exp, root)
-            self.assertEqual(n, 4)  # 2 条样本 + 2 条静音
-            rows = (exp / "filelist.txt").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(rows), 4)
-            self.assertEqual(sum(1 for r in rows if "mute48k.wav" in r), 2)
-            for r in rows:
-                self.assertEqual(len(r.split("|")), 5)
+        for mute_path in ("assets/training/mute", "logs/mute"):
+            with self.subTest(mute_path=mute_path), tempfile.TemporaryDirectory() as td:
+                root, exp = self._fixture(Path(td), mute_path=mute_path)
+                req = tw.normalize({"exp": "voice", "sample_rate": "48k"})
+                with _Capture():
+                    n = tw.write_filelist(req, exp, root)
+                self.assertEqual(n, 4)
+                rows = (exp / "filelist.txt").read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(rows), 4)
+                self.assertEqual(sum(1 for r in rows if "mute48k.wav" in r), 2)
+                for row in rows:
+                    self.assertEqual(len(row.split("|")), 5)
 
     def test_missing_mute_fixture_fails_loudly(self):
-        # logs/mute 不随 GUI 补丁下发，打包漏了就必须在这里就说清楚，
+        # 安装缺少静音样本时，在训练开始前说明问题，
         # 而不是让 train.py 在读第 3 条数据时抛一个看不懂的 FileNotFound。
         with tempfile.TemporaryDirectory() as td:
             root, exp = self._fixture(Path(td), with_mute=False)
@@ -483,39 +509,22 @@ class PreprocessSuccessCountTests(unittest.TestCase):
         self.assertEqual(tw.count_preprocess_ok(Path("/definitely/not/here.log")), 0)
 
 
-class TrainOomDetectionTests(unittest.TestCase):
-    """「训练结束但没找到 xxx.pth」对用户毫无指向，显存不足要直说。"""
-
-    # 用户日志里的原文。
-    OOM = (
-        "torch.cuda.OutOfMemoryError: CUDA out of memory. Tried to allocate 20.00 MiB "
-        "(GPU 0; 8.00 GiB total capacity; 2.00 GiB already allocated; 4.84 GiB free; "
-        "2.04 GiB reserved in total by PyTorch)"
-    )
-
-    def _log(self, td, text):
-        p = Path(td) / "train.log"
-        p.write_text(text, encoding="utf-8")
-        return p
-
-    def test_recognizes_the_real_message(self):
+class TrainLogEvidenceTests(unittest.TestCase):
+    def test_old_oom_is_excluded_even_when_the_new_attempt_is_short(self):
         with tempfile.TemporaryDirectory() as td:
-            self.assertTrue(tw.log_has_oom(self._log(td, "INFO:voice:start\n" + self.OOM)))
+            path = Path(td) / "train.log"
+            path.write_bytes(b"torch.cuda.OutOfMemoryError: CUDA out of memory\n")
+            offset = path.stat().st_size
+            with path.open("a", encoding="utf-8", newline="") as stream:
+                stream.write("new attempt failed\n")
+            self.assertEqual(tw.read_log_slice(path, offset), "new attempt failed\n")
 
-    def test_a_healthy_log_is_not_oom(self):
+    def test_the_whole_current_step_is_retained(self):
         with tempfile.TemporaryDirectory() as td:
-            self.assertFalse(
-                tw.log_has_oom(self._log(td, "====> Epoch: 12 [t] | (0:00:01)\n"))
-            )
-
-    def test_only_the_tail_counts(self):
-        # 上一轮的显存不足不该栽给这一轮：只看最后 8000 字。
-        with tempfile.TemporaryDirectory() as td:
-            text = self.OOM + "\n" + ("====> Epoch: 1 [t]\n" * 900)
-            self.assertFalse(tw.log_has_oom(self._log(td, text)))
-
-    def test_missing_log_is_not_oom(self):
-        self.assertFalse(tw.log_has_oom(Path("/definitely/not/here.log")))
+            path = Path(td) / "train.log"
+            text = "CUDA out of memory\n" + "traceback frame\n" * 1000
+            path.write_bytes(text.encode("utf-8"))
+            self.assertEqual(tw.read_log_slice(path, 0), text)
 
 
 class SnapshotPublishedPathTests(unittest.TestCase):

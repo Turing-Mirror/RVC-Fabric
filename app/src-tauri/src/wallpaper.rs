@@ -57,7 +57,7 @@ pub(crate) fn encode_base64(data: &[u8]) -> String {
 pub fn data_url(path: &str) -> Result<String, String> {
     let p = PathBuf::from(path.trim());
     if path.trim().is_empty() || !p.is_file() {
-        return Err("not a file".into());
+        return Err(crate::i18n::t("s.wallpaperNotFile"));
     }
     read_capped(&p)
 }
@@ -65,10 +65,10 @@ pub fn data_url(path: &str) -> Result<String, String> {
 fn read_capped(p: &Path) -> Result<String, String> {
     let len = p.metadata().map(|m| m.len()).unwrap_or(0);
     if len < 32 || len > MAX_BYTES {
-        return Err("size".into());
+        return Err(crate::i18n::t("s.wallpaperBadSize"));
     }
     let data = std::fs::read(p).map_err(|e| e.to_string())?;
-    let mime = sniff_mime(&data).ok_or_else(|| "not an image".to_string())?;
+    let mime = sniff_mime(&data).ok_or_else(|| crate::i18n::t("s.wallpaperNotImage"))?;
     Ok(format!("data:{mime};base64,{}", encode_base64(&data)))
 }
 

@@ -9,7 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { usePaneOn } from "trm-ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../lib/invoke";
 
 // D-02 工具面板按需加载：主窗口不需要这三块，各自独立 chunk。
 const SeparatePanel = lazy(() =>
@@ -219,7 +219,7 @@ function ToolWinBtn({
         "w-9 h-[30px] grid place-items-center text-xs rounded-md border-0 bg-transparent cursor-pointer",
         "text-[var(--meta)] transition-[background,color] duration-200 ease-[var(--ease)]",
         danger
-          ? "hover:bg-[#e81123] hover:text-white"
+          ? "hover:bg-[var(--danger-fill)] hover:text-[var(--accent-ink)]"
           : "hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)]",
       ].join(" ")}
     >

@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "app": {
-    "version": "1.8.2",
+    "version": "1.8.7",
     "channel": "stable",
     "gui": {
       "package_type": "full_package",
-      "version": "1.8.2",
+      "version": "1.8.7",
       "kind": "exe",
-      "url": "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.8.2.exe",
-      "sha256": "6a20f255d11c56d1882e9c74931ac52e51fe2cbc6282688f4b65056fda675c16",
-      "size_bytes": 25122935,
+      "url": "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.8.7.exe",
+      "sha256": "a6e5d87a1ced6183c89ac20d53d7e342ef2915ad8072864713272a933a466e40",
+      "size_bytes": 25495282,
       "min_app_version": "1.3.0",
-      "notes": "修复社区「全部」列表未按收录日期排序的问题。\n运行环境新增下载地址，无法访问时自动切换至备用地址。\n安装包和更新改在图灵镜官网提供下载。"
+      "notes": "「其他」页新增「API 与 MCP」，可复制 MCP 配置并查看可用功能。\n报错的原因和处理步骤改用更容易理解的说法。\n「说明」页更名为「帮助」。"
     }
   },
   "community": {
@@ -16895,6 +16895,39 @@
         }
       ],
       "release_tag": "pymss"
+    },
+    "voice-isolation": {
+      "key": "voice-isolation",
+      "label": "仅本人声音",
+      "dest": "assets/voice_isolation",
+      "notes": "过滤他人说话声，只保留你的声音。",
+      "group": "realtime",
+      "recommended": false,
+      "order": 10,
+      "size_bytes": 77584388,
+      "files": [
+        {
+          "name": "enroll.onnx",
+          "sha256": "81f305c9b7a32f13d1401f53bb4c6301826a607c9e807e60912f36ef1b9fae29",
+          "size_bytes": 21023799,
+          "channel": "release",
+          "urls": [
+            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/enroll.onnx"
+          ],
+          "release_tag": "voice-isolation"
+        },
+        {
+          "name": "chunk_int8.onnx",
+          "sha256": "c50ffdc8d723fd4f91cb08889f3d0143491f95967b705f35c444a0b4afe88172",
+          "size_bytes": 56560589,
+          "channel": "release",
+          "urls": [
+            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/chunk_int8.onnx"
+          ],
+          "release_tag": "voice-isolation"
+        }
+      ],
+      "release_tag": "voice-isolation"
     }
   },
   "download_mirrors": {}

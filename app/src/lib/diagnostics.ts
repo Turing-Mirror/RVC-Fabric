@@ -67,6 +67,18 @@ export function errorWithTitle(
   });
 }
 
+/** 没有选音色就开启变声。带上与引擎相同的 source_code，界面据此给出「选择音色」的引导。 */
+export function needVoiceError(): string {
+  const base = legacyDiagnostic("", "realtimevoicechange");
+  return errorText({
+    ...base,
+    source_code: "vc.need_model",
+    confidence: "confirmed",
+    title: { key: "msg.vc.need_model", params: {} },
+    steps: [],
+  });
+}
+
 export function isCancelledError(value: unknown): boolean {
   const diagnostic = diagnosticOf(value);
   if (diagnostic) {
@@ -79,7 +91,10 @@ export function contentFor(value: unknown, feature: Feature = "other"): ErrorNot
   const diagnostic = diagnosticOf(value) ?? legacyDiagnostic(value, feature);
   const resolve = (message: DiagnosticMessage) => t(message.key, message.params);
   const title = resolve(diagnostic.title);
-  const cause = diagnostic.cause ? resolve(diagnostic.cause) : t("diag.cause.unknown");
+  // 已确认的情况（例如未选音色）没有可补充的原因，不再写「未能识别具体原因」。
+  const cause = diagnostic.cause
+    ? resolve(diagnostic.cause)
+    : diagnostic.confidence === "confirmed" ? "" : t("diag.cause.unknown");
   const steps = diagnostic.steps.map(resolve);
   const detail = diagnostic.detail.text +
     (diagnostic.detail.truncated ? `\n\n[truncated=true; log_ref=${diagnostic.detail.log_ref ?? "unavailable"}]` : "");

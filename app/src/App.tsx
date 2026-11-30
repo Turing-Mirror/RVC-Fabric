@@ -14,6 +14,7 @@ import { GuidePill, SetupGuide, type GuideStep } from "./components/SetupGuide";
 
 /** 各类启动失败的说明与按钮文案。 */
 import { Nudge } from "./components/Nudge";
+import { classifyTrouble } from "./lib/trouble";
 import { UpdateNudge } from "./components/UpdateNudge";
 import { AudioRecoveryBanner } from "./components/AudioRecovery";
 import { Btn } from "./components/ui";
@@ -1529,6 +1530,17 @@ export default function App() {
             </>
           }
         >{t(unplugged.back ? "s.unplug.bodyBack" : unplugged.wasRunning ? "s.unplug.bodyRunning" : "s.unplug.bodyIdle", { device: unplugDevice, name: unplugged.name })}</Nudge>
+      ) : trouble && classifyTrouble(engine.lastError) === "voice" ? (
+        // 没选音色不是故障，不走诊断说明：直接说清楚，给一个能按的下一步。
+        <Nudge
+          title={t("s.trouble.voice.title")}
+          actions={
+            <>
+              <Btn onClick={() => setTroubleSeen(engine.lastError)}>{t("s.trouble.dismiss")}</Btn>
+              <Btn primary onClick={() => { setTroubleSeen(engine.lastError); openModels(); }}>{t("s.trouble.voice.act")}</Btn>
+            </>
+          }
+        >{t("s.trouble.voice.body")}</Nudge>
       ) : trouble ? (
         <Nudge
           title={t("s.trouble.title")}

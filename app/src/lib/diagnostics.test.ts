@@ -1,6 +1,6 @@
 
 import { beforeEach, expect, it, vi } from "vitest";
-import { setTLocale } from "../i18n/t";
+import { setTLocale, t } from "../i18n/t";
 import { actionsFor, contentFor, diagnosticOf, diagnosticPayload, errorWithTitle, legacyDiagnostic } from "./diagnostics";
 import { invoke, invokeFor } from "./invoke";
 const bridge = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -10,7 +10,7 @@ it("keeps raw legacy evidence out of the primary copy", () => {
   const raw = "train.py exited 1\nValueError: unknown failure";
   const content = contentFor(raw, "training");
   expect(content.title).toBe("训练未能完成。");
-  expect(content.cause).toBe("暂时无法判断原因。");
+  expect(content.cause).toBe(t("diag.cause.unknown"));
   expect(content.steps?.length).toBeGreaterThan(0);
   expect(content.detail).toBe(raw);
   expect(content.copy).toContain(raw);

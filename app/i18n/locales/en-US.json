@@ -1710,7 +1710,6 @@
     "dlWhyHash": "The download finished but its contents do not match the catalog. It was altered or corrupted in transit and will not be installed.",
     "dlWhyDisk": "The disk is out of space. The runtime environment needs over 10 GB once unpacked. Free up space and try again.",
     "dlWhyPerm": "Writing the file was denied. Antivirus may be blocking it, or the install folder is not writable.",
-    "dlTriedHosts": "Tried {a0} source(s): {a1}",
     "listSeparator": ", ",
     "dlDetail": "Technical details (include when reporting issues): {e}",
     "netCheckNetwork": "Check your network connection or proxy settings and try again.",
@@ -2684,7 +2683,8 @@
       "tls": "A secure network connection could not be established.",
       "torchCpuOnly": "The current runtime environment cannot use the graphics card for processing.",
       "unknown": "The cause could not be determined at this time.",
-      "unreachable": "The server is temporarily unreachable, which may be related to the network or server status."
+      "unreachable": "The server is temporarily unreachable, which may be related to the network or server status.",
+      "micPermission": "Windows privacy settings do not allow desktop apps to use the microphone."
     },
     "step": {
       "access": "Confirm that the selected resource allows access. If sign in is required, sign in first and verify that your account has permission.",
@@ -2719,7 +2719,9 @@
       "submitEdited": "Submit a new training task using the adjusted parameters. Selecting Retry on the original task still uses its original parameters.",
       "tls": "Check that the Windows date and time are correct, confirm your network connection works normally, and keep connection security checks enabled.",
       "trainHelp": "Open Help, review the required training resources and parameter settings, and confirm the current training conditions.",
-      "wait": "Pause sending repeated requests, return to the original feature later, and try again."
+      "wait": "Pause sending repeated requests, return to the original feature later, and try again.",
+      "vbcableRetry": "Restart the computer, then install the virtual sound card again from Devices and audio in Settings. When Windows asks for administrator approval, select Yes.",
+      "micPermission": "Open Privacy & security in Windows Settings, go to Microphone, and turn on Microphone access and Let desktop apps access your microphone."
     },
     "title": {
       "annotation": "Annotation and transcription did not finish.",
@@ -2745,7 +2747,8 @@
       "trainingSovits": "SoVITS training did not finish.",
       "tts": "Text to speech did not finish.",
       "update": "The software update did not finish.",
-      "voicechange": "Voice conversion did not finish."
+      "voicechange": "Voice conversion did not finish.",
+      "provisionVbcable": "Virtual sound card installation did not finish."
     }
   },
   "mobile.connectedPhone": "Connected phone",

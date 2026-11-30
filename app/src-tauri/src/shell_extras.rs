@@ -1386,6 +1386,7 @@ pub fn build_diagnostics(
         "nvidia_gpus": crate::provision::list_nvidia_gpus(),
         "installed_variant": crate::provision::read_package_meta_variant(root),
         "engine_core_missing": crate::engine_assets::engine_core_missing(root),
+        "vbcable_installed": crate::engine_assets::vbcable_installed(),
         "ui_source": crate::ui_assets::source_label(),
         "worker_alive": worker::is_worker_alive(root),
         "status": worker::status_for_ui(root),

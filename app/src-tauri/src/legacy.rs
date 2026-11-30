@@ -153,6 +153,7 @@ mod tests {
 
     #[test]
     fn missing_scripts_report_the_missing_component() {
+        let _g = crate::i18n::testing::pin("zh-CN");
         let empty = crate::testutil::scratch("legacy-empty");
         let _ = std::fs::create_dir_all(&empty);
         let e = open_realtime_panel(&empty).unwrap_err();

@@ -39,6 +39,25 @@ impl From<CommandError> for String {
     fn from(error: CommandError) -> Self { error.encoded() }
 }
 
+/// 每次失败写一条进软件日志：用户只报 error_id 时，诊断包里的日志能按它找到
+/// 完整的原始错误。详情截到 8000 字节，避免一次刷屏挤掉别的日志。
+pub fn log_failure(d: &Diagnostic) {
+    if !d.is_failure() {
+        return;
+    }
+    let mut detail = d.detail.text.clone();
+    if detail.len() > 8000 {
+        let mut cut = 8000;
+        while !detail.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        detail.truncate(cut);
+        detail.push_str("\n[truncated]");
+    }
+    crate::logging::shell_log!("diagnostic {} {:?}/{} {}\n{}", d.error_id, d.scope.feature,
+        d.scope.stage.as_deref().unwrap_or("-"), d.code, detail);
+}
+
 pub fn decode(raw: &str) -> Option<CommandError> {
     serde_json::from_str(raw).ok()
 }
@@ -50,6 +69,7 @@ pub fn failure(evidence: Evidence, message: String) -> CommandError {
     // request paths, device names or user input back into the text classifier.
     diagnostic.detail.text = format!("{}\n\n{}", evidence.text,
         serde_json::to_string_pretty(&evidence).expect("evidence JSON"));
+    log_failure(&diagnostic);
     CommandError {
         message,
         message_code: evidence.source_code,

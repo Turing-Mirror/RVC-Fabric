@@ -61,7 +61,13 @@ def _ensure_stdio_utf8() -> None:
 
 def emit(**kw) -> None:
     if kw.get("phase") == "error":
-        kw["detail"] = traceback.format_exc() if sys.exc_info()[0] else kw.get("message", "")
+        # 异常本身放在最前面：traceback 很长，求助时贴出来的文字常被截断，
+        # 留下的只有开头几行调用栈，真正的错误在最后一行。
+        exc = sys.exc_info()[1]
+        kw["detail"] = (
+            f"{type(exc).__name__}: {exc}\n\n{traceback.format_exc()}" if exc is not None
+            else kw.get("message", "")
+        )
         kw["os_error"] = getattr(sys.exc_info()[1], "winerror", None)
         kw["context"] = dict(_CONTEXT)
     line = json.dumps(kw, ensure_ascii=False) + "\n"
@@ -92,10 +98,11 @@ def resolve_device_name(name: str, names: list[str]) -> str | None:
     return None
 
 
-def list_input_devices(hostapi_name: str = "") -> list[tuple[object, str]]:
+def list_input_devices(hostapi_name: str = "", strict: bool = False) -> list[tuple[object, str]]:
     """[(index, name), ...] for capture devices, optionally filtered by hostapi.
 
     Index 的取法跟 gui_v1.update_devices 一致：优先 d["index"]，没有就用名字。
+    `strict` 时只列这个 hostapi 的设备，找不到就返回空列表，不放宽。
     """
     from tools.audio_backend import load_sounddevice, filter_devices
     sd = load_sounddevice()
@@ -121,10 +128,72 @@ def list_input_devices(hostapi_name: str = "") -> list[tuple[object, str]]:
             continue
         idx = d["index"] if "index" in d else d.get("name")
         out.append((idx, str(d.get("name") or "")))
-    if not out and want:
+    if not out and want and not strict:
         # Hostapi 对不上就放宽，总比打不开麦好。
         return list_input_devices("")
     return out
+
+
+#: 选中的接口打不开时，按这个顺序换同一个麦克风的其他接口再试。
+FALLBACK_HOSTAPIS = ("Windows WASAPI", "MME", "Windows DirectSound")
+
+
+def fallback_devices(name: str, hostapi_name: str) -> list[tuple[object, str, str]]:
+    """同一个麦克风在其他音频接口下的 [(index, name, hostapi), ...]。
+
+    同一支麦在 MME、WASAPI、DirectSound 下各有一个条目。某个接口因为驱动、
+    独占或采样率打不开时，另一个接口往往能正常录音。
+    """
+    if not name:
+        return []
+    out = []
+    for host in FALLBACK_HOSTAPIS:
+        if host == hostapi_name:
+            continue
+        try:
+            pairs = list_input_devices(host, strict=True)
+        except Exception:
+            continue
+        resolved = resolve_device_name(name, [n for _, n in pairs])
+        if resolved is None:
+            continue
+        for idx, n in pairs:
+            if n == resolved:
+                out.append((idx, n, host))
+                break
+    return out
+
+
+def open_kwargs(sd, idx, base: dict) -> dict:
+    """这个设备的打开参数：单声道，采样率取设备自己的默认值。"""
+    kwargs = dict(base)
+    if idx is not None:
+        kwargs["device"] = idx
+    try:
+        info = sd.query_devices(idx if idx is not None else None, "input")
+        kwargs["samplerate"] = int(info.get("default_samplerate") or 44100)
+    except Exception:
+        kwargs["samplerate"] = 44100
+    return kwargs
+
+
+def first_openable(sd, candidates: list[tuple[dict, str, str]]) -> tuple[dict, str, str]:
+    """按顺序试着打开，返回第一个能打开的 (kwargs, 设备名, 接口名)。
+
+    都打不开时抛出第一个候选（用户选的那个）的异常：报告里要的是用户
+    选中的设备为什么打不开，而不是最后一个备选为什么打不开。
+    """
+    first_error = None
+    for kwargs, name, host in candidates:
+        try:
+            with sd.InputStream(**kwargs):
+                pass
+            return kwargs, name, host
+        except Exception as e:
+            if first_error is None:
+                first_error = e
+            print(f"[record] open failed on {host or 'default'} / {name or 'default'}: {e}", file=sys.stderr)
+    raise first_error
 
 
 def pick_device(name: str, hostapi_name: str = "") -> tuple[object | None, str]:
@@ -248,18 +317,22 @@ def record(req: dict) -> int:
         emit(phase="error", message=f"找不到输入设备：{device_name}", code="notfound")
         return 1
 
-    kwargs: dict = {"channels": 1, "dtype": "float32", "blocksize": BLOCK}
-    if idx is not None:
-        kwargs["device"] = idx
+    # 始终按单声道开；多声道设备由 PortAudio 自己降混。
+    base: dict = {"channels": 1, "dtype": "float32", "blocksize": BLOCK}
+    kwargs = open_kwargs(sd, idx, base)
+    _CONTEXT.update(device_names=[resolved or device_name], sample_rate=int(kwargs["samplerate"]))
+    candidates = [(kwargs, resolved, hostapi)]
+    for alt_idx, alt_name, alt_host in fallback_devices(resolved, hostapi):
+        candidates.append((open_kwargs(sd, alt_idx, base), alt_name, alt_host))
     try:
-        info = sd.query_devices(idx if idx is not None else None, "input")
-        sr = int(info.get("default_samplerate") or 44100)
-        kwargs["samplerate"] = sr
-        # 始终按单声道开；多声道设备由 PortAudio 自己降混。
-    except Exception:
-        sr = 44100
-        kwargs["samplerate"] = sr
-
+        kwargs, resolved, used_host = first_openable(sd, candidates)
+    except Exception as e:
+        traceback.print_exc()
+        emit(phase="error", message=_friendly_open_error(e), code=_open_error_code(e))
+        return 1
+    if used_host != hostapi:
+        print(f"[record] opened {resolved} through {used_host} instead of {hostapi or 'default'}", file=sys.stderr)
+        _CONTEXT["fallback_hostapi"] = used_host
     _CONTEXT.update(device_names=[resolved or device_name], sample_rate=int(kwargs["samplerate"]))
     label = resolved or device_name or "系统默认"
     emit(

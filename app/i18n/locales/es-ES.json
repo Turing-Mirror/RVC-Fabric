@@ -2178,7 +2178,11 @@
       "title": "No se pudo iniciar el cambio de voz",
       "dismiss": "Cerrar",
       "check": "Comprobar",
-      "voice": {},
+      "voice": {
+        "title": "No hay ninguna voz seleccionada",
+        "body": "Selecciona una voz o un preajuste DSP antes de iniciar el cambio de voz.",
+        "act": "Seleccionar voz"
+      },
       "runtime": {},
       "devices": {},
       "vram": {},

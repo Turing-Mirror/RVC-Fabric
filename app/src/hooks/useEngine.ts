@@ -1,4 +1,4 @@
-import { errorText, errorSummary, errorWithTitle } from "../lib/diagnostics";
+import { errorText, errorSummary, errorWithTitle, needVoiceError } from "../lib/diagnostics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
 import {
@@ -348,7 +348,7 @@ export function useEngine() {
           const pth = String(cfg.pth_path || cfg.last_model_path || "").trim();
           const last = String(cfg.last_model || "").trim();
           if (!pth && !last) {
-            failStart(t("msg.vc.need_model"));
+            failStart(needVoiceError());
             return;
           }
         }
@@ -421,7 +421,7 @@ export function useEngine() {
               ? errorText(st.diagnostic)
               : st.error || st.message
                 ? errorText(st.error || st.message)
-                : errorWithTitle("", "msg.vc.need_model", "realtimevoicechange"),
+                : needVoiceError(),
           );
         } else {
           setLastError("");

@@ -2178,7 +2178,11 @@
       "title": "變聲未能啟動",
       "dismiss": "知道了",
       "check": "執行自我檢查",
-      "voice": {},
+      "voice": {
+        "title": "尚未選擇音色",
+        "body": "開啟變聲前，請先選擇一個音色或 DSP 預設。",
+        "act": "選擇音色"
+      },
       "runtime": {},
       "devices": {},
       "vram": {},

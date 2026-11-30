@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "已連線的手機",
-  "mobile.clipboardFailed": "無法寫入剪貼簿，請手動複製。"
+  "mobile.clipboardFailed": "無法寫入剪貼簿，請手動複製。",
+  "api": {
+    "title": "API 與 MCP",
+    "mcp": "MCP 設定",
+    "mcpMissing": "目前版本未附帶 MCP 程式。",
+    "copyConfig": "複製設定",
+    "tools": "可用功能",
+    "docs": "使用說明"
+  },
+  "apiTools": {
+    "rvc": "查詢音色、轉換人聲、分離人聲、混合音軌"
+  }
 }

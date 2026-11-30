@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "Téléphone connecté",
-  "mobile.clipboardFailed": "Impossible de copier dans le presse-papiers. Veuillez copier manuellement."
+  "mobile.clipboardFailed": "Impossible de copier dans le presse-papiers. Veuillez copier manuellement.",
+  "api": {
+    "title": "API et MCP",
+    "mcp": "Configuration MCP",
+    "mcpMissing": "Cette version n'inclut pas le programme MCP.",
+    "copyConfig": "Copier la configuration",
+    "tools": "Fonctions disponibles",
+    "docs": "Instructions d'utilisation"
+  },
+  "apiTools": {
+    "rvc": "Lister les voix, convertir la voix, séparer la voix, mixer les pistes"
+  }
 }

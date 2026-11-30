@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "接続済みのスマートフォン",
-  "mobile.clipboardFailed": "クリップボードに書き込めません。手動でコピーしてください。"
+  "mobile.clipboardFailed": "クリップボードに書き込めません。手動でコピーしてください。",
+  "api": {
+    "title": "API と MCP",
+    "mcp": "MCP 設定",
+    "mcpMissing": "現在のバージョンには MCP プログラムが含まれていません。",
+    "copyConfig": "設定をコピー",
+    "tools": "利用可能な機能",
+    "docs": "使用説明"
+  },
+  "apiTools": {
+    "rvc": "ボイスの照会、ボーカル変換、ボーカル分離、トラックのミックス"
+  }
 }

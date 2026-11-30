@@ -1,6 +1,6 @@
 # 独立 API v1
 
-Neptune 分支提供独立本机 API 与 MCP。只安装 RVC Fabric 即可使用，不需要账号或其他产品。主程序拥有推理内核和任务；API 与图形界面共用现有 worker。
+软件提供独立的本机 API 与 MCP。只安装 RVC Fabric 即可使用，不需要账号或其他产品。主程序拥有推理内核和任务；API 与图形界面共用现有 worker。
 
 ## 启动和发现
 

@@ -22,6 +22,7 @@ import { backendLabel as backendLabelOf } from "../lib/backend";
 import { DiagnosticsDialog, type DiagReport } from "../components/DiagnosticsDialog";
 import { FindingList, type Finding } from "../components/FindingList";
 import { StorageSection } from "../components/StorageSection";
+import { ApiSection } from "../components/ApiSection";
 import { ConsultDialog } from "../components/ConsultDialog";
 import { scheduleScrollToId, scrollPaneToId } from "../lib/scrollPane";
 import { Leave } from "../components/Presence";
@@ -545,6 +546,8 @@ export function MorePage({
           />
         </Group>
       </Block>
+      <ApiSection />
+
       <Block id="more-community" title={t("s.2bd28fc9c2")}>
         <Group>
           {/* 反馈之前先把诊断包备好：说清问题最省事的办法。 */}

@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "Teléfono conectado",
-  "mobile.clipboardFailed": "No se pudo copiar al portapapeles. Cópielo manualmente."
+  "mobile.clipboardFailed": "No se pudo copiar al portapapeles. Cópielo manualmente.",
+  "api": {
+    "title": "API y MCP",
+    "mcp": "Configuración de MCP",
+    "mcpMissing": "Esta versión no incluye el programa MCP.",
+    "copyConfig": "Copiar configuración",
+    "tools": "Funciones disponibles",
+    "docs": "Instrucciones de uso"
+  },
+  "apiTools": {
+    "rvc": "Listar voces, convertir voz, separar voz, mezclar pistas"
+  }
 }

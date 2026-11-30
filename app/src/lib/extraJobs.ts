@@ -8,11 +8,12 @@
 import { useEffect, useState } from "react";
 import { invoke } from "./invoke";
 import { listen } from "./listen";
+import { isCancelledError } from "./diagnostics";
 import { t } from "../i18n/t";
 
 export type ExtraProgress = {
   key: string;
-  phase: "run" | "done" | "error";
+  phase: "run" | "done" | "error" | "cancelled";
   done?: number;
   total?: number;
   message?: string;
@@ -28,6 +29,7 @@ export type CoreProgress = {
 };
 
 export type ExtraJobsSnap = {
+  jobs: DownloadJob[];
   busyKeys: Record<string, true>;
   coreBusy: boolean;
   progByKey: Record<string, ExtraProgress>;
@@ -37,11 +39,27 @@ export type ExtraJobsSnap = {
   generation: number;
 };
 
+export type DownloadJob = {
+  id: string;
+  kind: "extra" | "core";
+  key?: string;
+  label: string;
+  phase: "run" | "cancelling" | "done" | "error" | "cancelled";
+  done?: number;
+  total?: number;
+  percent?: number;
+  message?: string;
+  error?: string;
+  startedAt: number;
+};
+
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-const starting = new Set<string>();
+// Each attempt has its own identity: a late cancel reply cannot alter a retry.
+const activeRuns = new Map<string, object>();
+let jobs: Record<string, DownloadJob> = {};
 let busyKeys: Record<string, true> = {};
 let coreBusy = false;
 let progByKey: Record<string, ExtraProgress> = {};
@@ -53,7 +71,31 @@ let listening = false;
 const listeners = new Set<() => void>();
 
 function snap(): ExtraJobsSnap {
-  return { busyKeys, coreBusy, progByKey, coreProg, msg, hasError, generation };
+  return {
+    jobs: Object.values(jobs).sort((a, b) => a.startedAt - b.startedAt),
+    busyKeys, coreBusy, progByKey, coreProg, msg, hasError, generation,
+  };
+}
+
+export function getExtraJobs(): ExtraJobsSnap { return snap(); }
+
+function updateJob(id: string, patch: Partial<DownloadJob>) {
+  if (jobs[id]) jobs = { ...jobs, [id]: { ...jobs[id], ...patch } };
+}
+
+function finished(job: DownloadJob): boolean {
+  return job.phase === "done" || job.phase === "error" || job.phase === "cancelled";
+}
+
+function progressPatch(job: DownloadJob, p: CoreProgress): Partial<DownloadJob> {
+  const done = p.done ?? job.done;
+  const total = p.total ?? job.total;
+  const percent = p.percent ?? (done != null && total != null && total > 0 ? done / total * 100 : undefined);
+  return {
+    done, total,
+    percent: percent != null && Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : undefined,
+    message: p.message ?? job.message,
+  };
 }
 
 function emit() {
@@ -66,8 +108,23 @@ function ensureListen() {
   void listen<ExtraProgress>("extra-progress", (ev) => {
     const p = ev.payload;
     if (!p?.key) return;
-    progByKey = { ...progByKey, [p.key]: p };
-    if (p.phase === "error") {
+    const id = `extra:${p.key}`;
+    // A completed/dismissed attempt must not reappear on a late progress event.
+    if (jobs[id] && (!activeRuns.has(id) || finished(jobs[id]))) return;
+    const cancelled = p.phase === "cancelled" || (p.phase === "error" && isCancelledError(p.message));
+    progByKey = { ...progByKey, [p.key]: cancelled ? { ...p, phase: "cancelled" } : p };
+    const job = jobs[id];
+    if (job && !finished(job)) {
+      updateJob(id, {
+        ...progressPatch(job, p),
+        phase: cancelled ? "cancelled" : p.phase === "run" ? job.phase : p.phase,
+        error: p.phase === "error" && !cancelled ? p.message || t("s.e0dab22b1a") : undefined,
+      });
+    }
+    if (cancelled) {
+      msg = t("s.a5ffdc95ee");
+      hasError = false;
+    } else if (p.phase === "error") {
       msg = p.message || t("s.e0dab22b1a");
       hasError = true;
     }
@@ -78,44 +135,64 @@ function ensureListen() {
   void listen<CoreProgress>("provision-progress", (ev) => {
     if (ev.payload?.phase === "engine-core" || String(ev.payload?.phase || "").includes("engine")) {
       coreProg = ev.payload;
+      if (coreBusy && jobs.core && !finished(jobs.core)) updateJob("core", progressPatch(jobs.core, ev.payload));
       emit();
     }
   }).catch(() => undefined);
 }
 
-export function startExtraDownload(key: string): void {
-  ensureListen();
-  if (coreBusy || busyKeys[key] || starting.has(key)) return;
-  starting.add(key);
-  busyKeys = { ...busyKeys, [key]: true };
-  progByKey = { ...progByKey, [key]: { key, phase: "run", done: 0 } };
+function runJob(job: DownloadJob, command: string, args?: { key: string }): void {
+  const attempt = {};
+  activeRuns.set(job.id, attempt);
+  jobs = { ...jobs, [job.id]: job };
   msg = "";
   hasError = false;
   emit();
   void (async () => {
     try {
-      await invoke("extra_download", { key });
+      await invoke(command, args);
       generation += 1;
-      msg = t("s.4bbcf94739");
+      msg = t(job.kind === "core" ? "s.33dadd8dd6" : "s.4bbcf94739");
+      hasError = false;
+      updateJob(job.id, { phase: "done", percent: 100, message: msg, error: undefined });
+      if (job.kind === "core") coreProg = null;
     } catch (e) {
-      msg = String(e);
-      hasError = true;
+      const cancelled = isCancelledError(e);
+      msg = cancelled ? t("s.a5ffdc95ee") : String(e);
+      hasError = !cancelled;
+      updateJob(job.id, {
+        phase: cancelled ? "cancelled" : "error",
+        message: msg, error: cancelled ? undefined : msg,
+      });
     } finally {
-      starting.delete(key);
-      const next = { ...busyKeys };
-      delete next[key];
-      busyKeys = next;
+      activeRuns.delete(job.id);
+      if (job.kind === "extra") {
+        const next = { ...busyKeys };
+        delete next[job.key!];
+        busyKeys = next;
+      } else {
+        coreBusy = false;
+      }
       emit();
     }
   })();
 }
 
-export function startEngineCoreDownload(): void {
+export function startExtraDownload(key: string, label?: string): void {
   ensureListen();
-  if (coreBusy || Object.keys(busyKeys).length > 0) return;
+  if (busyKeys[key]) return;
+  busyKeys = { ...busyKeys, [key]: true };
+  progByKey = { ...progByKey, [key]: { key, phase: "run", done: 0 } };
+  runJob({
+    id: `extra:${key}`, kind: "extra", key, label: label ?? key,
+    phase: "run", done: 0, startedAt: Date.now(),
+  }, "extra_download", { key });
+}
+
+export function startEngineCoreDownload(label?: string): void {
+  ensureListen();
+  if (coreBusy) return;
   coreBusy = true;
-  msg = "";
-  hasError = false;
   coreProg = {
     phase: "engine-core",
     done: 0,
@@ -123,21 +200,47 @@ export function startEngineCoreDownload(): void {
     percent: 0,
     message: t("s.c7ea0cf156"),
   };
+  runJob({
+    id: "core", kind: "core", label: label ?? t("extras.engineTitle"),
+    phase: "run", done: 0, percent: 0, message: coreProg.message, startedAt: Date.now(),
+  }, "assets_ensure_engine_core");
+}
+
+function cancelJob(id: string, command: string, args?: { key: string }): void {
+  const attempt = activeRuns.get(id);
+  if (!attempt || jobs[id]?.phase !== "run") return;
+  updateJob(id, { phase: "cancelling" });
   emit();
-  void (async () => {
-    try {
-      await invoke("assets_ensure_engine_core");
-      generation += 1;
-      msg = t("s.33dadd8dd6");
-      coreProg = null;
-    } catch (e) {
-      msg = String(e);
-      hasError = true;
-    } finally {
-      coreBusy = false;
-      emit();
-    }
-  })();
+  // The cancel IPC only acknowledges the request. The download promise decides
+  // whether it really stopped, finished first, or encountered a different error.
+  void invoke(command, args).catch((e) => {
+    if (activeRuns.get(id) !== attempt || jobs[id]?.phase !== "cancelling") return;
+    msg = String(e);
+    hasError = true;
+    updateJob(id, { phase: "run" });
+    emit();
+  });
+}
+
+export function cancelExtraDownload(key: string): void {
+  cancelJob(`extra:${key}`, "extra_cancel", { key });
+}
+
+export function cancelEngineCoreDownload(): void {
+  cancelJob("core", "assets_cancel_engine_core");
+}
+
+export function dismissJob(id: string): void {
+  if (!jobs[id] || !finished(jobs[id]) || activeRuns.has(id)) return;
+  const next = { ...jobs };
+  delete next[id];
+  jobs = next;
+  emit();
+}
+
+export function dismissFinished(): void {
+  jobs = Object.fromEntries(Object.entries(jobs).filter(([id, job]) => !finished(job) || activeRuns.has(id)));
+  emit();
 }
 
 export function subscribeExtraJobs(fn: () => void): () => void {

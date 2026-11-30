@@ -1,98 +1,115 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { mount, tick } from "../test/dom";
-import { t } from "../i18n/t";
+import { createRoot } from "react-dom/client";
+import type { DownloadJob } from "../lib/extraJobs";
 
 const storeState = vi.hoisted(() => ({
   running: [] as string[],
   queued: [] as string[],
-  prog: {} as Record<string, { percent?: number }>,
-  error: null as string | null,
-  activeLabel: undefined as string | undefined,
+  prog: {} as Record<string, { percent?: number; message?: string }>,
 }));
 
-const extraState = vi.hoisted(() => ({
-  coreBusy: false,
-  coreProg: null as { done?: number; total?: number; percent?: number } | null,
-  busyKeys: {} as Record<string, boolean>,
-  progByKey: {} as Record<string, { done?: number; total?: number }>,
-  msg: "",
-  hasError: false,
+const extraState = vi.hoisted(() => ({ jobs: [] as DownloadJob[] }));
+
+const calls = vi.hoisted(() => ({
+  cancelStore: vi.fn(),
+  cancelCore: vi.fn(),
+  cancelExtra: vi.fn(),
+  dismissJob: vi.fn(),
+  dismissFinished: vi.fn(),
 }));
 
-vi.mock("../lib/storeJobs", () => ({ useStoreJobs: () => storeState }));
-vi.mock("../lib/extraJobs", () => ({ useExtraJobs: () => extraState }));
+vi.mock("../lib/storeJobs", () => ({
+  useStoreJobs: () => storeState,
+  storeJobLabel: (id: string) => `Voice ${id}`,
+  cancelStoreJob: calls.cancelStore,
+}));
+vi.mock("../lib/extraJobs", () => ({
+  useExtraJobs: () => extraState,
+  cancelEngineCoreDownload: calls.cancelCore,
+  cancelExtraDownload: calls.cancelExtra,
+  dismissJob: calls.dismissJob,
+  dismissFinished: calls.dismissFinished,
+}));
 
 import { CommunityDownloadOrb } from "./CommunityDownloadOrb";
+
+function job(id: string, phase: DownloadJob["phase"], extra: Partial<DownloadJob> = {}): DownloadJob {
+  const kind = id === "core" ? "core" : "extra";
+  return { id, kind, key: kind === "extra" ? id.slice(6) : undefined, label: id, phase, startedAt: 1, ...extra };
+}
 
 beforeEach(() => {
   storeState.running = [];
   storeState.queued = [];
   storeState.prog = {};
-  storeState.error = null;
-  storeState.activeLabel = undefined;
-  extraState.coreBusy = false;
-  extraState.coreProg = null;
-  extraState.busyKeys = {};
-  extraState.progByKey = {};
-  extraState.msg = "";
-  extraState.hasError = false;
+  extraState.jobs = [];
+  for (const fn of Object.values(calls)) fn.mockReset();
 });
 
-it("shows orb only off-plaza during community downloads, auto-hides cleanly, and alerts on error", async () => {
+it("lists every download off the plaza, cancels each one separately, and keeps failures", async () => {
   const onOpenPlaza = vi.fn();
   const onOpenDownloads = vi.fn();
-  const modal = mount(
-    <CommunityDownloadOrb
-      activePage="plaza"
-      onOpenPlaza={onOpenPlaza}
-      onOpenDownloads={onOpenDownloads}
-    />,
-  );
-  const body = modal.container.ownerDocument.body;
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
   const renderAt = async (page: string) => {
     await act(async () => {
-      modal.root.render(
+      root.render(
         <CommunityDownloadOrb activePage={page} onOpenPlaza={onOpenPlaza} onOpenDownloads={onOpenDownloads} />,
       );
-      await tick();
     });
   };
+  const orb = () => document.body.querySelector("button.trm-orb") as HTMLButtonElement | null;
 
   try {
     storeState.running = ["voice-1"];
-    storeState.prog = { "voice-1": { percent: 55 } };
-    storeState.activeLabel = "Demo Voice";
+    storeState.prog = { "voice-1": { percent: 40 } };
+    extraState.jobs = [job("core", "run", { label: "Engine", percent: 20 }), job("extra:uvr5", "run", { label: "UVR5" })];
 
     await renderAt("plaza");
-    expect(body.querySelector(`button[aria-label="${t("s.orbDownloadLabel")}"]`)).toBeNull();
+    expect(orb()).toBeNull();
 
     await renderAt("home");
-    const orb = body.querySelector(`button[aria-label="${t("s.orbDownloadLabel")}"]`) as HTMLButtonElement | null;
-    expect(orb).not.toBeNull();
-    expect(orb!.textContent).toContain("55");
+    expect(orb()).not.toBeNull();
+    expect(orb()!.textContent).toContain("30");
 
+    await act(async () => orb()!.click());
+    const text = document.body.textContent || "";
+    expect(text).toContain("Engine");
+    expect(text).toContain("UVR5");
+    expect(text).toContain("Voice voice-1");
+
+    const rowCancel = (title: string) => {
+      const row = [...document.body.querySelectorAll("div.flex.items-start")].find((el) => el.textContent?.includes(title));
+      return row?.querySelector("button") as HTMLButtonElement;
+    };
+    await act(async () => rowCancel("Engine").click());
+    await act(async () => rowCancel("UVR5").click());
+    await act(async () => rowCancel("Voice voice-1").click());
+    expect(calls.cancelCore).toHaveBeenCalledOnce();
+    expect(calls.cancelExtra).toHaveBeenCalledWith("uvr5");
+    expect(calls.cancelStore).toHaveBeenCalledWith("voice-1");
+
+    // All finished without failure: finished entries are cleared automatically.
     storeState.running = [];
     storeState.prog = {};
+    extraState.jobs = [job("core", "done"), job("extra:uvr5", "cancelled")];
     await renderAt("home");
-    const exitingOrb = body.querySelector(`button[aria-label="${t("s.orbDownloadLabel")}"]`);
-    expect(exitingOrb === null || exitingOrb.classList.contains("trm-orb-out")).toBe(true);
+    expect(calls.dismissFinished).toHaveBeenCalled();
 
-    extraState.coreBusy = true;
+    // A failure stays until the user removes it.
+    calls.dismissFinished.mockReset();
+    extraState.jobs = [job("extra:uvr5", "error", { label: "UVR5 failed", error: "{}" })];
     await renderAt("home");
-    extraState.coreBusy = false;
-    extraState.hasError = true;
-    extraState.msg = "download failed";
-    await renderAt("home");
-    const errOrb = body.querySelector(`button[aria-label="${t("s.orbDownloadLabel")}"]`) as HTMLButtonElement | null;
-    expect(errOrb).not.toBeNull();
-    expect(errOrb!.classList.contains("trm-orb-out")).toBe(false);
-    await act(async () => errOrb!.click());
-    expect(onOpenDownloads).toHaveBeenCalledOnce();
-    expect(onOpenPlaza).not.toHaveBeenCalled();
+    expect(calls.dismissFinished).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("UVR5 failed");
   } finally {
-    modal.unmount();
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
   }
 });

@@ -2045,13 +2045,13 @@
     "trainInspectMixedCh": "Les canaux sont mélangés ({}). Le prétraitement réduit tout en mono automatiquement ; aucune action n'est en général nécessaire.",
     "trainFailedList": "Voir les {v0} fichier(s) en échec",
     "trainFailedHide": "Replier la liste des échecs",
-    "devAutoBtn": "Auto-config.",
+    "devAutoBtn": "Configuration en un clic",
     "devAutoApi": "Interface audio définie sur MME.",
     "devAutoIn": "Périphérique d'entrée sélectionné automatiquement.",
     "devAutoOkCable": "L'entrée est définie sur le microphone physique et la sortie sur CABLE Input. Définissez CABLE Output comme microphone dans votre jeu ou application vocale.",
     "devAutoOkVm": "L'entrée est définie sur le microphone physique et la sortie sur VoiceMeeter Input. Définissez VoiceMeeter Output comme microphone dans votre jeu ou application vocale.",
-    "devAutoNoVirtual": "Ni VB-Cable ni VoiceMeeter n'a été détecté. Installez une carte son virtuelle puis relancez la configuration automatique, ou continuez l'écoute avec la sortie actuelle.",
-    "devAutoNoList": "Attendez la fin du démarrage du moteur audio avant de lancer la configuration automatique.",
+    "devAutoNoVirtual": "Ni VB-Cable ni VoiceMeeter n'a été détecté. Installez une carte son virtuelle puis relancez la configuration en un clic, ou continuez l'écoute avec la sortie actuelle.",
+    "devAutoNoList": "Attendez la fin du démarrage du moteur audio avant de lancer la configuration en un clic.",
     "devAutoInWasCable": "Le périphérique d'entrée a été rétabli de la capture de la carte son virtuelle vers un microphone physique.",
     "devAutoOutWasSpeaker": "La sortie a été basculée sur l'entrée de la carte son virtuelle afin que les jeux et applications vocales reçoivent la voix convertie.",
     "devAutoOutWasCapture": "La capture de la carte son virtuelle ne peut pas servir de sortie ; basculé vers l'entrée d'injection.",
@@ -2330,7 +2330,10 @@
     "pubInvalidPkgPath": "Le paquet de voix contient un chemin invalide.",
     "pubNeedOneWeight": "Un paquet de voix RVC doit contenir exactement un fichier de poids de modèle.",
     "pubMetadataTooLarge": "Les métadonnées du paquet sont trop volumineuses.",
-    "60a21a8105": "Échec du traitement du modèle."
+    "60a21a8105": "Échec du traitement du modèle.",
+    "oneClick": {
+      "notListed": "La carte son virtuelle est installée, mais elle n'apparaît pas encore dans la liste des périphériques. Redémarrez l'ordinateur, puis relancez la configuration en un clic."
+    }
   },
   "extras": {
     "engineTitle": "Ressources moteur",

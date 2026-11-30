@@ -302,3 +302,34 @@ export function assessDevices(
   }
   return { patch, reasons: parts };
 }
+
+/** 设备列表里有没有虚拟线的注入端（CABLE Input、VoiceMeeter Input 等）。 */
+export function hasVirtualInject(status: Record<string, unknown> | undefined | null): boolean {
+  return parseDevices(status?.output_devices).some((d) => looksLikeVirtualInject(d.name));
+}
+
+/**
+ * 监听设备：当前值有效且不是虚拟线就保留；否则优先耳机，其次其他实体播放设备。
+ * 返回 undefined 表示不用改或没有可选的。
+ */
+export function pickMonitorDevice(
+  cfg: Record<string, unknown>,
+  status: Record<string, unknown> | undefined | null,
+): string | undefined {
+  const outputs = parseDevices(status?.output_devices);
+  if (!outputs.length) return undefined;
+  const cur = str(cfg.monitor_device);
+  const curOk =
+    !!cur &&
+    outputs.some((d) => d.name === cur) &&
+    !looksLikeVirtualInject(cur) &&
+    !looksLikeVirtualCapture(cur);
+  if (curOk) return undefined;
+  const api = str(cfg.sg_hostapi);
+  const physical = (n: string) => !looksLikeVirtualInject(n) && !looksLikeVirtualCapture(n);
+  const pick =
+    preferSameApi(outputs, api, (n) => physical(n) && ["耳机", "headphone", "headset"].some((k) => n.toLowerCase().includes(k))) ??
+    preferSameApi(outputs, api, looksLikePhysicalPlay) ??
+    preferSameApi(outputs, api, physical);
+  return pick && pick !== cur ? pick : undefined;
+}

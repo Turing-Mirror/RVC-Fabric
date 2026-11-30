@@ -2045,13 +2045,13 @@
     "trainInspectMixedCh": "Los canales están mezclados ({}). El preprocesamiento lo reduce todo a mono automáticamente; normalmente no hay que hacer nada.",
     "trainFailedList": "Ver los {v0} archivo(s) fallidos",
     "trainFailedHide": "Ocultar la lista de fallos",
-    "devAutoBtn": "Autoconfigurar",
+    "devAutoBtn": "Configurar con un clic",
     "devAutoApi": "Interfaz de audio establecida en MME.",
     "devAutoIn": "Dispositivo de entrada seleccionado automáticamente.",
     "devAutoOkCable": "La entrada es el micrófono real y la salida es CABLE Input. Configure CABLE Output como micrófono en el juego o la aplicación de voz.",
     "devAutoOkVm": "La entrada es el micrófono real y la salida es VoiceMeeter Input. Configure VoiceMeeter Output como micrófono en el juego o la aplicación de voz.",
-    "devAutoNoVirtual": "No se detectó VB-Cable ni VoiceMeeter. Instale una tarjeta de sonido virtual y vuelva a ejecutar la configuración automática, o continúe monitorizando con la salida actual.",
-    "devAutoNoList": "Espere a que el motor de audio termine de iniciarse antes de ejecutar la configuración automática.",
+    "devAutoNoVirtual": "No se detectó VB-Cable ni VoiceMeeter. Instale una tarjeta de sonido virtual y vuelva a usar Configurar con un clic, o continúe monitorizando con la salida actual.",
+    "devAutoNoList": "Espere a que el motor de audio termine de iniciarse antes de usar Configurar con un clic.",
     "devAutoInWasCable": "El dispositivo de entrada se restableció de la captura de la tarjeta virtual a un micrófono real.",
     "devAutoOutWasSpeaker": "El dispositivo de salida se cambió a la entrada de la tarjeta virtual para que juegos y aplicaciones de voz reciban la voz convertida.",
     "devAutoOutWasCapture": "No se puede usar la captura de la tarjeta virtual como salida; se cambió a la entrada de inyección.",
@@ -2330,7 +2330,10 @@
     "pubInvalidPkgPath": "El paquete de voz contiene una ruta no válida.",
     "pubNeedOneWeight": "Un paquete de voz RVC debe contener exactamente un archivo de pesos de modelo.",
     "pubMetadataTooLarge": "Los metadatos del paquete son demasiado grandes.",
-    "60a21a8105": "Error al procesar el modelo."
+    "60a21a8105": "Error al procesar el modelo.",
+    "oneClick": {
+      "notListed": "La tarjeta de sonido virtual está instalada, pero aún no aparece en la lista de dispositivos. Reinicie el equipo y vuelva a usar Configurar con un clic."
+    }
   },
   "extras": {
     "engineTitle": "Recursos del motor",

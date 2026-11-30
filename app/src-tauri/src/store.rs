@@ -100,7 +100,7 @@ impl<'a> CommunityJob<'a> {
         let mut jobs = STORE_CANCELS.lock().unwrap_or_else(|e| e.into_inner());
         let jobs = jobs.get_or_insert_with(HashMap::new);
         let std::collections::hash_map::Entry::Vacant(job) = jobs.entry(id.to_owned()) else {
-            return Err("This Community package is already being processed.".into());
+            return Err(crate::i18n::t("s.communityPkgBusy"));
         };
         let cancel = job.insert(Arc::new(AtomicBool::new(false))).clone();
         Ok(Self { id, cancel })
@@ -480,6 +480,44 @@ fn schedule_catalog_refresh(cache_p: PathBuf) {
     });
 }
 
+pub(crate) fn fetch_store_catalog(root: &Path, prefer_remote: bool) -> Result<Value, String> {
+    // Keep each source's cache and failure handling independent, and fetch both
+    // concurrently so their network timeouts do not add up.
+    std::thread::scope(|scope| {
+        let legacy = scope.spawn(|| fetch_legacy_store_catalog(root, prefer_remote));
+        let community = community_catalog::catalog(root, prefer_remote);
+        let legacy = legacy
+            .join()
+            .map_err(|_| crate::i18n::t("community.catalogUnavailable"))?;
+        Ok(merge_store_catalogs(community, legacy))
+    })
+}
+
+fn merge_store_catalogs(mut community: Value, legacy: Value) -> Value {
+    let entries = community["thirdparty_voices"].as_array_mut().unwrap();
+    let mut identities: HashSet<String> = entries
+        .iter()
+        .flat_map(|entry| [entry["id"].as_str(), entry["legacy_catalog_id"].as_str()])
+        .flatten()
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if let Some(thirdparty) = legacy["thirdparty_voices"].as_array() {
+        entries.extend(thirdparty.iter().filter(|entry| {
+            entry["id"].as_str().is_some_and(|id| identities.insert(id.to_owned()))
+        }).cloned());
+    }
+    // Legacy official packs remain in the starter catalog. Community versions
+    // take precedence over their former manifest entries.
+    community["fetch_error"] = json!([&community, &legacy]
+        .into_iter()
+        .filter_map(|catalog| catalog["fetch_error"].as_str())
+        .filter(|error| !error.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n"));
+    community
+}
+
 pub(crate) fn fetch_legacy_store_catalog(root: &Path, prefer_remote: bool) -> Value {
     let _ = paths::ensure_user_dirs(root);
     let mut data = json!({});
@@ -645,7 +683,8 @@ pub fn resolve_covers(root: &Path, urls: &[String]) -> Map<String, Value> {
     let next = AtomicUsize::new(0);
     // 连接复用：每个 URL 各建一个 Client 等于每张封面都重握手一次。
     let client = match reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(8))
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(30))
         .build()
     {
         Ok(c) => Some(c),
@@ -710,7 +749,8 @@ fn resolve_cover_url(
                 (Some(c), _) => c,
                 (None, true) => {
                     owned = reqwest::blocking::Client::builder()
-                        .timeout(std::time::Duration::from_secs(8))
+                        .connect_timeout(std::time::Duration::from_secs(10))
+                        .timeout(std::time::Duration::from_secs(30))
                         .build()
                         .ok();
                     match &owned {
@@ -1110,7 +1150,7 @@ fn commit_community_voice(
 ) -> Result<(), String> {
     if !replacing {
         if dest.exists() {
-            return Err("A different voice already uses this location.".into());
+            return Err(crate::i18n::t("s.communityVoiceOccupied"));
         }
         return fs::rename(incoming, dest).map_err(|e| e.to_string());
     }
@@ -1387,7 +1427,7 @@ pub(crate) fn install_community_voice(
     package_path: &Path,
 ) -> Result<Value, String> {
     if !package_path.is_file() {
-        return Err("Choose a downloaded ZIP package.".into());
+        return Err(crate::i18n::t("s.communityNeedZip"));
     }
     let _job = CommunityJob::start(asset_id)?;
     let entry = community_catalog::release_entry(asset_id, version_id, file_id)?;
@@ -1420,10 +1460,7 @@ pub fn install_voice_entry(
         .map(|_| CommunityJob::start(&id))
         .transpose()?;
     let pack_url = if let Some(package) = &package {
-        package.download_url().map_err(|error| {
-            crate::logging::shell_log!(format!("community download {id}: {error}"));
-            community_catalog::refresh_required()
-        })?
+        package.download_url().inspect_err(|_| package.report_failure())?
     } else {
         entry["pack_url"].as_str().unwrap_or_default().to_owned()
     };
@@ -1456,7 +1493,7 @@ pub fn install_voice_entry(
     ));
 
     let emit = |phase: &str, done: u64, total: u64, message: &str| {
-        let _ = app.emit(
+        let _ = crate::diagnostics::emit(&app, 
             "store-progress",
             store_progress_payload(&id, phase, done, total, message),
         );
@@ -1499,6 +1536,7 @@ pub fn install_voice_entry(
         });
 
         let urls = voice_download_urls(&root, &pack_url);
+        let cancelled = cancel_flag.clone();
         let res = download::download_request(
             DownloadRequest {
                 urls,
@@ -1515,10 +1553,16 @@ pub fn install_voice_entry(
         if community_job.is_none() {
             drop_cancel_flag(&id);
         }
+        if let Some(package) = &package {
+            if res.is_err() && !cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+                package.report_failure();
+            }
+        }
         res?;
         if let Some(package) = &package {
             if let Err(error) = package.verify_size(&zpath) {
                 let _ = fs::remove_file(&zpath);
+                package.report_failure();
                 return Err(error);
             }
         }
@@ -1818,7 +1862,7 @@ pub fn install_staged(
     };
 
     let emit = |phase: &str, message: &str| {
-        let _ = app.emit(
+        let _ = crate::diagnostics::emit(&app, 
             "store-progress",
             json!({ "voice_id": id, "phase": phase, "done": 1, "total": 1,
                     "percent": 100, "message": message }),
@@ -2038,7 +2082,51 @@ mod tests {
         let legacy = fetch_legacy_store_catalog(&root, false);
         assert_eq!(legacy["voices"][0]["id"], "official-voice");
         assert_eq!(legacy["thirdparty_voices"][0]["id"], "other-voice");
+
+        let combined = fetch_store_catalog(&root, false).unwrap();
+        assert_eq!(combined["voices"], json!([]));
+        assert_eq!(combined["thirdparty_voices"][0]["id"], "other-voice");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn combined_catalog_prefers_community_versions_over_migrated_thirdparty_entries() {
+        let community_entry = json!({
+            "id": "community-voice", "legacy_catalog_id": "tp-migrated",
+            "community_version_id": "release-v2", "installed": true,
+            "update_available": true
+        });
+        let thirdparty_entry = json!({
+            "id": "tp-external", "official": false,
+            "pack_url": "https://example.org/voice.zip", "installed": true
+        });
+        let combined = merge_store_catalogs(
+            json!({ "voices": [], "thirdparty_voices": [community_entry], "fetch_error": "" }),
+            json!({
+                "voices": [{ "id": "starter-voice" }],
+                "thirdparty_voices": [
+                    { "id": "tp-migrated" }, { "id": "community-voice" },
+                    thirdparty_entry, thirdparty_entry
+                ],
+                "fetch_error": ""
+            }),
+        );
+        assert_eq!(combined["voices"], json!([]));
+        assert_eq!(combined["thirdparty_voices"], json!([community_entry, thirdparty_entry]));
+        assert_eq!(combined["fetch_error"], "");
+    }
+
+    #[test]
+    fn combined_catalog_keeps_available_thirdparty_entries_and_both_source_errors() {
+        let combined = merge_store_catalogs(
+            json!({ "voices": [], "thirdparty_voices": [], "fetch_error": "Community unavailable" }),
+            json!({
+                "thirdparty_voices": [{ "id": "tp-cached", "installed": false }],
+                "fetch_error": "Third-party catalog could not refresh"
+            }),
+        );
+        assert_eq!(combined["thirdparty_voices"][0]["id"], "tp-cached");
+        assert_eq!(combined["fetch_error"], "Community unavailable\nThird-party catalog could not refresh");
     }
 
     #[test]

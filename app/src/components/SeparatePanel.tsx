@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke } from "../lib/invoke";
+import { listen } from "../lib/listen";
 import { dropListen } from "../lib/tauriListen";
 import { Btn, HelpMark } from "./ui";
 import { ErrorNote } from "./ErrorNote";
@@ -180,7 +180,7 @@ export function SeparatePanel() {
           <div className={ROW}>
             <span className={LABEL}>{t("s.e8850440f2")}</span>
             <span className={PATH}>{input || t("s.53e2db7016")}</span>
-            <Btn onClick={() => void pick(false)}>{t("s.70b208202c")}</Btn>
+            <Btn onClick={() => void pick(false)}>{t("s.sepPickFile")}</Btn>
             <Btn onClick={() => void pick(false, true)}>{t("s.sepFolder")}</Btn>
           </div>
           <div className={ROW}>
@@ -200,15 +200,12 @@ export function SeparatePanel() {
             />
           </div>
           <div className={ROW}>
-            <span className={`${LABEL} flex items-center gap-1.5`}>
-              {t("s.sepFormat")}
-              <HelpMark title={t("s.sepFormatHint")} />
-            </span>
+            <span className={LABEL}>{t("s.sepFormat")}</span>
             <Select
               box={TOOL_BOX}
               value={fmt}
               onChange={(v) => setFmt(v as (typeof FORMATS)[number])}
-              options={FORMATS.map((f) => ({ id: f, label: f }))}
+              options={FORMATS.map((f) => ({ id: f, label: f.toUpperCase() }))}
             />
           </div>
           <div className={ROW}>
@@ -241,13 +238,13 @@ export function SeparatePanel() {
               />
             </div>
             <p className="m-0 mt-2 text-[12.5px] text-[var(--meta)]">
-              {prog.message} {prog.phase === "run" ? `${pct}%` : ""}
+              {prog.phase === "error" ? "" : prog.message} {prog.phase === "run" ? `${pct}%` : ""}
             </p>
           </div>
         ) : null}
 
         {msg ? (
-          <ErrorNote text={msg} error={msgErr} />
+          <ErrorNote feature="separation" text={msg} error={msgErr} />
         ) : null}
 
         <ToolActions>

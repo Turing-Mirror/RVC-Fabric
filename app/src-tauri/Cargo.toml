@@ -1,6 +1,6 @@
 [package]
 name = "rvc-fabric"
-version = "1.7.2"
+version = "1.8.7"
 description = "RVC Fabric desktop shell (Tauri + React)"
 authors = ["Turing Mirror"]
 edition = "2021"
@@ -24,6 +24,7 @@ name = "catalog-check"
 path = "src/bin/catalog-check.rs"
 
 [dependencies]
+fabric-diagnostics = { git = "https://github.com/Turing-Mirror/fabric-diagnostics.git", rev = "606d114cac77f1bcd70abe45ed3a5fd64131f497" }
 trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "f02269b436215a04980b0b450edf7764a5d79493" }
 fabric-audio = { path = "../audio-core" }
 rtrb = "=0.4.0"
@@ -42,7 +43,7 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rand = "0.9"
 if-addrs = "0.14"
 # Catalog JSON fetch (lightweight)
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip"] }
 openidconnect = { version = "=4.1.0", features = ["timing-resistant-secret-traits"] }
 keyring = { version = "=4.2.0", features = ["v1"] }
 sha2 = "0.10"

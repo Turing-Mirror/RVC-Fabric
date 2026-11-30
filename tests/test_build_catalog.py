@@ -13,6 +13,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,6 +128,87 @@ def make_fixture(tmp: Path) -> "bc.Paths":
          "cover": "ch-banner/tomori.jpg"},
     )
     return paths
+
+
+class ModelScopeRuntimeTests(unittest.TestCase):
+    def test_default_release_directory_matches_the_current_checkout_name(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            current = root / "RVC-Fabric-Releases"
+            legacy = root / "RVC-Fabric-Release"
+            for path in (current, legacy):
+                (path / ".git").mkdir(parents=True)
+            with patch.object(bc, "REPO", root / "RVC-Fabric"), patch.dict(bc.os.environ, {"RVCF_CNB_DIR": ""}):
+                self.assertEqual(bc.default_cnb_dir(), current)
+                (current / ".git").rmdir()
+                self.assertEqual(bc.default_cnb_dir(), legacy)
+
+    def test_mapping_puts_mirrors_first_and_preserves_checksums(self):
+        with tempfile.TemporaryDirectory() as td:
+            paths = make_fixture(Path(td))
+            rep = bc.Report()
+            src = bc.load_sources(paths, rep)
+            before = bc.compile_catalog(src, paths, rep)
+            mirrors = {}
+            for section in ("engine_core", "vbcable"):
+                sha = before["index"][section]["sha256"]
+                mirrors[sha] = f"https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/{sha}"
+            for variant in ("nvidia", "amd"):
+                sha = before["index"]["runtimes"][variant]["parts"][0]["sha256"]
+                mirrors[sha] = f"https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/{variant}"
+            path = paths.cnb / "catalog" / "modelscope.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"repo": "Kara251/kara-rvc-model", "files": mirrors}), encoding="utf-8")
+            after = bc.compile_catalog(src, paths, rep)
+            self.assertEqual(rep.errors, [])
+            for output in ("index", "snippet", "bundled"):
+                for variant in ("nvidia", "amd"):
+                    old = before[output]["runtimes"][variant]["parts"][0]
+                    new = after[output]["runtimes"][variant]["parts"][0]
+                    self.assertEqual(new["urls"], [mirrors[old["sha256"]], *old["urls"]])
+                    self.assertEqual(new["sha256"], old["sha256"])
+                    self.assertEqual(new["size_bytes"], old["size_bytes"])
+                self.assertEqual(after[output]["runtimes"]["nvidia50"], before[output]["runtimes"]["nvidia50"])
+            for section in ("engine_core", "vbcable"):
+                old, new = before["index"][section], after["index"][section]
+                self.assertEqual(new["urls"], [mirrors[old["sha256"]], *old["urls"]])
+                self.assertEqual(new["sha256"], old["sha256"])
+            # Files without a mirror keep their URLs.
+            for section in ("app", "voices", "extras"):
+                self.assertEqual(after["index"][section], before["index"][section])
+
+    def test_extras_put_mirrors_first(self):
+        mirror = "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/a.pth"
+        rep = bc.Report()
+        out = bc._compile_extras([{
+            "key": "pretrained", "dest": "assets/pretrained", "release_tag": "pretrained",
+            "files": [
+                {"name": "a.pth", "sha256": "a" * 64, "size_bytes": 1},
+                {"name": "b.pth", "sha256": "b" * 64, "size_bytes": 1},
+            ],
+        }], rep, {"a" * 64: mirror})
+        self.assertEqual(rep.errors, [])
+        a, b = out["pretrained"]["files"]
+        self.assertEqual(a["urls"], [mirror, bc.cnb_release_url("pretrained", "a.pth")])
+        self.assertEqual(b["urls"], [bc.cnb_release_url("pretrained", "b.pth")])
+
+    def test_every_part_is_mapped_without_duplicate_urls(self):
+        with tempfile.TemporaryDirectory() as td:
+            paths = make_fixture(Path(td))
+            mirror = "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/part"
+            path = paths.cnb / "catalog" / "modelscope.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"files": {"a" * 64: mirror}}), encoding="utf-8")
+            rep = bc.Report()
+            src = {"channel": "release", "parts": [
+                {"name": name, "sha256": "a" * 64, "size_bytes": 12, "urls": [mirror, "https://cnb.cool/fallback"]}
+                for name in ("part1.tar", "part2.tar")
+            ]}
+            result = bc._compile_runtime("nvidia", src, paths, rep)
+            self.assertEqual(rep.errors, [])
+            self.assertEqual(len(result["parts"]), 2)
+            for part in result["parts"]:
+                self.assertEqual(part["urls"], [mirror, "https://cnb.cool/fallback"])
 
 
 class BuildOutputsTests(unittest.TestCase):
@@ -383,6 +465,22 @@ class CheckFailureTests(unittest.TestCase):
                 },
             )
             self.assertEqual(bc.cmd_check(paths), 1)
+
+    def test_installer_entries_use_versioned_cloudflare_urls(self):
+        with tempfile.TemporaryDirectory() as td:
+            paths = make_fixture(Path(td))
+            source = bc.load_sources(paths, bc.Report())
+            source["app"]["gui"].update(package_type="full_package", kind="exe",
+                                       url="https://cnb.cool/old/setup.exe")
+            report = bc.Report()
+            result = bc.compile_catalog(source, paths, report)
+            self.assertEqual(report.errors, [])
+            app = result["index"]["app"]
+            self.assertEqual(app["gui"]["url"], bc.setup_url(app["version"]))
+            setup = result["index"]["packages"]["setup"][0]
+            self.assertEqual(setup["url"], bc.setup_url(setup["version"]))
+            self.assertNotIn("cnb.cool", json.dumps(app))
+            self.assertNotIn("sha256_url", setup)
 
     def test_gui_url_without_sha_fails(self):
         with tempfile.TemporaryDirectory() as td:

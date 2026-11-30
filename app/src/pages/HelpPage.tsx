@@ -1,3 +1,5 @@
+import { ErrorNote } from "../components/ErrorNote";
+import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import { SearchBox } from "trm-ui";
 import {
@@ -391,13 +393,14 @@ function HelpPageImpl({
   }, [needle, faqItems, inferItems, separateItems, trainItems, glossaryItems]);
   const hits = Object.values(groups).reduce((n, g) => n + g.length, 0);
   const note = (shown: AccordionItem[], all: AccordionItem[]) =>
-    needle ? `${shown.length} / ${all.length}` : String(all.length);
+    needle
+      ? t("s.helpCountFiltered", { v0: shown.length, v1: all.length })
+      : t("s.helpCountTotal", { v0: all.length });
 
   return (
     <PagePad width="read">
       <PageHead
         title={t("s.26670dda42")}
-        sub={t("s.e137006ffd")}
         actions={
           <>
             <SearchBox
@@ -458,7 +461,9 @@ function HelpPageImpl({
               title="VB-Cable"
               titleTip={tip(t("s.7d7d710ba5"))}
               desc={
-                vbMsg ||
+                diagnosticOf(vbMsg)
+                  ? undefined
+                  : vbMsg ||
                 (canUninstall
                   ? t("s.3d2c784f94")
                   : vbReady === "checking"
@@ -487,11 +492,14 @@ function HelpPageImpl({
                   >
                     {vbBusy === "install"
                       ? t("s.1cac8ac7f5")
-                      : t("s.b386a7fb53")}
+                      : canUninstall
+                        ? t("s.vbcableReinstall")
+                        : t("s.b386a7fb53")}
                   </Btn>
                 </>
               }
             />
+            {diagnosticOf(vbMsg) ? <ErrorNote text={vbMsg} feature="provision" /> : null}
           </Group>
           <DonateNote />
   

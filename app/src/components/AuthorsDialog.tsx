@@ -29,10 +29,7 @@ export function AuthorsDialog({
         className="w-full max-w-[360px] rounded-[var(--r)] bg-[var(--surface)] p-5 shadow-[0_20px_60px_rgba(0,0,0,0.22)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="m-0 mb-1 text-[15px] font-semibold">{t("s.authorsPickTitle")}</h3>
-        <p className="m-0 mb-3.5 text-[12.5px] text-[var(--ink-muted)]">
-          {t("s.authorsPickHint")}
-        </p>
+        <h3 className="m-0 mb-3.5 text-[15px] font-semibold">{t("s.authorsPickTitle")}</h3>
         <div className="flex flex-col gap-2 items-stretch">
           {authors.map((a) => (
             <Btn

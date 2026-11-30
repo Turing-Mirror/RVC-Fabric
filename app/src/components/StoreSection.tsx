@@ -1,3 +1,4 @@
+import { ErrorNote } from "./ErrorNote";
 import {
   useCallback,
   useEffect,
@@ -34,6 +35,7 @@ import { CatalogCover, Collapse, useDir, useMenu, usePageActive, usePaneOn, type
 import { resolveCover, useCoverCache } from "../lib/cover";
 import { t, getTLocale } from "../i18n/t";
 import {
+  compareVoiceDateDesc,
   compareVoiceGroups,
   displayVoiceAuthor,
   displayVoiceFieldForGroup,
@@ -45,6 +47,8 @@ import {
   voiceGroupRaw,
   voiceParentSeries,
   voiceSearchText,
+  voiceOtherNames,
+  formatLocalizedList,
   voiceReleaseDate,
 } from "../lib/voiceDisplay";
 import { askConfirm } from "trm-ui/fabric";
@@ -116,6 +120,7 @@ function groupFocusKey(parent: string, group: string): string {
  * 两个网格在任何窗口宽度下都是一样的密度。
  */
 
+type Source = "all" | "community" | "thirdparty";
 type Grouping = "time" | "series";
 
 /** 一个系列先铺几行，再多要点「查看全部」。 */
@@ -151,6 +156,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
   const active = pageActive && paneActive;
   const [cat, setCat] = useState<StoreCatalog | null>(null);
   const [loading, setLoading] = useState(false);
+  const [source, setSource] = useState<Source>("all");
   const [grouping, setGrouping] = useState<Grouping>("time");
   const [hideInstalled, setHideInstalled] = useState(false);
   /** 哪些系列被点了「查看全部」。 */
@@ -252,9 +258,14 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
 
   const list = useMemo(() => {
     let base = [...(cat?.voices ?? []), ...(cat?.thirdparty_voices ?? [])];
+    if (source !== "all") {
+      base = base.filter((voice) => source === "community"
+        ? Boolean(voice.community_version_id)
+        : !voice.community_version_id);
+    }
     // 一律按收录日期倒序。分组视图也排，这样每个系列内部顺序是稳定的。
     if (assetId) base = base.filter((voice) => voice.id === assetId);
-    base.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    base.sort((a, b) => compareVoiceDateDesc(a.date, b.date));
     if (hideInstalled) base = base.filter((v) => !v.installed || v.update_available);
     const qq = q.trim().toLowerCase();
     if (qq) {
@@ -263,7 +274,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
       );
     }
     return base;
-  }, [hideInstalled, cat, q, assetId]);
+  }, [source, hideInstalled, cat, q, assetId]);
 
   const seriesGroups = useMemo((): SeriesNode[] | null => {
     if (grouping !== "series") return null;
@@ -350,7 +361,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
     return kept;
   }, [grouping, list, locale]);
 
-  const catalogDirection = useDir(grouping === "series" ? 1 : 0);
+  const catalogDirection = useDir(["all", "community", "thirdparty"].indexOf(source) * 2 + (grouping === "series" ? 1 : 0));
   const perPage = cols * PAGE_ROWS;
   const totalPages = Math.max(1, Math.ceil(list.length / perPage));
   const pageClamped = Math.min(page, totalPages);
@@ -507,9 +518,9 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
   if (detail) {
     const model = list[0];
     return <>
-      {(err || jobs.error) && <Warn className="mb-4">{err || jobs.error}</Warn>}
+      {(err || jobs.error) && <Warn className="mb-4"><ErrorNote text={err || jobs.error} feature="store" /></Warn>}
       {model ? <VoiceCard {...cardProps(model)} detail />
-        : !err && <p className="text-[13px] text-[var(--help)]">{t(loading ? "s.f950213ab7" : "publication.noMatchingModels")}</p>}
+        : !err && <p className="text-[13px] text-[var(--help)]">{t(loading ? "s.f950213ab7" : "store.voiceNotFound")}</p>}
     </>;
   }
 
@@ -524,6 +535,19 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
           }}
           placeholder={t("store.searchHint")}
           className="min-w-[200px]"
+        />
+        <SegmentControl<Source>
+          value={source}
+          onChange={(value) => {
+            setSource(value);
+            setPage(1);
+            setSeriesFocus("");
+          }}
+          options={[
+            { id: "all", label: t("s.778fc8f994") },
+            { id: "community", label: t("nav.plaza") },
+            { id: "thirdparty", label: t("s.4500b5dfc7") },
+          ]}
         />
         <SegmentControl<Grouping>
           value={grouping}
@@ -563,12 +587,12 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
             options={[
               { id: "", label: t("store.allSeries") },
               ...seriesGroups.flatMap((node) => [
-                { id: node.key, label: `${node.label} (${node.voices.length})` },
+                { id: node.key, label: t("s.labelWithDetail", { v0: node.label, v1: String(node.voices.length) }) },
                 ...node.groups
                   .filter((g) => g.label)
                   .map((g) => ({
                     id: groupFocusKey(node.key, g.raw),
-                    label: `${g.label} (${g.voices.length})`,
+                    label: t("s.labelWithDetail", { v0: g.label, v1: String(g.voices.length) }),
                     indent: true,
                   })),
               ]),
@@ -586,24 +610,22 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
         />
       </div> : null}
 
-      {cat?.thirdparty_voices?.some((voice) => !voice.community_version_id) ? (
+      {source !== "community" && cat?.thirdparty_voices?.some((voice) => !voice.community_version_id) ? (
         <Warn className="mb-3">{t("s.7fe9bcf336")}</Warn>
       ) : null}
 
       {err || jobs.error ? (
-        <div className="mb-3 text-[12.5px] leading-relaxed whitespace-pre-line break-words text-[var(--danger-text)]">
-          {err || jobs.error}
-        </div>
+        <ErrorNote text={err || jobs.error} feature="store" />
       ) : null}
 
       {/* gridRef 挂在网格上，宽度是从它的父级量的 —— 系列视图下网格有好几个，
           但外面这一层永远只有一个，量它才稳。 */}
       <div ref={gridRef}>
-        <CatalogTransition scope={JSON.stringify([grouping, seriesFocus, q, hideInstalled])}
+        <CatalogTransition scope={JSON.stringify([source, grouping, seriesFocus, q, hideInstalled])}
           page={pageClamped} dir={catalogDirection || 1}>
           {grouping === "series" && seriesGroups ? (
             seriesGroups.length === 0 ? (
-              <Empty loading={loading} />
+              <Empty loading={loading} filtered={hasVoices && Boolean(q.trim() || source !== "all" || seriesFocus || hideInstalled)} />
             ) : (
               (focusParts(seriesFocus).parent
                 ? seriesGroups.filter((s) => s.key === focusParts(seriesFocus).parent)
@@ -727,7 +749,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
               })
             )
           ) : pageItems.length === 0 ? (
-            <Empty loading={loading} />
+            <Empty loading={loading} filtered={hasVoices && Boolean(q.trim() || source !== "all" || seriesFocus || hideInstalled)} />
           ) : (
             <div className="grid gap-x-4 gap-y-[22px]" style={gridStyle}>
               {pageItems.map((v) => (
@@ -745,10 +767,10 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
   );
 }
 
-function Empty({ loading }: { loading: boolean }) {
+function Empty({ loading, filtered }: { loading: boolean; filtered?: boolean }) {
   return (
     <div className="text-[13px] text-[var(--meta)] py-10 text-center">
-      {loading ? t("s.f950213ab7") : t("s.83bc4b2a5f")}
+      {loading ? t("s.f950213ab7") : filtered ? t("store.noMatchingVoices") : t("s.83bc4b2a5f")}
     </div>
   );
 }
@@ -881,6 +903,7 @@ function VoiceCard({
   progressDoneRef.current = progress?.done ?? 0;
   const loc = getTLocale();
   const title = displayVoiceName(v, loc);
+  const otherNames = voiceOtherNames(v, title);
   const remote = (v.cover_url || v.cover || "").trim();
   const local = (v.cover_local || "").trim();
   const legacy = (v.cover || "").trim();
@@ -1009,6 +1032,7 @@ function VoiceCard({
             ? <Btn text onClick={onAuthor}>{author}</Btn>
             : <p className="m-0 text-[15px] font-semibold">{author}</p>)}
           {meta && <p className="m-0 break-words text-[13px] text-[var(--help)]">{meta}</p>}
+          {otherNames.length ? <p className="m-0 break-words text-[13px] text-[var(--help)]">{t("store.otherNames", { v0: formatLocalizedList(otherNames, loc) })}</p> : null}
           {v.description && <p className="m-0 whitespace-pre-wrap break-words text-[15px]">{v.description}</p>}
           {license && <p className="m-0 whitespace-pre-wrap break-words text-[12.5px] text-[var(--help)]">{license}</p>}
           {actions}

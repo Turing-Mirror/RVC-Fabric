@@ -1,5 +1,7 @@
+import { ErrorNote } from "./ErrorNote";
+import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../lib/invoke";
 import { Btn, Warn } from "./ui";
 import { SegmentControl } from "./SegmentControl";
 import { CatalogTransition } from "./CatalogTransition";
@@ -186,11 +188,11 @@ export function ExtrasPanel({
    */
   const remove = async (it: Item) => {
     if (coreBusy || removeKey || busyKeys[it.key]) return;
+    const sizeText = mb(it.size_bytes);
     const ok = await askConfirm(
-      t("s.extraRemoveConfirm", {
-        v0: extraLabel(it),
-        v1: mb(it.size_bytes) || t("s.2b9d013177"),
-      }),
+      sizeText
+        ? t("s.extraRemoveConfirm", { v0: extraLabel(it), v1: sizeText })
+        : t("s.extraRemoveConfirmNoSize", { v0: extraLabel(it) }),
     );
     if (!ok) return;
     setRemoveKey(it.key);
@@ -270,13 +272,11 @@ export function ExtrasPanel({
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-semibold">
                 {t("extras.engineTitle")}
-                {engineReady === true ? (
-                  <span className="ml-2 text-[12.5px] font-normal text-[var(--meta)]">{t("s.f2afde8960")}</span>
-                ) : engineReady === false ? (
+                {engineReady === false ? (
                   <span className="ml-2 text-[12.5px] font-normal text-[var(--accent-text)]">{t("s.f9cbb1e0c6")}</span>
-                ) : (
+                ) : engineReady === null ? (
                   <span className="ml-2 text-[12.5px] font-normal text-[var(--meta)]">{t("s.5fc65af5b3")}</span>
-                )}
+                ) : null}
               </div>
               <p className="m-0 mt-1 text-[12.5px] text-[var(--help)] leading-relaxed">
                 {t("extras.engineDesc")}
@@ -373,11 +373,7 @@ export function ExtrasPanel({
         </> : null}
 
         {msg || jobs.msg ? (
-          // 下载失败现在是多行的（一句人话 + 试过的源 + 怎么办 + 技术细节），
-          // 不换行的话整段挤成一坨，等于白写。
-          <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] leading-relaxed whitespace-pre-line break-words">
-            {msg || jobs.msg}
-          </p>
+          <ErrorNote text={msg || jobs.msg} error={!!diagnosticOf(msg) || (!msg && jobs.hasError)} feature="download" />
         ) : null}
 
         {downloading.length > 0 || onClose ? (

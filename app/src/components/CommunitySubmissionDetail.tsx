@@ -29,10 +29,13 @@ export function CommunitySubmissionDetail({ submission, onBack, onEdit }: {
         <div className="flex items-start gap-4">
           <CommunityThumb title={asset.title} src={submission.coverUrl || cover} />
           <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap gap-3 text-[13px]"><strong>{state}</strong><span>{version.label}</span></div>
-            <p className="m-0 text-[13px] text-[var(--help)]">{asset.originalAuthor}</p>
+            <div className="flex flex-wrap gap-3 text-[13px]">
+              <strong>{t("s.kv", { v0: t("publication.status"), v1: state })}</strong>
+              <span>{t("s.kv", { v0: t("publication.version"), v1: version.label })}</span>
+            </div>
+            {asset.originalAuthor && <p className="m-0 text-[13px] text-[var(--help)]">{t("s.kv", { v0: t("publication.author"), v1: asset.originalAuthor })}</p>}
             {asset.description && <p className="m-0 whitespace-pre-wrap break-words text-[15px]">{asset.description}</p>}
-            {version.files.map((file) => <div key={file.path} className="break-all text-[12.5px] text-[var(--help)]">{file.path}</div>)}
+            {version.files.map((file) => <div key={file.path} className="break-all text-[12.5px] text-[var(--help)]">{t("s.kv", { v0: t("publication.file"), v1: file.path })}</div>)}
             {source && validUrl(source.canonicalUrl) && <Btn text onClick={() => void openExternal(source.canonicalUrl)}>{t("s.voiceLinkSource")}</Btn>}
           </div>
         </div>

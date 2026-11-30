@@ -43,6 +43,7 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlsplit, urlunsplit
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scripts.pack_spec import FABRIC_VOICE_AUTHOR, FABRIC_VOICE_AUTHOR_URL
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
@@ -78,7 +79,7 @@ VALID_CHANNELS = ("release", "lfs")
 def default_cnb_dir() -> Path:
     """发布仓工作区的位置。
 
-    优先级：环境变量 RVCF_CNB_DIR → 与产品仓同级的 RVC-Fabric-Release →
+    优先级：环境变量 RVCF_CNB_DIR → 与产品仓同级的 RVC-Fabric-Releases（兼容旧目录名）→
     仓内旧位置 CNB-GIT-RELEASE。
 
     发布仓现在独立放在产品仓旁边，不再塞进产品仓目录里。默认值写死成仓内路径
@@ -88,9 +89,10 @@ def default_cnb_dir() -> Path:
     env = os.environ.get("RVCF_CNB_DIR")
     if env:
         return Path(env).expanduser()
-    sibling = REPO.parent / "RVC-Fabric-Release"
-    if (sibling / ".git").exists():
-        return sibling
+    for name in ("RVC-Fabric-Releases", "RVC-Fabric-Release"):
+        sibling = REPO.parent / name
+        if (sibling / ".git").exists():
+            return sibling
     return REPO / "CNB-GIT-RELEASE"
 
 
@@ -349,6 +351,21 @@ def cnb_release_url(tag: str, name: str) -> str:
     return f"{CNB_REPO_URL}/-/releases/download/{tag}/{name}"
 
 
+def load_mirrors(paths: "Paths") -> dict:
+    """sha256 → ModelScope URL, read from catalog/modelscope.json in the release repo."""
+    f = paths.cnb / "catalog" / "modelscope.json"
+    if not f.is_file():
+        return {}
+    files = json.loads(f.read_text(encoding="utf-8")).get("files") or {}
+    return {str(k).lower(): str(v) for k, v in files.items()}
+
+
+def mirror_first(mirrors: dict, sha: str, urls: list) -> list:
+    """Put the ModelScope copy of a file ahead of its other download URLs."""
+    mirror = mirrors.get(str(sha).lower())
+    return [mirror, *(u for u in urls if u != mirror)] if mirror else list(urls)
+
+
 def cnb_cover_url(rel_path: str) -> str:
     """封面走 Release 附件，不走 git raw。
 
@@ -540,7 +557,7 @@ def _resolve_artifact(
         "name": name,
         "sha256": sha,
         "size_bytes": int(size) if size is not None else 0,
-        "urls": urls,
+        "urls": mirror_first(load_mirrors(paths), sha, urls),
         "sha256_urls": sha_urls,
         "file": rel_file,
     }
@@ -1114,7 +1131,7 @@ def _valid_lfs_base(u: str) -> bool:
 
 
 
-def _compile_extras(entries: list, rep: Report) -> dict:
+def _compile_extras(entries: list, rep: Report, mirrors: dict) -> dict:
     """附加资源 → index.extras。
 
     和 runtime 不同，这里**不查本地文件**：这些权重不进发布仓的 git，只在
@@ -1166,7 +1183,9 @@ def _compile_extras(entries: list, rep: Report) -> dict:
             # Release 附件按平铺 base name 寻址（上传时就是按 base name 传的）；
             # 清单里的嵌套相对路径只决定客户端本地摆哪，与客户端同规则。
             base = name.rsplit("/", 1)[-1]
-            urls = [cnb_lfs_url(sha)] if channel == "lfs" else [cnb_release_url(tag, base)]
+            urls = mirror_first(
+                mirrors, sha, [cnb_lfs_url(sha)] if channel == "lfs" else [cnb_release_url(tag, base)]
+            )
             row = {
                 "name": name,
                 "sha256": sha,
@@ -1279,6 +1298,11 @@ def _validate_shell_versions(app: dict, rep: Report) -> None:
         )
 
 
+def setup_url(version: str) -> str:
+    from release_storage import installer_url
+    return installer_url("rvc-fabric", f"RVC-Fabric-Setup-{version}.exe")
+
+
 def _compile_gui(app: dict, paths: Paths, rep: Report) -> dict:
     gui_src = app.get("gui") if isinstance(app.get("gui"), dict) else {}
     gui: dict[str, Any] = {
@@ -1312,6 +1336,8 @@ def _compile_gui(app: dict, paths: Paths, rep: Report) -> dict:
         size = size or int(art.get("size_bytes") or 0)
     if not url and sha:
         url = cnb_lfs_url(sha)
+    if gui["package_type"] == "full_package" and gui["kind"] == "exe":
+        url = setup_url(gui["version"])
     gui["url"] = url
     gui["sha256"] = sha
     gui["size_bytes"] = size
@@ -1353,7 +1379,7 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
     }
     _validate_shell_versions(app, rep)
 
-    extras = _compile_extras(src.get("extras") or [], rep)
+    extras = _compile_extras(src.get("extras") or [], rep, load_mirrors(paths))
 
     engine_core = _compile_blob(
         src.get("engine_core") or {}, paths, rep, who="engine-core", extract_root="."
@@ -1439,6 +1465,8 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
 
     setup_src = src.get("setup") or {}
     setup_blob = _compile_blob(setup_src, paths, rep, who="setup", extract_root=".")
+    setup_blob["urls"] = [setup_url(str(setup_src.get("version") or app["version"]))]
+    setup_blob["sha256_urls"] = []
     packages = {
         "setup": [
             _package_row(

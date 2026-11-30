@@ -1,5 +1,7 @@
+import { ErrorNote } from "./ErrorNote";
+import { errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../lib/invoke";
 import { Block, Btn, Group, ListItem } from "./ui";
 import { Select, Toggle, Slider } from "./controls";
 import { useI18n } from "../i18n";
@@ -68,7 +70,7 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
   };
   return <Block title={t("mobile.pairing")}>
     <Group>
-      <ListItem title={status.connected ? status.device?.name || t("mobile.paired") : t("mobile.connectPhone")}
+      <ListItem title={status.connected ? status.device?.name || t("mobile.connectedPhone") : t("mobile.connectPhone")}
         desc={status.connected ? (status.device?.phone?.microphone_ready ? t("mobile.microphoneReady") : t("mobile.waitMicrophone")) : t("mobile.pairHint")}
         right={<div className="flex flex-wrap gap-2">
           <Btn disabled={pairing} onClick={() => void pair(invitation?.host)}>{t(invitation ? "mobile.refreshQr" : "mobile.showQr")}</Btn>
@@ -82,7 +84,7 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
             onChange={host => void pair(host)} disabled={pairing} />
           <span className="text-[13px] break-all">{invitation.endpoint}</span>
           <span className="text-xs text-[var(--meta)]">{t("mobile.expires", { seconds: left })}</span>
-          <Btn disabled={!left} onClick={() => { void navigator.clipboard.writeText(invitation.payload).then(() => setCopied(true)).catch(() => setError("clipboard_failed")); }}>{t(copied ? "mobile.copied" : "mobile.copy")}</Btn>
+          <Btn disabled={!left} onClick={() => { void navigator.clipboard.writeText(invitation.payload).then(() => setCopied(true)).catch(() => setError(t("mobile.clipboardFailed"))); }}>{t(copied ? "mobile.copied" : "mobile.copy")}</Btn>
         </div>
       </div>}
       {status.connected && <>
@@ -109,7 +111,7 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
       {pages > 1 && <div className="flex justify-end gap-2 p-3" aria-label={t("mobile.devices")}>
         {Array.from({ length: pages }, (_, i) => <Btn key={i} disabled={i === currentPage} onClick={() => setPage(i)}>{i + 1}</Btn>)}
       </div>}
-      {(error || mobile.error) && <p role="alert" className="px-5 py-3 text-[var(--notify)]">{t("mobile.failed")}</p>}
+      {(error || mobile.error) && <ErrorNote text={errorWithTitle(error || mobile.error, "mobile.failed", "other")} feature="other" />}
     </Group>
   </Block>;
 }

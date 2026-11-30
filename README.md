@@ -5,25 +5,19 @@
 # RVC Fabric
 
 <!-- lang-nav -->
-简体中文　·　[繁體中文](./README_zh-TW.md)　·　[English](./README_en.md)　·　[日本語](./README_ja.md)　·　[한국어](./README_ko.md)　·　[Español](./README_es.md)　·　[Français](./README_fr.md)　·　[Русский](./README_ru.md)
+简体中文　·　[繁體中文](./docs/readme/README_zh-TW.md)　·　[English](./docs/readme/README_en.md)　·　[日本語](./docs/readme/README_ja.md)　·　[한국어](./docs/readme/README_ko.md)　·　[Español](./docs/readme/README_es.md)　·　[Français](./docs/readme/README_fr.md)　·　[Русский](./docs/readme/README_ru.md)
 <!-- lang-nav -->
 
 **Windows 实时变声与语音音效播放软件**
 
-<!-- screenshots -->
-<img src="assets/screenshots/home.png" alt="RVC Fabric 主界面与实时变声控制" width="32%">
-<img src="assets/screenshots/settings.png" alt="RVC Fabric 设置页面" width="32%">
-<img src="assets/screenshots/misc.png" alt="RVC Fabric 其他功能页面" width="32%">
-<!-- screenshots -->
-
-[官网](https://www.turingmirror.com/products/rvc-fabric/) · [下载 Windows 版](https://cdn.turingmirror.com/d/rvc-fabric-setup)
+[官网](https://www.turingmirror.com/products/rvc-fabric/) · [下载 Windows 版](https://www.turingmirror.com/releases/rvc-fabric/setup.exe)
 
 基于 [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) 开发，由 [图灵镜 Turing Mirror](https://github.com/Turing-Mirror) 维护。
 
 [![Licence](https://img.shields.io/badge/LICENSE-MIT-green.svg?style=flat-square)](./LICENSE)
 [![Based on RVC](https://img.shields.io/badge/based%20on-RVC%20WebUI-1289F0?style=flat-square)](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI)
 
-[GitHub 仓库](https://github.com/Turing-Mirror/RVC-Fabric) · [CNB 制品下载](https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases)
+[GitHub 仓库](https://github.com/Turing-Mirror/RVC-Fabric) · [GitHub 发布页](https://github.com/Turing-Mirror/RVC-Fabric/releases)
 
 **社媒**　[哔哩哔哩 @图灵镜](https://space.bilibili.com/3546871148579062)　·　[抖音 @图灵镜](https://v.douyin.com/6NxXcrKK9cc)（抖音号 `TuringMirror`）　·　[小红书 @图灵镜](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094)（小红书号 `TuringMirror`）　·　[YouTube @图灵镜](https://www.youtube.com/@TuringMirror)（YouTube 号 `@TuringMirror`）　·　QQ 群 @图灵镜社区（群号 `1077458748`）
 
@@ -31,11 +25,19 @@
 <img src="assets/brand/qq_group.jpg" alt="QQ 群二维码" width="200">
 <!-- qq-group -->
 
-**赞助推广**　[雨云服务器首月五折](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---
+
+## 界面截图
+
+![RVC Fabric 主界面与实时变声控制](assets/screenshots/home.png)
+
+![RVC Fabric 音频页，可将音乐播放到语音中](assets/screenshots/audio.png)
+
+![RVC Fabric 设置页面](assets/screenshots/settings.png)
+
+![RVC Fabric 其他功能页面](assets/screenshots/misc.png)
 
 ## 项目简介
 
@@ -47,7 +49,7 @@ RVC Fabric 是图灵镜开发的免费开源 Windows 软件，可在 QQ、Discor
 - 将麦克风输入转换为所选音色，支持切换原声、ASIO 通道选择和独立监听。实际延迟取决于硬件、模型与音频设置。
 - 内置噪声门、压缩器与 5 段参数均衡器，支持预设套用与精细调音。
 - 音色库支持关联 .index 特征文件，并可保存、导入和导出参数预设。
-- 可从 Kara251 和第三方来源下载获取音色模型，支持下载进度管理与中断后继续下载。
+- 可在社区下载音色模型，支持查看下载进度和断点续传。
 - 提供人声分离、文本转语音和音色训练工具。训练向导包含音频切分、音高与特征提取、模型训练和索引导出。
 - 支持 NVIDIA CUDA，以及 AMD 和 Intel 显卡的 DirectML 加速。安装引导可识别硬件并配置对应的运行环境。
 

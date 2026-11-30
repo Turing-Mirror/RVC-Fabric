@@ -123,10 +123,6 @@ fn fallback_blob(variant: &str) -> Value {
     })
 }
 
-pub(crate) fn http_get_json(url: &str, timeout_secs: u64) -> Result<Value, String> {
-    http_get_json_ex(url, timeout_secs, false)
-}
-
 fn http_get_json_ex(url: &str, timeout_secs: u64, no_cache: bool) -> Result<Value, String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(timeout_secs))
@@ -151,6 +147,11 @@ fn http_get_json_ex(url: &str, timeout_secs: u64, no_cache: bool) -> Result<Valu
     serde_json::from_str(&text).map_err(|e| format!("JSON {url}: {e}"))
 }
 
+/// `http_get_json_ex` 的报错里，只有请求没发出去或没收到回应时才不带 `HTTP ` 和 `JSON `。
+fn is_transport_error(e: &str) -> bool {
+    !e.contains(": HTTP ") && !e.starts_with("JSON ")
+}
+
 /// 给 URL 加时间戳，避免 CDN 把 `index.json` 钉死在旧版本。
 fn with_cache_bust(url: &str) -> String {
     let sep = if url.contains('?') { '&' } else { '?' };
@@ -159,6 +160,22 @@ fn with_cache_bust(url: &str) -> String {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     format!("{url}{sep}_={ms}")
+}
+
+/// 连接层的失败（断线、握手超时）多是一时抖动，同一地址再试一次；
+/// 服务器已经回了状态码或内容解析不了的，不再重试。
+pub(crate) fn get_json_retry(url: &str, timeout_secs: u64, no_cache: bool) -> Result<Value, String> {
+    let fetch = || {
+        let u = if no_cache { with_cache_bust(url) } else { url.to_string() };
+        http_get_json_ex(&u, timeout_secs, no_cache)
+    };
+    match fetch() {
+        Err(e) if is_transport_error(&e) => {
+            std::thread::sleep(Duration::from_millis(800));
+            fetch()
+        }
+        other => other,
+    }
 }
 
 /// Short-lived memo of the remote catalog.
@@ -192,9 +209,10 @@ pub fn fetch_remote_catalog_cached(timeout_secs: u64) -> Result<Value, String> {
 pub fn fetch_remote_catalog(timeout_secs: u64) -> Result<Value, String> {
     let mut errors = Vec::new();
     for url in MANIFEST_URLS {
-        let u = with_cache_bust(url);
-        match http_get_json_ex(&u, timeout_secs, true) {
+        match get_json_retry(url, timeout_secs, true) {
             Ok(v) if v.is_object() => {
+                #[cfg(test)]
+                crate::logging::shell_log!(format!("catalog source {url}"));
                 *CATALOG_MEMO.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some((Instant::now(), v.clone()));
                 return Ok(v);
@@ -203,7 +221,75 @@ pub fn fetch_remote_catalog(timeout_secs: u64) -> Result<Value, String> {
             Err(e) => errors.push(e),
         }
     }
-    Err(crate::i18n::te("s.af72a27185", &errors.into_iter().take(3).collect::<Vec<_>>().join(" | ")))
+    Err(crate::download::plain_error(&errors.join(" | ")))
+}
+
+/// Preserve catalog priority and append built-in addresses only as fallbacks.
+pub(crate) fn download_urls(blob: &Value, fallback: Vec<String>) -> Vec<String> {
+    let mut urls = Vec::new();
+    match blob.get("urls").or_else(|| blob.get("url")) {
+        Some(Value::String(url)) => urls.push(url.trim().to_string()),
+        Some(Value::Array(values)) => urls.extend(
+            values.iter().filter_map(Value::as_str).map(|url| url.trim().to_string()),
+        ),
+        _ => {}
+    }
+    urls.retain(|url| !url.is_empty());
+    for url in fallback {
+        if !url.is_empty() && !urls.contains(&url) {
+            urls.push(url);
+        }
+    }
+    urls
+}
+
+/// Resolve a file by content hash, regardless of its section in index.json.
+/// Catalog order wins; legacy addresses remain available when the catalog is absent.
+pub(crate) fn file_download_urls(
+    data: Option<&Value>,
+    sha256: &str,
+    fallback: Vec<String>,
+) -> Vec<String> {
+    fn collect(value: &Value, sha256: &str, urls: &mut Vec<String>) {
+        match value {
+            Value::Object(fields) => {
+                if fields
+                    .get("sha256")
+                    .and_then(Value::as_str)
+                    .is_some_and(|sha| sha.trim().eq_ignore_ascii_case(sha256))
+                {
+                    urls.extend(download_urls(value, Vec::new()));
+                }
+                for child in fields.values() {
+                    collect(child, sha256, urls);
+                }
+            }
+            Value::Array(entries) => {
+                for entry in entries {
+                    collect(entry, sha256, urls);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let sha256 = sha256.trim();
+    let mut candidates = Vec::new();
+    if sha256.len() == 64 && sha256.bytes().all(|c| c.is_ascii_hexdigit()) {
+        if let Some(data) = data {
+            collect(data, sha256, &mut candidates);
+        }
+    }
+    candidates.extend(fallback);
+    let mut urls = Vec::new();
+    for candidate in candidates {
+        let url = candidate.trim();
+        // Same scheme rule as extra_assets: catalog files must use HTTPS.
+        if url.starts_with("https://") && !urls.iter().any(|item| item == url) {
+            urls.push(url.to_string());
+        }
+    }
+    urls
 }
 
 fn normalize_part(
@@ -234,45 +320,14 @@ fn normalize_part(
         ch = default_channel(variant).into();
     }
 
-    let mut urls: Vec<String> = Vec::new();
-    match part.get("urls").or_else(|| part.get("url")) {
-        Some(Value::String(s)) if !s.trim().is_empty() => urls.push(s.trim().to_string()),
-        Some(Value::Array(arr)) => {
-            for u in arr {
-                if let Some(s) = u.as_str() {
-                    if !s.trim().is_empty() {
-                        urls.push(s.trim().to_string());
-                    }
-                }
-            }
-        }
-        _ => {}
-    }
-
-    if urls.is_empty() {
-        if ch == "lfs" && sha.len() == 64 {
-            urls.push(lfs_url(&sha));
-        } else if !name.is_empty() {
-            urls.push(release_url(release_tag, &name));
-        }
-    } else if ch == "lfs" {
-        urls.retain(|u| u.contains("/-/lfs/") || u.contains("/-/git/raw/"));
-        if sha.len() == 64 {
-            let lfs = lfs_url(&sha);
-            if !urls.iter().any(|u| u == &lfs) {
-                urls.insert(0, lfs);
-            }
-        }
+    let fallback = if ch == "lfs" && sha.len() == 64 {
+        vec![lfs_url(&sha)]
+    } else if !name.is_empty() {
+        vec![release_url(release_tag, &name)]
     } else {
-        let mut release: Vec<String> = urls
-            .into_iter()
-            .filter(|u| u.contains("/-/releases/download/") || u.contains("/releases/download/"))
-            .collect();
-        if release.is_empty() && !name.is_empty() {
-            release.push(release_url(release_tag, &name));
-        }
-        urls = release;
-    }
+        Vec::new()
+    };
+    let urls = download_urls(part, fallback);
 
     if urls.is_empty() {
         return None;
@@ -448,6 +503,106 @@ fn _raw_main() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_urls_preserve_catalog_order_and_append_unique_fallbacks() {
+        let sha = "a".repeat(64);
+        let mirror = "https://modelscope.cn/models/test/resolve/main/pack.zip";
+        let backup = "https://cdn.example/pack.zip";
+        let release = "https://cnb.cool/test/repo/-/releases/download/tag/pack.zip";
+        let lfs = format!("https://cnb.cool/test/repo/-/lfs/{sha}");
+        let data = serde_json::json!({"engine_core": {
+            "sha256": sha.to_uppercase(), "urls": [format!(" {mirror} "), backup, release, mirror]
+        }});
+        assert_eq!(
+            file_download_urls(Some(&data), &sha, vec![lfs.clone(), release.into(), lfs.clone()]),
+            vec![mirror.to_string(), backup.into(), release.into(), lfs]
+        );
+    }
+
+    #[test]
+    fn file_urls_match_hashes_in_direct_entries_and_nested_packages() {
+        let sha = "b".repeat(64);
+        let mirror = "https://modelscope.cn/models/test/resolve/main/pack.zip";
+        let entry = serde_json::json!({"sha256": sha, "urls": [mirror]});
+        for section in ["engine_core", "audio_tools", "vbcable", "vcredist", "setup"] {
+            let data = serde_json::json!({section: entry.clone()});
+            assert_eq!(file_download_urls(Some(&data), &sha, vec![]), vec![mirror]);
+        }
+        for packages in [
+            serde_json::json!({"setup": [entry.clone()]}),
+            serde_json::json!({"audio_tools": {"files": [entry.clone()]}}),
+            serde_json::json!([entry.clone()]),
+        ] {
+            let data = serde_json::json!({"packages": packages});
+            assert_eq!(file_download_urls(Some(&data), &sha, vec![]), vec![mirror]);
+        }
+        let legacy = serde_json::json!({"vcredist": {"sha256": sha, "url": mirror}});
+        assert_eq!(file_download_urls(Some(&legacy), &sha, vec![]), vec![mirror]);
+    }
+
+    #[test]
+    fn missing_or_unmatched_catalog_keeps_original_file_urls() {
+        let sha = "a".repeat(64);
+        let fallback = vec![lfs_url(&sha), release_url("setup", "pack.zip")];
+        let other = serde_json::json!({"setup": {
+            "name": "pack.zip", "sha256": "b".repeat(64),
+            "urls": ["https://example.invalid/different-content.zip"]
+        }});
+        for data in [None, Some(&Value::Null), Some(&other)] {
+            assert_eq!(file_download_urls(data, &sha, fallback.clone()), fallback);
+        }
+        let missing_urls = serde_json::json!({"engine_core": {"sha256": sha}});
+        assert_eq!(file_download_urls(Some(&missing_urls), &sha, fallback.clone()), fallback);
+        let invalid_hash = serde_json::json!({"setup": {
+            "sha256": "", "urls": ["https://example.invalid/no-hash.zip"]
+        }});
+        assert_eq!(file_download_urls(Some(&invalid_hash), "", fallback.clone()), fallback);
+    }
+
+    #[test]
+    fn file_urls_accept_only_https_and_deduplicate_after_trimming() {
+        let sha = "c".repeat(64);
+        let mirror = "https://example.com/pack.zip";
+        let fallback = release_url("setup", "pack.zip");
+        let data = serde_json::json!({"setup": {
+            "sha256": sha,
+            "urls": ["http://example.com/pack.zip", "file:///pack.zip", "", 42, mirror, format!(" {mirror} ")]
+        }});
+        assert_eq!(
+            file_download_urls(Some(&data), &sha, vec!["http://example.com/old.zip".into(), fallback.clone()]),
+            vec![mirror.to_string(), fallback]
+        );
+    }
+
+    #[test]
+    fn runtime_mirrors_keep_catalog_order_for_both_channels() {
+        let mirror = "https://modelscope.cn/models/Kara251/runtime/resolve/commit/runtime.tar";
+        let cdn = "https://cdn.modelscope.cn/runtime.tar";
+        for channel in ["release", "lfs"] {
+            let sha = "a".repeat(64);
+            let fallback = if channel == "lfs" { lfs_url(&sha) } else { release_url(DEFAULT_RELEASE_TAG, "runtime.tar") };
+            let data = serde_json::json!({"runtimes": {"nvidia": {
+                "channel": channel, "release_tag": DEFAULT_RELEASE_TAG,
+                "parts": [{"name": "runtime.tar", "sha256": sha, "size_bytes": 12,
+                           "urls": [mirror, cdn, fallback]}]
+            }}});
+            let part = parse_spec("nvidia", &data).part;
+            assert_eq!(part.urls, vec![mirror, cdn, fallback.as_str()]);
+            assert_eq!(part.sha256, sha);
+            assert_eq!(part.size_bytes, 12);
+            let mut missing_fallback = data.clone();
+            missing_fallback["runtimes"]["nvidia"]["parts"][0]["urls"] = serde_json::json!([mirror, cdn]);
+            assert_eq!(parse_spec("nvidia", &missing_fallback).part.urls, part.urls);
+        }
+    }
+
+    #[test]
+    fn only_transport_failures_are_retried() {
+        assert!(is_transport_error("https://x/index.json: error sending request for url"));
+        assert!(!is_transport_error("https://x/index.json: HTTP 404 Not Found"));
+        assert!(!is_transport_error("JSON https://x/index.json: expected value"));
+    }
 
     #[test]
     fn cache_bust_adds_a_timestamp_query() {

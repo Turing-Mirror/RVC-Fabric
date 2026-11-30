@@ -1,6 +1,9 @@
+import { ErrorNote } from "./ErrorNote";
+import { diagnosticOf } from "../lib/diagnostics";
 import { useState } from "react";
 import { useI18n as useUiI18n, Field, Pane, Panes, SearchBox, SegmentControl, Select, TextArea, TextInput, useNotify } from "trm-ui";
 import { useI18n } from "../i18n";
+import { joinClauses } from "../lib/text";
 import { useSubmissionCover } from "../hooks/useSubmissionCover";
 import {
   AUTHOR_URL_LABEL_LIMIT,
@@ -19,6 +22,7 @@ import {
   type Submission,
 } from "../lib/communityPublication";
 import { CatalogTransition } from "./CatalogTransition";
+import { NamesEditor, namesFromMetadata } from "./NamesEditor";
 import { CommunityCategories } from "./CommunityCategories";
 import { CommunityCover } from "./CommunityCover";
 import { Pager } from "./Pager";
@@ -202,7 +206,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
         />
         {saved && <span className="text-xs text-[var(--meta)]">{t("publication.saved")}</span>}
       </div>
-      {error && <Warn className="mb-4">{error}</Warn>}
+      {error && <Warn className="mb-4">{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error}</Warn>}
       <Panes value={step} order={steps} transition="slide" keepScroll>
         <Pane id="source">
           <div className="space-y-4 pb-4">
@@ -237,7 +241,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
             {pack && !source && <p className="break-all text-[13px] text-[var(--ink-muted)]">{pack.path}</p>}
             <div className="max-w-lg">
               {pack && !digest && (
-                <TextField label="SHA-256" value={draft.checksum} limit={64} disabled={Boolean(busy)} onChange={(checksum) => update({ checksum })} />
+                <TextField label={t("publication.sha256")} value={draft.checksum} limit={64} disabled={Boolean(busy)} onChange={(checksum) => update({ checksum })} />
               )}
             </div>
             {issue === "unchanged_package" && <Warn>{t("publication.unchangedPackage")}</Warn>}
@@ -250,6 +254,9 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
           <div className="grid items-start gap-6 pb-4 md:grid-cols-[2fr_1fr]">
             <div className="space-y-4">
               <TextField label={t("publication.name")} value={draft.title} limit={200} onChange={(title) => update({ title })} />
+              <NamesEditor withLanguage label={t("publication.names")} note={t("publication.namesNote")}
+                entries={draft.names ?? namesFromMetadata(draft.modelMetadata?.nameI18n, draft.modelMetadata?.nameAliases)}
+                onChange={(names) => update({ names })} />
               <TextField label={t("publication.description")} value={draft.description} limit={20000} multiline onChange={(description) => update({ description })} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label={t("publication.author")} value={draft.originalAuthor} limit={200} onChange={(originalAuthor) => update({ originalAuthor })} />
@@ -279,7 +286,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
               onChange={(cover, coverPath) => update({ cover, coverPath, coverUploadId: undefined })} />
           </div>
           <div className="flex justify-end gap-2 pb-4">
-            {!metadataOnly && <Btn onClick={() => setStep("source")}>{uiText("ui.common.back")}</Btn>}
+            {!metadataOnly && <Btn onClick={() => setStep("source")}>{t("publication.previous")}</Btn>}
             <Btn primary disabled={!hasDetails} onClick={() => setStep("preview")}>{t("publication.next")}</Btn>
           </div>
         </Pane>
@@ -288,7 +295,10 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
             {(draft.cover || savedCover) && <img src={draft.cover || savedCover} draggable={false} alt={t("publication.cover")} className="w-full max-w-[320px] rounded-[var(--rs)]" />}
             <div className="min-w-0 space-y-3">
               <h2 className="m-0 text-xl font-semibold">{draft.title}</h2>
-              <p className="m-0 text-[13px] text-[var(--help)]">{draft.originalAuthor}　{draft.label}</p>
+              <p className="m-0 text-[13px] text-[var(--help)]">{joinClauses([
+                draft.originalAuthor && t("s.kv", { v0: t("publication.author"), v1: draft.originalAuthor }),
+                draft.label && t("s.kv", { v0: t("publication.version"), v1: draft.label }),
+              ])}</p>
               {draft.publisherRole !== "original_author" && draft.authorUrl && <p className="break-words text-[13px] text-[var(--help)]"
                 title={draft.authorUrl}>{authorLinkName(draft.authorUrl, draft.authorUrlLabel)}</p>}
               <p className="whitespace-pre-wrap break-words text-[13px]">{draft.description}</p>
@@ -298,7 +308,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 pt-5 pb-4">
-            <Btn disabled={Boolean(busy)} onClick={() => setStep("details")}>{uiText("ui.common.back")}</Btn>
+            <Btn disabled={Boolean(busy)} onClick={() => setStep("details")}>{t("publication.previous")}</Btn>
             {!signedIn ? signIn : <Btn primary busy={busy === "submit"} disabled={!sourceComplete || !hasDetails || Boolean(busy)} onClick={() => void submit()}>{t("publication.submit")}</Btn>}
           </div>
         </Pane>

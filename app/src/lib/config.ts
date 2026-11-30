@@ -1,5 +1,5 @@
 import { configSnapshot } from "./configSnapshot";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { t } from "../i18n/t";
 
 export type Config = Record<string, unknown>;
@@ -80,8 +80,6 @@ export function tips(translate: (key: string) => string = t): Record<string, str
     fx_comp_threshold_db: translate("s.f5b3cef9e1"),
     fx_comp_ratio: translate("s.6c488bda4d"),
     fx_out_gain_db: translate("s.59f6a509e7"),
-    theme_mode: translate("s.ffa02ab8a7"),
-    wallpaper_path: translate("s.f06f8d2041"),
     wallpaper_blur: translate("s.f069ff33fd"),
     wallpaper_opacity: translate("s.6e2aba9d02"),
     close_action: translate("s.a22a5eeab1"),

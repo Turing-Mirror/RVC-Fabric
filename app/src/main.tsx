@@ -1,8 +1,8 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "./lib/listen";
 import { getConfig, type Config } from "./lib/config";
 import { configSnapshot } from "./lib/configSnapshot";
 import React from "react";
-import { NoticeProvider, Notices } from "trm-ui";
+import { FadeOverflow, NoticeProvider, Notices } from "trm-ui";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -11,7 +11,7 @@ import { Overlay } from "./components/Overlay";
 import { I18nProvider } from "./i18n";
 import { applyAppearance } from "./lib/appearance";
 import "./index.css";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./lib/invoke";
 import { isBrowserKey } from "./lib/browserKeys";
 import { trackInputModality } from "./lib/inputModality";
 
@@ -83,6 +83,8 @@ ReactDOM.createRoot(root).render(
             <Notices />
           </NoticeProvider>
         )}
+        {/* 悬浮窗只有一行状态，窗口本身就放不下全文提示。 */}
+        {overlay ? null : <FadeOverflow />}
       </ErrorBoundary>
     </I18nProvider>
   </React.StrictMode>,

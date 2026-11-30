@@ -82,18 +82,27 @@ pub(crate) fn publication_base() -> ApiResult<Url> {
 
 fn client() -> Result<Client, String> {
     Client::builder()
-        .timeout(Duration::from_secs(8))
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(45))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())
 }
 
+/// 社区服务要几秒才开始回应，慢网络下读到一半可能断开；连接或读取出错时再试一次，
+/// 服务明确拒绝（HTTP 状态码）时不重试。
 fn request(client: &Client, url: Url) -> Result<Value, String> {
-    let response = client.get(url).send().map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-        return Err(format!("Community returned HTTP {}", response.status()));
-    }
-    let body = response.text().map_err(|e| e.to_string())?;
+    let once = || -> Result<String, String> {
+        let response = client.get(url.clone()).send().map_err(|e| e.to_string())?;
+        if !response.status().is_success() {
+            return Err(format!("Community returned HTTP {}", response.status()));
+        }
+        response.text().map_err(|e| e.to_string())
+    };
+    let body = match once() {
+        Err(e) if !e.starts_with("Community returned HTTP") => once(),
+        other => other,
+    }?;
     serde_json::from_str(&body).map_err(|e| e.to_string())
 }
 
@@ -179,12 +188,37 @@ impl<'a> Package<'a> {
             })
     }
 
+    /// Tells the service a download failed, so it rechecks the source within the hour.
+    /// Runs in the background and never affects the install result.
+    pub(crate) fn report_failure(&self) {
+        let Ok(api) = api_base() else { return };
+        let url = endpoint(&api, &["files", self.file_id, "report"]);
+        std::thread::spawn(move || {
+            if let Ok(client) = client() {
+                let _ = client.post(url).send();
+            }
+        });
+    }
+
+    /// Errors are shown to the user: the service's own message when it gives one.
     pub(crate) fn download_url(&self) -> Result<String, String> {
-        let api = api_base()?;
-        let descriptor = request(
-            &client()?,
-            endpoint(&api, &["files", self.file_id, "download"]),
-        )?;
+        let api = api_base().map_err(|error| refresh_after(&error))?;
+        let response = client()
+            .and_then(|client| {
+                client
+                    .get(endpoint(&api, &["files", self.file_id, "download"]))
+                    .send()
+                    .map_err(|e| e.to_string())
+            })
+            .map_err(|error| refresh_after(&error))?;
+        let status = response.status();
+        let body = response.text().unwrap_or_default();
+        let descriptor: Value = serde_json::from_str(&body).unwrap_or_default();
+        if !status.is_success() {
+            let message = descriptor["error"]["message"].as_str().unwrap_or_default();
+            crate::logging::shell_log!(format!("community download {}: HTTP {status} {message}", self.file_id));
+            return Err(if message.is_empty() { refresh_required() } else { message.to_owned() });
+        }
         self.verified_url(&descriptor, &api)
     }
 
@@ -221,6 +255,11 @@ fn path_id(identity: &str) -> String {
 
 pub(crate) fn refresh_required() -> String {
     crate::i18n::t("community.refreshBeforeDownload")
+}
+
+fn refresh_after(error: &str) -> String {
+    crate::logging::shell_log!(format!("community download: {error}"));
+    refresh_required()
 }
 
 pub(crate) struct InstalledVoice {
@@ -320,6 +359,16 @@ fn package_entry(asset: &Value, version: &Value, package: &Value, api: &Url) -> 
         ("descriptionI18n", "description_i18n"),
     ] {
         if meta[from].is_object() {
+            entry[to] = meta[from].clone();
+        }
+    }
+    // Other translations of the same names: language → names for a voice, a plain list for series.
+    for (from, to) in [
+        ("nameAliases", "name_aliases"),
+        ("seriesAliases", "series_aliases"),
+        ("groupAliases", "group_aliases"),
+    ] {
+        if meta[from].is_object() || meta[from].is_array() {
             entry[to] = meta[from].clone();
         }
     }

@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus"}
 DEFAULT_MAX_SEC = 30 * 60
 BLOCK = 1024
+_CONTEXT = {}
 
 
 def _ensure_stdio_utf8() -> None:
@@ -59,6 +60,16 @@ def _ensure_stdio_utf8() -> None:
 
 
 def emit(**kw) -> None:
+    if kw.get("phase") == "error":
+        # 异常本身放在最前面：traceback 很长，求助时贴出来的文字常被截断，
+        # 留下的只有开头几行调用栈，真正的错误在最后一行。
+        exc = sys.exc_info()[1]
+        kw["detail"] = (
+            f"{type(exc).__name__}: {exc}\n\n{traceback.format_exc()}" if exc is not None
+            else kw.get("message", "")
+        )
+        kw["os_error"] = getattr(sys.exc_info()[1], "winerror", None)
+        kw["context"] = dict(_CONTEXT)
     line = json.dumps(kw, ensure_ascii=False) + "\n"
     try:
         sys.stdout.write(line)
@@ -87,10 +98,11 @@ def resolve_device_name(name: str, names: list[str]) -> str | None:
     return None
 
 
-def list_input_devices(hostapi_name: str = "") -> list[tuple[object, str]]:
+def list_input_devices(hostapi_name: str = "", strict: bool = False) -> list[tuple[object, str]]:
     """[(index, name), ...] for capture devices, optionally filtered by hostapi.
 
     Index 的取法跟 gui_v1.update_devices 一致：优先 d["index"]，没有就用名字。
+    `strict` 时只列这个 hostapi 的设备，找不到就返回空列表，不放宽。
     """
     from tools.audio_backend import load_sounddevice, filter_devices
     sd = load_sounddevice()
@@ -116,10 +128,72 @@ def list_input_devices(hostapi_name: str = "") -> list[tuple[object, str]]:
             continue
         idx = d["index"] if "index" in d else d.get("name")
         out.append((idx, str(d.get("name") or "")))
-    if not out and want:
+    if not out and want and not strict:
         # Hostapi 对不上就放宽，总比打不开麦好。
         return list_input_devices("")
     return out
+
+
+#: 选中的接口打不开时，按这个顺序换同一个麦克风的其他接口再试。
+FALLBACK_HOSTAPIS = ("Windows WASAPI", "MME", "Windows DirectSound")
+
+
+def fallback_devices(name: str, hostapi_name: str) -> list[tuple[object, str, str]]:
+    """同一个麦克风在其他音频接口下的 [(index, name, hostapi), ...]。
+
+    同一支麦在 MME、WASAPI、DirectSound 下各有一个条目。某个接口因为驱动、
+    独占或采样率打不开时，另一个接口往往能正常录音。
+    """
+    if not name:
+        return []
+    out = []
+    for host in FALLBACK_HOSTAPIS:
+        if host == hostapi_name:
+            continue
+        try:
+            pairs = list_input_devices(host, strict=True)
+        except Exception:
+            continue
+        resolved = resolve_device_name(name, [n for _, n in pairs])
+        if resolved is None:
+            continue
+        for idx, n in pairs:
+            if n == resolved:
+                out.append((idx, n, host))
+                break
+    return out
+
+
+def open_kwargs(sd, idx, base: dict) -> dict:
+    """这个设备的打开参数：单声道，采样率取设备自己的默认值。"""
+    kwargs = dict(base)
+    if idx is not None:
+        kwargs["device"] = idx
+    try:
+        info = sd.query_devices(idx if idx is not None else None, "input")
+        kwargs["samplerate"] = int(info.get("default_samplerate") or 44100)
+    except Exception:
+        kwargs["samplerate"] = 44100
+    return kwargs
+
+
+def first_openable(sd, candidates: list[tuple[dict, str, str]]) -> tuple[dict, str, str]:
+    """按顺序试着打开，返回第一个能打开的 (kwargs, 设备名, 接口名)。
+
+    都打不开时抛出第一个候选（用户选的那个）的异常：报告里要的是用户
+    选中的设备为什么打不开，而不是最后一个备选为什么打不开。
+    """
+    first_error = None
+    for kwargs, name, host in candidates:
+        try:
+            with sd.InputStream(**kwargs):
+                pass
+            return kwargs, name, host
+        except Exception as e:
+            if first_error is None:
+                first_error = e
+            print(f"[record] open failed on {host or 'default'} / {name or 'default'}: {e}", file=sys.stderr)
+    raise first_error
 
 
 def pick_device(name: str, hostapi_name: str = "") -> tuple[object | None, str]:
@@ -149,6 +223,7 @@ def rms_db(samples) -> float:
     录音时每秒调十几次、每次一整块 1024 帧，纯 Python 逐帧平方是白扔的开销，
     有 numpy 就走向量化。单元测试传的是普通 list，留一条回退路。
     """
+    _CONTEXT["operation"] = "dependency_import"
     try:
         import numpy as np
 
@@ -192,28 +267,17 @@ def peak_db(samples) -> float:
 
 def _open_error_code(exc: BaseException) -> str:
     """打不开设备 → 稳定标识。壳按标识出多语言文案。"""
-    low = (str(exc) or type(exc).__name__).lower()
-    if (
-        "unanticipated host error" in low
-        or "device unavailable" in low
-        or "invalid device" in low
-        or "error opening" in low
-        or "portaudio" in low
-    ):
-        return "busy"
+    # A host/PortAudio error does not prove another process owns the device.
+    # Preserve the exception; the shared Rust diagnoser distinguishes the causes.
     return "open"
 
 
 def _friendly_open_error(exc: BaseException) -> str:
-    if _open_error_code(exc) == "busy":
-        return (
-            "打不开麦克风。常见原因：实时变声正在用这块设备（尤其开了 WASAPI 独占），"
-            "或别的软件占着输入。请先在主界面停止变声后再试。"
-        )
     return str(exc) or type(exc).__name__
 
 
 def record(req: dict) -> int:
+    _CONTEXT.clear()
     out = str(req.get("output") or "").strip()
     stop_file = Path(str(req.get("stop_file") or "").strip())
     device_name = str(req.get("device") or "").strip()
@@ -231,6 +295,7 @@ def record(req: dict) -> int:
             emit(phase="error", message="缺少输出路径", code="nopath")
             return 2
         dest = Path(out)
+        _CONTEXT["operation"] = "file_write"
         dest.parent.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -241,6 +306,7 @@ def record(req: dict) -> int:
         emit(phase="error", message=f"录音组件不可用：{e}", code="nolib")
         return 1
 
+    _CONTEXT["operation"] = "device_open"
     try:
         idx, resolved = pick_device(device_name, hostapi)
     except Exception as e:
@@ -251,18 +317,23 @@ def record(req: dict) -> int:
         emit(phase="error", message=f"找不到输入设备：{device_name}", code="notfound")
         return 1
 
-    kwargs: dict = {"channels": 1, "dtype": "float32", "blocksize": BLOCK}
-    if idx is not None:
-        kwargs["device"] = idx
+    # 始终按单声道开；多声道设备由 PortAudio 自己降混。
+    base: dict = {"channels": 1, "dtype": "float32", "blocksize": BLOCK}
+    kwargs = open_kwargs(sd, idx, base)
+    _CONTEXT.update(device_names=[resolved or device_name], sample_rate=int(kwargs["samplerate"]))
+    candidates = [(kwargs, resolved, hostapi)]
+    for alt_idx, alt_name, alt_host in fallback_devices(resolved, hostapi):
+        candidates.append((open_kwargs(sd, alt_idx, base), alt_name, alt_host))
     try:
-        info = sd.query_devices(idx if idx is not None else None, "input")
-        sr = int(info.get("default_samplerate") or 44100)
-        kwargs["samplerate"] = sr
-        # 始终按单声道开；多声道设备由 PortAudio 自己降混。
-    except Exception:
-        sr = 44100
-        kwargs["samplerate"] = sr
-
+        kwargs, resolved, used_host = first_openable(sd, candidates)
+    except Exception as e:
+        traceback.print_exc()
+        emit(phase="error", message=_friendly_open_error(e), code=_open_error_code(e))
+        return 1
+    if used_host != hostapi:
+        print(f"[record] opened {resolved} through {used_host} instead of {hostapi or 'default'}", file=sys.stderr)
+        _CONTEXT["fallback_hostapi"] = used_host
+    _CONTEXT.update(device_names=[resolved or device_name], sample_rate=int(kwargs["samplerate"]))
     label = resolved or device_name or "系统默认"
     emit(
         phase="start",
@@ -278,9 +349,11 @@ def record(req: dict) -> int:
     try:
         # `probe` 不落盘：contextlib.nullcontext 让下面那段循环两种模式共用一份，
         # 不用为了少写一个 wav 头再抄一遍读流的逻辑。
+        _CONTEXT["operation"] = "file_write" if not probe else "device_open"
         writer = (
             contextlib.nullcontext() if probe else wave.open(str(dest), "wb")
         )
+        _CONTEXT["operation"] = "device_open"
         with sd.InputStream(**kwargs) as stream, writer as wf:
             if wf is not None:
                 wf.setnchannels(1)
@@ -298,7 +371,9 @@ def record(req: dict) -> int:
                     mono = mono.mean(axis=1)
                 if wf is not None:
                     pcm = np.clip(mono * 32767.0, -32768, 32767).astype(np.int16)
+                    _CONTEXT["operation"] = "file_write"
                     wf.writeframes(pcm.tobytes())
+                    _CONTEXT["operation"] = "device_open"
                 frames += int(mono.shape[0])
                 pk = peak_db(mono)
                 if pk > top:

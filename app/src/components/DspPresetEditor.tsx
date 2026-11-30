@@ -1,5 +1,7 @@
+import { ErrorNote } from "./ErrorNote";
+import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invokeFor } from "../lib/invoke";
 import { TextInput } from "trm-ui";
 import { RangeBar, SliderValue } from "./controls";
 import { Btn, HelpMark } from "./ui";
@@ -112,7 +114,7 @@ export function DspPresetEditor({
   }, [preset.id, preset.params]);
 
   useEffect(() => {
-    void invoke<Specs>("dsp_effects")
+    void invokeFor<Specs>("settings", "dsp_effects")
       .then(setSpecs)
       .catch(() => setSpecs({ order: [], effects: {} }));
   }, []);
@@ -167,7 +169,7 @@ export function DspPresetEditor({
     }
     setBusy(true);
     try {
-      await invoke("dsp_preset_save", { id, name: saveAs.trim(), params });
+      await invokeFor("settings", "dsp_preset_save", { id, name: saveAs.trim(), params });
       setMsg(t("s.dspSaved", { v0: saveAs.trim() }));
       setSaveAs("");
       onSaved();
@@ -181,7 +183,7 @@ export function DspPresetEditor({
   const remove = async () => {
     setBusy(true);
     try {
-      await invoke("dsp_preset_delete", { id: preset.id });
+      await invokeFor("settings", "dsp_preset_delete", { id: preset.id });
       setMsg("");
       onSaved();
     } catch (e) {
@@ -207,7 +209,7 @@ export function DspPresetEditor({
         ) : null}
       </div>
       <p className="m-0 mb-3 text-[12.5px] text-[var(--ink-muted)] leading-snug">
-        {t("s.dspEditBlurb")}
+        {t(preset.source === "user" ? "s.dspEditBlurbUser" : "s.dspEditBlurb")}
       </p>
 
       {shown.map((effect) => {
@@ -236,11 +238,14 @@ export function DspPresetEditor({
               const dflt = spec.params[key];
               const step = stepFor(lo, hi, dflt);
               const v = Number(params[effect]?.[key] ?? dflt);
+              const fxLabel = EFFECT_LABEL[effect] ? t(EFFECT_LABEL[effect]) : effect;
+              const paramLabel = PARAM_LABEL[key] ? t(PARAM_LABEL[key]) : key;
+              const ariaLabel = `${fxLabel} ${paramLabel}`;
               return (
                 <div key={key} className={ROW}>
                   <span className="w-[108px] shrink-0 text-[13px] flex items-center gap-2">
                     <span className="truncate">
-                      {PARAM_LABEL[key] ? t(PARAM_LABEL[key]) : key}
+                      {paramLabel}
                     </span>
                     {dspTips().param[key] ? (
                       <HelpMark title={dspTips().param[key]} />
@@ -254,12 +259,12 @@ export function DspPresetEditor({
                       step={step}
                       defaultValue={dflt}
                       onChange={(nv) => setParam(effect, key, nv)}
-                      ariaLabel={`${effect}.${key}`}
+                      ariaLabel={ariaLabel}
                     />
                   </div>
                   <SliderValue value={v} min={lo} max={hi} step={step}
                     onChange={(nv) => setParam(effect, key, nv)} format={(value) => fmt(value, step)}
-                    ariaLabel={`${effect}.${key}`} className="w-[56px] text-right text-[13px] tabular-nums" />
+                    ariaLabel={ariaLabel} className="w-[56px] text-right text-[13px] tabular-nums" />
                 </div>
               );
             })}
@@ -296,7 +301,7 @@ export function DspPresetEditor({
           {t("s.dspSaveAs")}
         </Btn>
         {msg ? (
-          <span className="text-[12.5px] text-[var(--meta)] truncate">{msg}</span>
+          diagnosticOf(msg) ? <ErrorNote text={msg} feature="settings" /> : <span className="text-[12.5px] text-[var(--meta)] truncate">{msg}</span>
         ) : null}
       </div>
     </div>

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "RVC Fabric",
-  "version": "1.7.2",
-  "identifier": "com.turingmirror.rvcfabric.neptune",
+  "version": "1.8.7",
+  "identifier": "com.turingmirror.rvcfabric",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -37,7 +37,6 @@
       "engine-payload/configs": "configs",
       "engine-payload/i18n": "i18n",
       "engine-payload/infer": "infer",
-      "engine-payload/logs": "logs",
       "engine-payload/tools": "tools",
       "engine-payload/legal": "legal",
       "engine-payload/VBCABLE": "VBCABLE",
@@ -75,6 +74,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
+        "https://www.turingmirror.com/releases/rvc-fabric/updater.json",
         "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/updater.json"
       ],
       "dialog": false,

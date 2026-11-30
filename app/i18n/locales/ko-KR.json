@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "연결된 휴대전화",
-  "mobile.clipboardFailed": "클립보드에 복사할 수 없습니다. 직접 복사하십시오."
+  "mobile.clipboardFailed": "클립보드에 복사할 수 없습니다. 직접 복사하십시오.",
+  "api": {
+    "title": "API 및 MCP",
+    "mcp": "MCP 구성",
+    "mcpMissing": "현재 버전에는 MCP 프로그램이 포함되어 있지 않습니다.",
+    "copyConfig": "구성 복사",
+    "tools": "사용 가능한 기능",
+    "docs": "사용 안내"
+  },
+  "apiTools": {
+    "rvc": "음색 조회, 보컬 변환, 보컬 분리, 트랙 믹싱"
+  }
 }

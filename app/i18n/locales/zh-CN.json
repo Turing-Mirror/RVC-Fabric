@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "已连接的手机",
-  "mobile.clipboardFailed": "无法写入剪贴板，请手动复制。"
+  "mobile.clipboardFailed": "无法写入剪贴板，请手动复制。",
+  "api": {
+    "title": "API 与 MCP",
+    "mcp": "MCP 配置",
+    "mcpMissing": "当前版本未附带 MCP 程序。",
+    "copyConfig": "复制配置",
+    "tools": "可用功能",
+    "docs": "使用说明"
+  },
+  "apiTools": {
+    "rvc": "查询音色、转换人声、分离人声、混合音轨"
+  }
 }

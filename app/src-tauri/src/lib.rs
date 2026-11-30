@@ -914,6 +914,14 @@ async fn known_issues_check(state: State<'_, Mutex<AppState>>) -> Result<Value, 
     result.map_err(|error| crate::diagnostics::command_error("known_issues_check", error))
 }
 
+/// 随包附带的 MCP 程序的完整路径。开发环境里找不到时返回 None。
+#[tauri::command]
+fn api_mcp_path() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let mcp = exe.parent()?.join("rvc-fabric-mcp.exe");
+    mcp.is_file().then(|| mcp.to_string_lossy().into_owned())
+}
+
 /// 一段可以直接粘进群里的环境信息。
 #[tauri::command]
 async fn diagnostics_summary_text(state: State<'_, Mutex<AppState>>) -> Result<String, crate::diagnostics::CommandError> {
@@ -3565,6 +3573,7 @@ pub fn run() {
             storage_usage,
             diagnostics_preview,
             diagnostics_summary_text,
+            api_mcp_path,
             cache_status,
             cache_clear,
             storage_clean,

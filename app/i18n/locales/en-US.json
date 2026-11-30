@@ -2752,5 +2752,16 @@
     }
   },
   "mobile.connectedPhone": "Connected phone",
-  "mobile.clipboardFailed": "Unable to write to the clipboard. Copy the information manually."
+  "mobile.clipboardFailed": "Unable to write to the clipboard. Copy the information manually.",
+  "api": {
+    "title": "API and MCP",
+    "mcp": "MCP configuration",
+    "mcpMissing": "This build does not include the MCP program.",
+    "copyConfig": "Copy configuration",
+    "tools": "Available functions",
+    "docs": "Usage instructions"
+  },
+  "apiTools": {
+    "rvc": "List voices, convert vocals, separate vocals, mix tracks"
+  }
 }

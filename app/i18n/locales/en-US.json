@@ -2045,13 +2045,13 @@
     "trainInspectMixedCh": "Channel layouts are mixed ({}). Preprocessing downmixes everything to mono automatically; this usually needs no action.",
     "trainFailedList": "View the {v0} failed file(s)",
     "trainFailedHide": "Hide the failure list",
-    "devAutoBtn": "Auto-setup",
+    "devAutoBtn": "One-click setup",
     "devAutoApi": "Audio interface set to MME.",
     "devAutoIn": "Input device selected automatically.",
     "devAutoOkCable": "Input is set to a physical microphone and output to CABLE Input. Set CABLE Output as the microphone in your game or voice chat app.",
     "devAutoOkVm": "Input is set to a physical microphone and output to VoiceMeeter Input. Set VoiceMeeter Output as the microphone in your game or voice chat app.",
-    "devAutoNoVirtual": "Neither VB-Cable nor VoiceMeeter was detected. Install a virtual sound card and run automatic setup again, or continue monitoring with the current output device.",
-    "devAutoNoList": "Wait for the audio engine to finish starting before running automatic setup.",
+    "devAutoNoVirtual": "Neither VB-Cable nor VoiceMeeter was detected. Install a virtual sound card and run one-click setup again, or continue monitoring with the current output device.",
+    "devAutoNoList": "Wait for the audio engine to finish starting before running one-click setup.",
     "devAutoInWasCable": "Input device restored from the virtual sound card capture endpoint to a physical microphone.",
     "devAutoOutWasSpeaker": "Output device switched to the virtual sound card input so games and voice chat apps can receive the converted voice.",
     "devAutoOutWasCapture": "The virtual sound card capture endpoint cannot be used as output. Switched to the input endpoint.",
@@ -2330,7 +2330,10 @@
     "pubInvalidPkgPath": "The voice package contains an invalid path.",
     "pubNeedOneWeight": "An RVC voice package must contain exactly one model weight file.",
     "pubMetadataTooLarge": "Package metadata is too large.",
-    "60a21a8105": "Model processing failed."
+    "60a21a8105": "Model processing failed.",
+    "oneClick": {
+      "notListed": "The virtual sound card is installed but does not appear in the device list yet. Restart the computer and run one-click setup again."
+    }
   },
   "extras": {
     "engineTitle": "Engine resources",

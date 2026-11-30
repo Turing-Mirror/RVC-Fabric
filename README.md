@@ -33,6 +33,8 @@
 
 ![RVC Fabric 主界面与实时变声控制](assets/screenshots/home.png)
 
+![RVC Fabric 音频页，可将音乐播放到语音中](assets/screenshots/audio.png)
+
 ![RVC Fabric 设置页面](assets/screenshots/settings.png)
 
 ![RVC Fabric 其他功能页面](assets/screenshots/misc.png)

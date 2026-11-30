@@ -33,6 +33,8 @@
 
 ![RVC Fabric 홈 화면 및 실시간 음성 변환 제어](../../assets/screenshots/home.png)
 
+![RVC Fabric 오디오 화면 및 음성 채팅 음악 재생](../../assets/screenshots/audio.png)
+
 ![RVC Fabric 설정 화면](../../assets/screenshots/settings.png)
 
 ![RVC Fabric 추가 기능 화면](../../assets/screenshots/misc.png)

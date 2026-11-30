@@ -33,6 +33,8 @@
 
 ![RVC Fabric ホーム画面とリアルタイム変換の操作](../../assets/screenshots/home.png)
 
+![RVC Fabric オーディオ画面とボイスチャットへの音楽再生](../../assets/screenshots/audio.png)
+
 ![RVC Fabric 設定画面](../../assets/screenshots/settings.png)
 
 ![RVC Fabric その他の機能の画面](../../assets/screenshots/misc.png)

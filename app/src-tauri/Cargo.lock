@@ -1761,7 +1761,7 @@ dependencies = [
 [[package]]
 name = "fabric-diagnostics"
 version = "0.1.0"
-source = "git+https://github.com/Turing-Mirror/fabric-diagnostics.git?rev=bf349861939b0f7bbc9a27d981f234f9429fb7a3#bf349861939b0f7bbc9a27d981f234f9429fb7a3"
+source = "git+https://github.com/Turing-Mirror/fabric-diagnostics.git?rev=3be449aa0f61d9c881f3d0921faf395122c00274#3be449aa0f61d9c881f3d0921faf395122c00274"
 dependencies = [
  "serde",
  "serde_json",

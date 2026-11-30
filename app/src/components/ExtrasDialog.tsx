@@ -27,7 +27,7 @@ import { useI18n } from "../i18n";
 import { Modal } from "./Modal";
 import { joinClauses } from "../lib/text";
 
-export type ExtraGroup = "train" | "separate" | "other";
+export type ExtraGroup = "train" | "separate" | "realtime" | "other";
 
 type Item = {
   key: string;
@@ -56,7 +56,13 @@ export type ExtrasFilter = "all" | ExtraGroup;
 /** 单页条数。和广场更新日志一样固定 5，不做无限滚。 */
 const PER_PAGE = 5;
 
-type Category = "separate" | "train";
+type Category = "separate" | "train" | "realtime";
+
+const CATEGORIES: Category[] = ["separate", "train", "realtime"];
+
+function initialCategory(filter: ExtrasFilter): Category {
+  return filter === "train" || filter === "realtime" ? filter : "separate";
+}
 
 function mb(n: number) {
   if (!n) return "";
@@ -85,6 +91,7 @@ function extraNotes(it: Item): string {
 }
 
 function categoryBlurb(cat: Category): string {
+  if (cat === "realtime") return t("extras.realtimeBlurb");
   return cat === "separate" ? t("s.63fa37071e") : t("s.5b422f44dd");
 }
 
@@ -125,9 +132,7 @@ export function ExtrasPanel({
   const [assets, setAssets] = useState<AssetsStatus | null>(null);
   const [msg, setMsg] = useState("");
   const [removeKey, setRemoveKey] = useState("");
-  const [category, setCategory] = useState<Category>(
-    filter === "train" ? "train" : "separate",
-  );
+  const [category, setCategory] = useState<Category>(initialCategory(filter));
   const [page, setPage] = useState(0);
 
   /** null = 还在查；false = 缺引擎资源；true = 已就绪 */
@@ -153,7 +158,7 @@ export function ExtrasPanel({
     setList(null);
     setAssets(null);
     setPage(0);
-    setCategory(filter === "train" ? "train" : "separate");
+    setCategory(initialCategory(filter));
     void load();
     // `load` 每次渲染都是新函数，列进依赖会变成「渲染一次拉一次清单」。
     // 这个 effect 要的是「挂载时拉一次，filter 变了再拉一次」。
@@ -163,6 +168,12 @@ export function ExtrasPanel({
     if (jobs.generation === 0) return;
     void load();
   }, [jobs.generation]);
+
+  // 只有清单里有实时变声类条目时才显示这一类。
+  const hasRealtime = useMemo(
+    () => (list?.items || []).some((i) => (i.group || inferGroup(i.key)) === "realtime") || category === "realtime",
+    [list, category],
+  );
 
   const filtered = useMemo(() => {
     const all = list?.items || [];
@@ -252,6 +263,7 @@ export function ExtrasPanel({
             options={[
               { id: "separate", label: t("s.8fd038283b") },
               { id: "train", label: t("s.ba65bd5595") },
+              ...(hasRealtime ? [{ id: "realtime" as const, label: t("extras.catRealtime") }] : []),
             ]}
           />
         </div>
@@ -325,7 +337,7 @@ export function ExtrasPanel({
           </div>
         </div>
 
-        <CatalogTransition scope={category} page={pageClamped + 1} order={["separate", "train"]}>
+        <CatalogTransition scope={category} page={pageClamped + 1} order={CATEGORIES}>
           {list === null ? (
             <div className="min-h-[200px] flex items-center">
               <p className="m-0 py-4 text-[13px] text-[var(--meta)]">{t("s.cd178d24a2")}</p>

@@ -2396,9 +2396,15 @@
       "pretrained-v2-48k": {
         "label": "Modèle de base 48k",
         "notes": "Utilisé pour entraîner des voix à 48k. Meilleure qualité audio avec une consommation de mémoire vidéo plus élevée ; compatible avec les modèles de base RVC v2 standard."
+      },
+      "voice-isolation": {
+        "label": "Ma voix uniquement",
+        "notes": "Filtre la voix des autres personnes et ne conserve que la vôtre."
       }
     },
-    "downloadSize": "Taille du téléchargement : {size}"
+    "downloadSize": "Taille du téléchargement : {size}",
+    "catRealtime": "Temps réel",
+    "realtimeBlurb": "Modèles destinés aux fonctions facultatives de transformation de la voix en temps réel. Téléchargez-les selon vos besoins."
   },
   "onboarding": {
     "languageTitle": "Choisir la langue",
@@ -2777,7 +2783,10 @@
     "recording": "Enregistrement en cours.",
     "recorded": "Enregistré",
     "needSample": "Enregistrez un échantillon vocal pour activer Ma voix uniquement.",
-    "modelMissing": "Des fichiers de modèle nécessaires sont manquants. Mettez à jour vers la dernière version pour utiliser cette fonction.",
-    "tooShort": "L'enregistrement dure moins de 4 secondes. Enregistrez à nouveau."
+    "modelMissing": "Téléchargez d'abord le modèle.",
+    "tooShort": "L'enregistrement dure moins de 4 secondes. Enregistrez à nouveau.",
+    "download": "Télécharger le modèle",
+    "downloadAsk": "« Ma voix uniquement » nécessite le téléchargement d'un modèle. Ouvrir la page de téléchargement ?",
+    "downloadReason": "Téléchargez le modèle ci-dessous avant d'activer « Ma voix uniquement »."
   }
 }

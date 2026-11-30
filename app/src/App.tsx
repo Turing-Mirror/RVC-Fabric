@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Dock, type OutputMode } from "./components/Dock";
 import { LinkCheckDialog } from "./components/LinkCheckDialog";
+import type { ExtrasFilter } from "./components/ExtrasDialog";
 import { GuidePill, SetupGuide, type GuideStep } from "./components/SetupGuide";
 
 /** 各类启动失败的说明与按钮文案。 */
@@ -123,9 +124,7 @@ export default function App() {
   const [compactNav, setCompactNav] = useState(false);
   // 「下载模型」：用户主动打开，或音频工具缺引擎资源时跳转。
   const [extrasReason, setExtrasReason] = useState("");
-  const [extrasFilter, setExtrasFilter] = useState<"all" | "separate" | "train">(
-    "all",
-  );
+  const [extrasFilter, setExtrasFilter] = useState<ExtrasFilter>("all");
   const [scrollToDownloads, setScrollToDownloads] = useState(0);
   // 下载区落点只是一次性导航请求。离开广场后清掉，避免重新进入广场时
   // 把上一次已经完成的请求当成新请求，再次滚到下载区。
@@ -677,11 +676,11 @@ export default function App() {
   // 忘一个是迟早的；而且用户在弹框里下完东西，关掉之后回到的还是「其他」页，
   // 跟他刚做的事没有任何关系。
   const openDownloadModels = useCallback(
-    (reason?: string, filter?: "all" | "separate" | "train") => {
+    (reason?: string, filter?: ExtrasFilter) => {
       plaza.markSeen();
       setPage("plaza");
       setExtrasReason(reason || "");
-      setExtrasFilter(filter === "train" || filter === "separate" ? filter : "all");
+      setExtrasFilter(filter || "all");
       // 加一 = 「再滚一次」。广场很长，不滚过去用户看不见自己被带到哪了。
       setScrollToDownloads((n) => n + 1);
     },
@@ -690,11 +689,7 @@ export default function App() {
 
   useEffect(() => {
     registerDownloadModelsOpener((opts) => {
-      const f = opts?.filter;
-      openDownloadModels(
-        opts?.reason,
-        f === "train" || f === "separate" ? f : "all",
-      );
+      openDownloadModels(opts?.reason, opts?.filter);
     });
     return () => registerDownloadModelsOpener(null);
   }, [openDownloadModels]);

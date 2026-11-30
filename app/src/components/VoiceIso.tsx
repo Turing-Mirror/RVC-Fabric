@@ -5,6 +5,8 @@ import { listen } from "../lib/listen";
 import { Btn, HelpMark } from "./ui";
 import { Toggle } from "./controls";
 import { t } from "../i18n/t";
+import { askConfirm } from "trm-ui/fabric";
+import { openDownloadModels } from "../lib/downloadModels";
 
 type IsoState = { recorded: boolean; models: boolean };
 type RecEvent = { phase: "start" | "level" | "done" | "error"; db?: number; sec?: number; message?: string };
@@ -21,8 +23,9 @@ function barPercent(db: number | undefined): number {
 /**
  * 仅本人声音：开关和声音样本。
  *
- * 样本用设置里的输入设备录制，最长 8 秒，到时自动停止。没有样本或缺少模型时
- * 开关不可用，下方说明原因。排版沿用麦克风测试那一行。
+ * 样本用设置里的输入设备录制，最长 8 秒，到时自动停止。模型是附加资源：
+ * 缺模型时点开关会提示并跳到「下载模型」的实时变声分类。没有样本时开关不可用，
+ * 下方说明原因。排版沿用麦克风测试那一行。
  */
 export function VoiceIso({
   checked,
@@ -101,6 +104,18 @@ export function VoiceIso({
     }
   };
 
+  const goDownload = () => {
+    void openDownloadModels({ filter: "realtime", reason: t("voiceIso.downloadReason") });
+  };
+
+  const toggle = async (v: boolean) => {
+    if (v && !models) {
+      if (await askConfirm(t("voiceIso.downloadAsk"))) goDownload();
+      return;
+    }
+    onChange(v);
+  };
+
   const stop = () => {
     try {
       void invoke("voice_iso_record_stop").catch(() => undefined);
@@ -126,8 +141,8 @@ export function VoiceIso({
         label={t("voiceIso.label")}
         tip={tip}
         checked={checked && ready}
-        disabled={!ready}
-        onChange={onChange}
+        disabled={models && !recorded}
+        onChange={(v) => void toggle(v)}
       />
       {/* 样本是开关的从属项：缩进到与开关文字对齐。 */}
       <div className="flex items-start gap-3 flex-wrap pl-[56px]">
@@ -150,8 +165,10 @@ export function VoiceIso({
             ) : null}
             {busy ? (
               <Btn onClick={stop}>{t("voiceIso.stop")}</Btn>
+            ) : !models ? (
+              <Btn onClick={goDownload}>{t("voiceIso.download")}</Btn>
             ) : (
-              <Btn onClick={() => void start()} disabled={!models}>
+              <Btn onClick={() => void start()}>
                 {recorded ? t("voiceIso.rerecord") : t("voiceIso.record")}
               </Btn>
             )}

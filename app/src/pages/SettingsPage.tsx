@@ -13,8 +13,9 @@ import { VoiceIso } from "../components/VoiceIso";
 import { AudioRecoverySettings } from "../components/AudioRecovery";
 import { AudioHotkeyEditor } from "../components/AudioHotkeyEditor";
 import { useConfig } from "../hooks/useConfig";
-import { setConfig, tips } from "../lib/config";
-import { assessDevices } from "../lib/deviceSetup";
+import { tips } from "../lib/config";
+import { pickMonitorDevice } from "../lib/deviceSetup";
+import { useOneClickSetup } from "../lib/oneClickSetup";
 import { HOTKEYS, comboFromEvent } from "../lib/hotkeys";
 import { setHot, type EngineStatus } from "../lib/engine";
 import { backendLabel, normalizeAccel } from "../lib/backend";
@@ -36,7 +37,7 @@ type TabKey = SettingsTab;
 
 type Props = {
   status?: EngineStatus;
-  onReloadDevices?: () => void;
+  onReloadDevices?: () => Promise<unknown> | void;
   /** True while the worker is re-enumerating. */
   devicesBusy?: boolean;
   /** False until the worker finishes its cold start, which is when device
@@ -237,21 +238,29 @@ function SettingsPageImpl({
         : t("s.95af7bd399");
 
   /**
-   * 自动配置输入 / 输出：MME 接口、真麦克风进、CABLE Input 出。
+   * 一键配置：缺虚拟声卡先装，再选好输入、输出与监听设备。
    *
-   * 只补缺失或已失效的项，用户选好的不动。写完 sg_* 是冷参数，页面顶部的
-   * 「重启后生效」提示条会自己亮起来。
+   * 只补缺失或已失效的项，用户选好的不动。写配置走 c.set，sg_* 是冷参数，
+   * 页面顶部的「重启后生效」提示条会亮起来。
    */
-  const [autoDevMsg, setAutoDevMsg] = useState("");
-  usePageLeave(() => setAutoDevMsg(""));
+  const oneClick = useOneClickSetup({
+    cfg: c.cfg,
+    status: raw,
+    set: c.set,
+    reload: async () => ((await onReloadDevices?.()) as Record<string, unknown> | null | undefined) ?? raw,
+  });
+  const [autoDevShown, setAutoDevShown] = useState(false);
+  usePageLeave(() => setAutoDevShown(false));
+  const autoDevMsg = autoDevShown ? oneClick.msg : "";
   const runAutoSetup = async () => {
-    try {
-      const advice = assessDevices(c.cfg, raw ?? {});
-      if (advice.patch) await setConfig(advice.patch);
-      setAutoDevMsg(advice.reasons.map((k) => t(k)).join(locale.startsWith("zh") || locale.startsWith("ja") ? "" : " "));
-    } catch (e) {
-      setAutoDevMsg(String(e));
-    }
+    setAutoDevShown(true);
+    await oneClick.run();
+  };
+  /** 开监听时，监听设备为空或选了虚拟声卡就补成耳机或音箱。 */
+  const setMonitor = (v: boolean) => {
+    const dev = v ? pickMonitorDevice(c.cfg, raw) : undefined;
+    if (dev) void c.set("monitor_device", dev);
+    void c.set("monitor_self", v, true);
   };
 
   return (
@@ -377,7 +386,7 @@ function SettingsPageImpl({
                 label={t("s.dcf690b953")}
                 tip={TIPS.monitor_self}
                 checked={c.bool("monitor_self")}
-                onChange={(v) => c.set("monitor_self", v, true)}
+                onChange={setMonitor}
               />
               <Field
                 label={t("s.550c08627b")}
@@ -412,7 +421,8 @@ function SettingsPageImpl({
                     onChange={(v) => c.set("sr_type", v, true)}
                   />
                   <Btn
-                    disabled={!devicesReady || devicesBusy}
+                    disabled={devicesBusy}
+                    busy={oneClick.busy}
                     onClick={() => void runAutoSetup()}
                   >
                     {t("s.devAutoBtn")}
@@ -425,7 +435,11 @@ function SettingsPageImpl({
               {deviceHint ? (
                 <div className="text-[12.5px] text-[var(--help)]">{deviceHint}</div>
               ) : null}
-              {autoDevMsg ? (
+              {autoDevShown && oneClick.busy && oneClick.cableMsg ? (
+                <div className="text-[12.5px] text-[var(--help)]">{oneClick.cableMsg}</div>
+              ) : autoDevShown && diagnosticOf(oneClick.cableMsg) ? (
+                <ErrorNote text={oneClick.cableMsg} feature="provision" />
+              ) : autoDevMsg ? (
                 <div className="text-[12.5px] text-[var(--help)]">{autoDevMsg}</div>
               ) : null}
               <MicTest deviceReady={devicesReady} />

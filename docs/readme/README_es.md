@@ -25,8 +25,6 @@ El proyecto está basado en [RVC WebUI](https://github.com/RVC-Project/Retrieval
 <img src="../../assets/brand/qq_group.jpg" alt="Código QR del grupo de QQ" width="200">
 <!-- qq-group -->
 
-**Patrocinio**　[Servidores Rainyun: 50 % de descuento el primer mes](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

@@ -25,8 +25,6 @@ Based on [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conver
 <img src="../../assets/brand/qq_group.jpg" alt="QQ group QR code" width="200">
 <!-- qq-group -->
 
-**Sponsorship & Promotion**　[Rainyun servers: 50% off the first month](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

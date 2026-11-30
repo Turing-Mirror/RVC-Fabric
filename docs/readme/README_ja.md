@@ -25,8 +25,6 @@
 <img src="../../assets/brand/qq_group.jpg" alt="QQ グループの QR コード" width="200">
 <!-- qq-group -->
 
-**スポンサープロモーション**　[Rainyun のサーバーは初月半額](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

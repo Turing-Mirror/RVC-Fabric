@@ -25,8 +25,6 @@
 <img src="assets/brand/qq_group.jpg" alt="QQ 群二维码" width="200">
 <!-- qq-group -->
 
-**赞助推广**　[雨云服务器首月五折](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

@@ -25,8 +25,6 @@
 <img src="../../assets/brand/qq_group.jpg" alt="QQ 그룹 QR 코드" width="200">
 <!-- qq-group -->
 
-**후원 프로모션**　[Rainyun 서버 첫 달 50% 할인](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

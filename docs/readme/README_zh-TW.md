@@ -25,8 +25,6 @@
 <img src="../../assets/brand/qq_group.jpg" alt="QQ 群 QR Code" width="200">
 <!-- qq-group -->
 
-**贊助推廣**　[雨雲伺服器首月五折](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

@@ -25,8 +25,6 @@
 <img src="../../assets/brand/qq_group.jpg" alt="QR-код группы QQ" width="200">
 <!-- qq-group -->
 
-**Спонсорство и продвижение**　[Серверы Rainyun: скидка 50 % на первый месяц](https://www.rainyun.com/m1rror_?s=RVC-Fabric)
-
 </div>
 
 ---

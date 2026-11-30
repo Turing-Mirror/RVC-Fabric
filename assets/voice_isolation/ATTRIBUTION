@@ -1,0 +1,12 @@
+Third-party parameters in the VoxLock model files
+
+The VoxLock weights (enroll.onnx, chunk_int8.onnx) include a speaker encoder fine-tuned from the WeSpeaker
+ECAPA-TDNN512 model trained on VoxCeleb (https://huggingface.co/Wespeaker/wespeaker-voxceleb-ecapa-tdnn512).
+
+WeSpeaker states that its VoxCeleb pretrained models follow the Creative Commons Attribution 4.0 International
+License (https://creativecommons.org/licenses/by/4.0/). The model page above lists Apache-2.0.
+
+Changes: the encoder was fine-tuned in the REAL-TSE tfmap_context_causal_100 baseline and in VoxLock, and exported
+to ONNX by VoxLock. RVC Fabric uses the files unchanged.
+
+VoxCeleb dataset: https://mm.kaist.ac.kr/datasets/voxceleb/

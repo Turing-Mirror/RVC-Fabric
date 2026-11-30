@@ -2763,5 +2763,20 @@
   },
   "apiTools": {
     "rvc": "Listar voces, convertir voz, separar voz, mezclar pistas"
+  },
+  "voiceIso": {
+    "label": "Solo mi voz",
+    "tip": "Conserva solo tu voz según tu muestra de voz. La voz de otras personas no llega al cambiador de voz. Añade unos 40 ms de latencia.",
+    "sample": "Muestra de voz",
+    "sampleTip": "Se graba con el dispositivo de entrada elegido en Ajustes. Di unas frases seguidas a tu volumen habitual. La grabación se detiene sola a los 8 segundos.",
+    "record": "Grabar",
+    "rerecord": "Grabar de nuevo",
+    "stop": "Detener",
+    "seconds": "{v0} s",
+    "recording": "Grabando.",
+    "recorded": "Grabada",
+    "needSample": "Graba una muestra de voz para activar Solo mi voz.",
+    "modelMissing": "Faltan archivos de modelo necesarios. Actualiza a la última versión para usar esta función.",
+    "tooShort": "La grabación dura menos de 4 segundos. Vuelve a grabar."
   }
 }

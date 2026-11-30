@@ -856,8 +856,35 @@ pub fn cancel_record() {
     }
 }
 
+/// 录音的可选项。语音转换录到输入文件夹并记住它；别的地方借用录音器时
+/// （例如「仅本人声音」的样本）不该改动语音转换记住的文件夹。
+#[derive(Debug, Clone, Copy)]
+pub struct RecordOpts {
+    pub max_sec: u64,
+    pub remember: bool,
+}
+
+impl Default for RecordOpts {
+    fn default() -> Self {
+        Self {
+            max_sec: MAX_RECORD_SEC,
+            remember: true,
+        }
+    }
+}
+
 /// 在输入文件夹录一段 wav。阻塞到用户停止或超时。
 pub fn record(app: &AppHandle, root: &Path, input: &str) -> Result<Value, String> {
+    record_with(app, root, input, RecordOpts::default())
+}
+
+/// 同 [`record`]，可指定最长时长和是否记住文件夹。
+pub fn record_with(
+    app: &AppHandle,
+    root: &Path,
+    input: &str,
+    opts: RecordOpts,
+) -> Result<Value, String> {
     {
         // 认领录音占用的整个判定在 RUN 锁内做（RUN → REC_BUSY 序，与
         // run() 认领同向）：run() 也在 RUN 里查 REC_BUSY，两个方向的
@@ -880,7 +907,7 @@ pub fn record(app: &AppHandle, root: &Path, input: &str) -> Result<Value, String
         &json!({ "kind": "record", "input": input }),
     );
     let log_slice = crate::diagnostics::LogSlice::start(&log);
-    let result = record_inner(app, root, input, &log)
+    let result = record_inner(app, root, input, &log, opts)
         .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Recording, raw));
     match &result {
         Ok(v) => {
@@ -937,7 +964,13 @@ fn emit_record(app: &AppHandle, phase: &str, db: Option<f64>, sec: Option<f64>, 
     let _ = app.emit("sts-record", crate::diagnostics::event(body, fabric_diagnostics::Feature::Recording));
 }
 
-fn record_inner(app: &AppHandle, root: &Path, input: &str, log: &Path) -> Result<Value, String> {
+fn record_inner(
+    app: &AppHandle,
+    root: &Path,
+    input: &str,
+    log: &Path,
+    opts: RecordOpts,
+) -> Result<Value, String> {
     if !paths::runtime_ready(root) {
         return Err(crate::i18n::t("s.stsRecordNeedRuntime"));
     }
@@ -948,7 +981,9 @@ fn record_inner(app: &AppHandle, root: &Path, input: &str, log: &Path) -> Result
 
     let dir = resolve_input_dir(root, input);
     std::fs::create_dir_all(&dir).map_err(|e| crate::i18n::te("s.stsRecordNoFolder", &e))?;
-    remember_input(root, &dir.to_string_lossy());
+    if opts.remember {
+        remember_input(root, &dir.to_string_lossy());
+    }
 
     let stamp = chrono::Local::now().format("%Y%m%d_%H%M%S").to_string();
     let dest = unique_rec_path(&dir, &stamp);
@@ -975,7 +1010,7 @@ fn record_inner(app: &AppHandle, root: &Path, input: &str, log: &Path) -> Result
         "device": device,
         "hostapi": hostapi,
         "stop_file": stop.to_string_lossy(),
-        "max_sec": MAX_RECORD_SEC,
+        "max_sec": opts.max_sec,
     });
     std::fs::write(&req, serde_json::to_string_pretty(&payload).unwrap_or_default())
         .map_err(|e| crate::i18n::te("s.5ee0565f28", &e))?;
@@ -1098,7 +1133,9 @@ fn record_inner(app: &AppHandle, root: &Path, input: &str, log: &Path) -> Result
         }
         return Err(crate::i18n::t("s.stsRecordEmpty"));
     }
-    remember_input(root, &dir.to_string_lossy());
+    if opts.remember {
+        remember_input(root, &dir.to_string_lossy());
+    }
     emit_record(app, "done", None, Some(sec_out), &file_out);
     Ok(json!({
         "ok": true,

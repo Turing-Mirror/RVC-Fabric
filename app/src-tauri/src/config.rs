@@ -44,6 +44,8 @@ pub const HOT_KEYS: &[&str] = &[
     "I_noise_reduce",
     "O_noise_reduce",
     "use_pv",
+    // 仅本人声音：按录好的样本只把本人的声音送进变声。
+    "voice_iso",
     "function",
     // 变声后的 DSP 链：噪声门 → 压缩器 → 五段 EQ → 输出增益。
     //
@@ -141,6 +143,7 @@ pub fn defaults() -> Map<String, Value> {
     m.insert("I_noise_reduce".into(), json!(true));
     m.insert("O_noise_reduce".into(), json!(false));
     m.insert("use_pv".into(), json!(false));
+    m.insert("voice_iso".into(), json!(false));
     m.insert("function".into(), json!("vc"));
     // DSP 链（热）。默认整条关掉 —— 开着就改变了所有人听到的声音，
     // 那不该是升级一次软件就默默发生的事。数值与 dsp_fx.DEFAULT_FX_CONFIG 对齐。
@@ -971,7 +974,10 @@ pub fn describe() -> Value {
         "perf",
         vec!["block_time", "crossfade_length", "extra_time", "n_cpu"],
     );
-    groups.insert("fx", vec!["I_noise_reduce", "O_noise_reduce", "use_pv"]);
+    groups.insert(
+        "fx",
+        vec!["I_noise_reduce", "O_noise_reduce", "use_pv", "voice_iso"],
+    );
     groups.insert(
         "appearance",
         vec![

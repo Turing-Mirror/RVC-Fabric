@@ -9,6 +9,7 @@ import { CatalogTransition } from "../components/CatalogTransition";
 import { Block, Btn, HelpMark, PagePad, Warn } from "../components/ui";
 import { Field, Select, Slider, Toggle } from "../components/controls";
 import { MicTest } from "../components/MicTest";
+import { VoiceIso } from "../components/VoiceIso";
 import { AudioRecoverySettings } from "../components/AudioRecovery";
 import { AudioHotkeyEditor } from "../components/AudioHotkeyEditor";
 import { useConfig } from "../hooks/useConfig";
@@ -669,6 +670,11 @@ function SettingsPageImpl({
                 tip={TIPS.I_noise_reduce}
                 checked={c.bool("I_noise_reduce")}
                 onChange={(v) => c.set("I_noise_reduce", v, true)}
+              />
+              <VoiceIso
+                tip={TIPS.voice_iso}
+                checked={c.bool("voice_iso")}
+                onChange={(v) => c.set("voice_iso", v, true)}
               />
               <Toggle
                 label={t("s.b5b981b099")}

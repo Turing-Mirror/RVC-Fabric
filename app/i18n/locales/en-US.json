@@ -2178,7 +2178,11 @@
       "title": "The voice changer did not start",
       "dismiss": "Dismiss",
       "check": "Run a check",
-      "voice": {},
+      "voice": {
+        "title": "No voice selected",
+        "body": "Select a voice or a DSP preset before starting voice changing.",
+        "act": "Select a voice"
+      },
       "runtime": {},
       "devices": {},
       "vram": {},

@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({ start: vi.fn(), invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: bridge.invoke }));
 vi.mock("../lib/downloadModels", () => ({ getAssetsStatus: async () => ({ engine_core_ready: false, engine_core_size_bytes: 2097152 }) }));
-vi.mock("../lib/extraJobs", () => ({ useExtraJobs: () => ({ busyKeys: {}, coreBusy: false, progByKey: {}, coreProg: null, msg: "", generation: 0 }), startExtraDownload: bridge.start, startEngineCoreDownload: vi.fn() }));
+vi.mock("../lib/extraJobs", () => ({ useExtraJobs: () => ({ jobs: [], busyKeys: {}, coreBusy: false, progByKey: {}, coreProg: null, msg: "", generation: 0 }), startExtraDownload: bridge.start, startEngineCoreDownload: vi.fn(), cancelExtraDownload: vi.fn(), cancelEngineCoreDownload: vi.fn() }));
 vi.mock("../i18n", () => ({ useI18n: () => ({ locale: "zh-CN" }) }));
 vi.mock("./ui", () => ({ Btn: ({ children, onClick, disabled }: { children: import("react").ReactNode; onClick?: () => void; disabled?: boolean }) => createElement("button", { onClick, disabled }, children), Warn: ({ children }: { children: import("react").ReactNode }) => createElement("div", null, children) }));
 import { ExtrasPanel } from "./ExtrasDialog";
@@ -23,6 +23,6 @@ it("shows optional models and allows downloading before the core is installed", 
     expect(download).toBeTruthy();
     expect(download!.disabled).toBe(false);
     await act(async () => download!.click());
-    expect(bridge.start).toHaveBeenCalledWith("test-separation");
+    expect(bridge.start).toHaveBeenCalledWith("test-separation", "Separation model");
   } finally { await act(async () => root.unmount()); }
 });

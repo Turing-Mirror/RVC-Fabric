@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 
 use crate::{download, extract, paths};
+use crate::extra_assets::{check_cancel, DownloadGuard};
 
 pub(crate) const CNB_REPO: &str = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases";
 
@@ -35,6 +36,19 @@ static PACK_LOCK: Mutex<()> = Mutex::new(());
 
 fn pack_lock() -> std::sync::MutexGuard<'static, ()> {
     PACK_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn cancellable_pack_lock(cancel: &AtomicBool) -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    loop {
+        check_cancel(cancel)?;
+        match PACK_LOCK.try_lock() {
+            Ok(guard) => return Ok(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => return Ok(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+    }
 }
 
 /// 内置清单里登记的包大小（字节）。拿不到就 0 —— 下载器按无提示处理，
@@ -86,6 +100,16 @@ fn engine_core_files() -> Vec<(&'static str, u64)> {
     ]
 }
 
+/// 核心输出、旧包的包裹目录以及下载缓存。共享目录本身不互斥。
+pub(crate) fn engine_core_write_paths(root: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<_> = engine_core_files().into_iter().flat_map(|(rel, _)| {
+        [root.join(rel), root.join("engine-core").join(rel), root.join("engine_core").join(rel)]
+    }).collect();
+    let cache = paths::update_cache(root);
+    files.extend(["", ".part", ".part.src"].map(|suffix| cache.join(format!("{ENGINE_CORE_NAME}{suffix}"))));
+    files
+}
+
 pub fn engine_core_missing(root: &Path) -> Vec<String> {
     engine_core_files()
         .into_iter()
@@ -129,7 +153,7 @@ pub fn ensure_audio_tools(
     if audio_tools_ready(root) {
         return Ok(());
     }
-    fetch_and_extract(AUDIO_TOOLS_NAME, AUDIO_TOOLS_SHA, root, root, cancel, progress)?;
+    fetch_and_extract(AUDIO_TOOLS_NAME, AUDIO_TOOLS_SHA, root, root, cancel, progress, None)?;
     if !audio_tools_ready(root) {
         hoist_nested(root, "audio-tools");
     }
@@ -300,7 +324,9 @@ fn fetch_and_extract(
     root: &Path,
     cancel: Arc<AtomicBool>,
     progress: Option<download::ProgressFn>,
+    reservation: Option<&DownloadGuard>,
 ) -> Result<(), String> {
+    check_cancel(&cancel)?;
     let cache = paths::update_cache(root);
     std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
     let archive = cache.join(cache_name);
@@ -325,14 +351,59 @@ fn fetch_and_extract(
                 connections: None,
                 kind: download::DownloadKind::Dependency,
             },
-            cancel,
+            cancel.clone(),
             progress,
         )
         .map_err(|e| crate::i18n::te("s.04c4e3b2b3", &(e)))?;
     }
 
+    check_cancel(&cancel)?;
+    if let Some(guard) = reservation {
+        guard.claim_paths(archive_write_paths(&archive, dest_root)?)?;
+    }
     extract::extract_zip(&archive, dest_root).map_err(|e| crate::i18n::te("s.0707e8af4e", &(e)))?;
+    check_cancel(&cancel)?;
     let _ = std::fs::remove_file(&archive);
+    Ok(())
+}
+
+/// 按 extract_zip 使用的 enclosed_name 登记包内实际文件，不能只假定包里有五个文件。
+fn archive_write_paths(archive: &Path, root: &Path) -> Result<Vec<PathBuf>, String> {
+    let file = std::fs::File::open(archive).map_err(|e| crate::i18n::te("s.e32a4f9295", &e))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| crate::i18n::te("s.c9aafa74d7", &e))?;
+    let mut files = Vec::new();
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_dir() || entry.name().replace('\\', "/").ends_with('/') {
+            continue;
+        }
+        let rel = entry.enclosed_name().ok_or_else(|| crate::i18n::te("s.4a02ebe151", &entry.name()))?;
+        files.push(root.join(rel));
+    }
+    Ok(files)
+}
+
+/// 只提升已知核心文件，不能用整目录替换删掉 assets/ 下正在下载的附加资源。
+fn hoist_engine_core(root: &Path, name: &str, cancel: &AtomicBool) -> Result<(), String> {
+    let nested = root.join(name);
+    for (rel, _) in engine_core_files() {
+        check_cancel(cancel)?;
+        let from = nested.join(rel);
+        if !from.is_file() { continue; }
+        let to = root.join(rel);
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        if to.is_file() {
+            std::fs::remove_file(&to).map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(&from, &to).map_err(|e| crate::i18n::t2("s.538ff61331", &rel, &e))?;
+        let mut parent = from.parent();
+        while let Some(dir) = parent.filter(|p| p.starts_with(&nested)) {
+            if std::fs::remove_dir(dir).is_err() { break; }
+            parent = dir.parent();
+        }
+    }
     Ok(())
 }
 
@@ -372,25 +443,27 @@ fn hoist_nested(dir: &Path, name: &str) {
 /// caller can forward it to the UI. Before it existed, the first-run gate
 /// showed a frozen bar during this step — several hundred MB of hubert / rmvpe
 /// / ffmpeg with no event at all, which reads exactly like a hang.
-pub fn ensure_engine_core(
+pub(crate) fn ensure_engine_core(
     root: &Path,
-    cancel: Arc<AtomicBool>,
+    reservation: &DownloadGuard,
     progress: Option<download::ProgressFn>,
 ) -> Result<(), String> {
-    // 先拿锁再看就绪：并发触发的第二个调用等第一个下完，回头一看文件都在
-    // 了，直接返回 —— 而不是再起一条下载线程去打同一个 .part。
-    let _flight = pack_lock();
+    // core 入口已拒绝重复任务；这里保留与 audio-tools 的互斥（共写 ffmpeg）。
+    // 等待其它资源包时也能取消，附加资源不使用 PACK_LOCK。
+    let cancel = &reservation.cancel;
+    let _flight = cancellable_pack_lock(cancel)?;
     if engine_core_ready(root) {
         return Ok(());
     }
-    fetch_and_extract(ENGINE_CORE_NAME, ENGINE_CORE_SHA, root, root, cancel, progress)?;
+    fetch_and_extract(ENGINE_CORE_NAME, ENGINE_CORE_SHA, root, root, cancel.clone(), progress, Some(reservation))?;
     if !engine_core_ready(root) {
         // Same guard: a single top-level folder in the zip would put
         // assets/ and ffmpeg.exe one level too deep.
         for name in ["engine-core", "engine_core"] {
-            hoist_nested(root, name);
+            hoist_engine_core(root, name, cancel)?;
         }
     }
+    check_cancel(cancel)?;
     let missing = engine_core_missing(root);
     if missing.is_empty() {
         Ok(())
@@ -413,7 +486,7 @@ pub fn ensure_vbcable_pack(
         return Ok(());
     }
     let dir = vbcable_dir(root);
-    fetch_and_extract(VBCABLE_NAME, VBCABLE_SHA, &dir, root, cancel, progress)?;
+    fetch_and_extract(VBCABLE_NAME, VBCABLE_SHA, &dir, root, cancel, progress, None)?;
     if !vbcable_pack_ready(root) {
         // Some builds of the pack have a single top-level VBCABLE/ folder.
         hoist_nested(&dir, "VBCABLE");
@@ -580,6 +653,68 @@ pub fn assets_status(root: &Path) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn core_hoist_preserves_neighboring_extras_and_partial_downloads() {
+        let root = crate::testutil::scratch("core-hoist-neighbors");
+        let nested = root.join("engine-core/assets/rmvpe");
+        let extra = root.join("assets/pymss");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::create_dir_all(&extra).unwrap();
+        std::fs::write(nested.join("rmvpe.pt"), b"core").unwrap();
+        std::fs::write(extra.join("model.ckpt"), b"installed").unwrap();
+        std::fs::write(extra.join("model.ckpt.part.part"), b"downloading").unwrap();
+        hoist_engine_core(&root, "engine-core", &AtomicBool::new(false)).unwrap();
+        assert_eq!(std::fs::read(root.join("assets/rmvpe/rmvpe.pt")).unwrap(), b"core");
+        assert_eq!(std::fs::read(extra.join("model.ckpt")).unwrap(), b"installed");
+        assert_eq!(std::fs::read(extra.join("model.ckpt.part.part")).unwrap(), b"downloading");
+        assert!(!root.join("engine-core").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn core_archive_reserves_actual_members_before_extraction() {
+        use std::io::Write;
+        let root = crate::testutil::scratch("core-archive-conflict");
+        std::fs::create_dir_all(&root).unwrap();
+        let archive = root.join("core.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
+        zip.start_file("assets/pymss/unexpected.ckpt", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"core member").unwrap();
+        zip.finish().unwrap();
+        let paths = archive_write_paths(&archive, &root).unwrap();
+        assert_eq!(paths, vec![root.join("assets/pymss/unexpected.ckpt")]);
+        let extra = crate::extra_assets::begin_download("test-archive-extra").unwrap();
+        extra.claim_paths(paths).unwrap();
+        let core = crate::extra_assets::begin_download("test-archive-core").unwrap();
+        let sha = download::file_sha256(&archive).unwrap();
+        // Point the pack cache at the archive without needing any network.
+        let cache = paths::update_cache(&root);
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::copy(&archive, cache.join("test-core.zip")).unwrap();
+        assert!(fetch_and_extract("test-core.zip", &sha, &root, &root, core.cancel.clone(), None, Some(&core)).is_err());
+        assert!(!root.join("assets/pymss/unexpected.ckpt").exists());
+        drop(extra);
+        fetch_and_extract("test-core.zip", &sha, &root, &root, core.cancel.clone(), None, Some(&core)).unwrap();
+        assert_eq!(std::fs::read(root.join("assets/pymss/unexpected.ckpt")).unwrap(), b"core member");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cancellation_is_observed_before_waiting_for_the_pack_lock() {
+        let _lang = crate::i18n::testing::pin("zh-CN");
+        let _held = pack_lock();
+        assert_eq!(cancellable_pack_lock(&AtomicBool::new(true)).err(), Some(crate::i18n::t("s.a5ffdc95ee")));
+    }
+
+    #[test]
+    fn cancelled_cached_pack_does_not_start_extraction() {
+        let _lang = crate::i18n::testing::pin("zh-CN");
+        let root = crate::testutil::scratch("core-cancel-before-extract");
+        let result = fetch_and_extract(ENGINE_CORE_NAME, ENGINE_CORE_SHA, &root, &root, Arc::new(AtomicBool::new(true)), None, None);
+        assert_eq!(result, Err(crate::i18n::t("s.a5ffdc95ee")));
+        assert!(!root.exists());
+    }
 
     #[test]
     fn catalog_size_feeds_the_engine_core_download() {

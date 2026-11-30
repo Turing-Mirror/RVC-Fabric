@@ -16,6 +16,8 @@ import {
   type AssetsStatus,
 } from "../lib/downloadModels";
 import {
+  cancelEngineCoreDownload,
+  cancelExtraDownload,
   startEngineCoreDownload,
   startExtraDownload,
   useExtraJobs,
@@ -117,6 +119,8 @@ export function ExtrasPanel({
   useI18n();
   const jobs = useExtraJobs();
   const { busyKeys, coreBusy, progByKey, coreProg } = jobs;
+  const cancellingIds = new Set(jobs.jobs.filter((job) => job.phase === "cancelling").map((job) => job.id));
+  const coreCancelling = cancellingIds.has("core");
   const [list, setList] = useState<List | null>(null);
   const [assets, setAssets] = useState<AssetsStatus | null>(null);
   const [msg, setMsg] = useState("");
@@ -173,11 +177,11 @@ export function ExtrasPanel({
   );
 
   const downloadEngineCore = () => {
-    startEngineCoreDownload();
+    startEngineCoreDownload(t("extras.engineTitle"));
   };
 
-  const start = (key: string) => {
-    startExtraDownload(key);
+  const start = (it: Item) => {
+    startExtraDownload(it.key, extraLabel(it));
   };
 
   /**
@@ -187,7 +191,7 @@ export function ExtrasPanel({
    * 点错一下的代价太大。确认框里把体积写出来，别让用户去猜删的是什么。
    */
   const remove = async (it: Item) => {
-    if (coreBusy || removeKey || busyKeys[it.key]) return;
+    if (removeKey || busyKeys[it.key]) return;
     const sizeText = mb(it.size_bytes);
     const ok = await askConfirm(
       sizeText
@@ -306,15 +310,15 @@ export function ExtrasPanel({
               ) : null}
             </div>
             {engineReady === false ? (
-              <Btn
-                primary
-                className="shrink-0"
-                busy={coreBusy}
-                disabled={downloading.length > 0}
-                onClick={() => void downloadEngineCore()}
-              >
-                {coreBusy ? t("s.65188d08a2") : t("s.cbf7f4dada")}
-              </Btn>
+              coreBusy ? (
+                <Btn className="shrink-0" disabled={coreCancelling} onClick={cancelEngineCoreDownload}>
+                  {t("dialog.cancel")}
+                </Btn>
+              ) : (
+                <Btn primary className="shrink-0" onClick={downloadEngineCore}>
+                  {t("s.cbf7f4dada")}
+                </Btn>
+              )
             ) : engineReady === true ? (
               <span className="shrink-0 text-[13px] text-[var(--ink-muted)] px-2 py-1">{t("s.eb88ff57c9")}</span>
             ) : null}
@@ -340,7 +344,7 @@ export function ExtrasPanel({
                     busy={!!busyKeys[it.key]}
                     progress={progByKey[it.key]}
                     removeKey={removeKey}
-                    disabled={coreBusy}
+                    cancelling={cancellingIds.has(`extra:${it.key}`)}
                     onStart={start}
                     onRemove={remove}
                   />
@@ -376,13 +380,9 @@ export function ExtrasPanel({
           <ErrorNote text={msg || jobs.msg} error={!!diagnosticOf(msg) || (!msg && jobs.hasError)} feature="download" />
         ) : null}
 
-        {downloading.length > 0 || onClose ? (
+        {onClose ? (
           <div className="mt-5 flex justify-end gap-2.5">
-            {downloading.length > 0 ? (
-              <Btn onClick={() => void invoke("extra_cancel")}>{t("s.7115f2e29d")}</Btn>
-            ) : onClose ? (
-              <Btn onClick={onClose} disabled={coreBusy || !!removeKey}>{t("s.6c14bd7f6f")}</Btn>
-            ) : null}
+            <Btn onClick={onClose} disabled={!!removeKey}>{t("s.6c14bd7f6f")}</Btn>
           </div>
         ) : null}
     </>
@@ -439,7 +439,7 @@ function ItemRow({
   busy,
   progress,
   removeKey,
-  disabled,
+  cancelling,
   onStart,
   onRemove,
 }: {
@@ -447,8 +447,8 @@ function ItemRow({
   busy: boolean;
   progress?: ExtraProgress;
   removeKey: string;
-  disabled?: boolean;
-  onStart: (key: string) => void;
+  cancelling: boolean;
+  onStart: (it: Item) => void;
   onRemove: (it: Item) => void;
 }) {
   return (
@@ -463,9 +463,11 @@ function ItemRow({
       installed={it.installed}
       downloading={busy}
       removing={removeKey === it.key}
-      disabled={disabled || !!removeKey}
+      disabled={!!removeKey}
       progress={progress}
-      onDownload={() => void onStart(it.key)}
+      cancelling={cancelling}
+      onCancel={() => cancelExtraDownload(it.key)}
+      onDownload={() => onStart(it)}
       onRemove={() => void onRemove(it)}
     />
   );

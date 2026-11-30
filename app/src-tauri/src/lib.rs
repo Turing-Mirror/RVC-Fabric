@@ -74,6 +74,7 @@ mod tts;
 mod ui_assets;
 pub mod update;
 mod vcredist;
+mod voice_iso;
 mod voices;
 mod wallpaper;
 mod win_realtime;
@@ -1058,6 +1059,38 @@ async fn consult_record_start(
 /// 停止录音。和语音转换那边共用同一个录音器，所以直接借它的停。
 #[tauri::command]
 fn consult_record_stop() {
+    sts::cancel_record();
+}
+
+/// 仅本人声音：样本是否已录、模型是否就绪。
+#[tauri::command]
+fn voice_iso_state(
+    state: State<'_, Mutex<AppState>>,
+) -> Result<Value, crate::diagnostics::CommandError> {
+    root_clone(&state)
+        .map(|root| voice_iso::state(&root))
+        .map_err(|error| crate::diagnostics::command_error("voice_iso_state", error))
+}
+
+/// 仅本人声音：录制本人的声音样本，到时自动停止。
+#[tauri::command]
+async fn voice_iso_record_start(
+    app: AppHandle,
+    state: State<'_, Mutex<AppState>>,
+) -> Result<Value, crate::diagnostics::CommandError> {
+    let result: Result<_, String> = async {
+        let root = root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || voice_iso::record(&app, &root))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    .await;
+    result.map_err(|error| crate::diagnostics::command_error("voice_iso_record_start", error))
+}
+
+/// 仅本人声音：提前停止录制样本。
+#[tauri::command]
+fn voice_iso_record_stop() {
     sts::cancel_record();
 }
 
@@ -3581,6 +3614,9 @@ pub fn run() {
             consult_state,
             consult_record_start,
             consult_record_stop,
+            voice_iso_state,
+            voice_iso_record_start,
+            voice_iso_record_stop,
             consult_clear,
             reveal_user_dir,
             telemetry_tick,

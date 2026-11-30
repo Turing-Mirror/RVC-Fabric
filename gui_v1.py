@@ -303,6 +303,7 @@ if __name__ == "__main__":
             self.extra_time: float = 2.5
             self.I_noise_reduce: bool = False
             self.O_noise_reduce: bool = False
+            self.voice_iso: bool = False
             self.use_pv: bool = False
             self.rms_mix_rate: float = 0.25  # follow speech loudness a bit
             self.index_rate: float = 0.0
@@ -352,6 +353,8 @@ if __name__ == "__main__":
             self._dsp_resolved = None
             self._fx_chain = None
             self._voice_chain = None
+            self.iso = None
+            self.voice_iso_error = None
             # 正在跑的离线转换是哪条命令发的。转换途中靠它认出后来的 sts_cancel。
             self._sts_seq = 0
             self.delay_time = 0
@@ -1196,6 +1199,7 @@ if __name__ == "__main__":
             self.gui_config.extra_time = values["extra_time"]
             self.gui_config.I_noise_reduce = values["I_noise_reduce"]
             self.gui_config.O_noise_reduce = values["O_noise_reduce"]
+            self.gui_config.voice_iso = bool(values.get("voice_iso", False))
             self.gui_config.use_pv = values["use_pv"]
             self.gui_config.rms_mix_rate = values["rms_mix_rate"]
             self.gui_config.f0_repair = bool(values.get("f0_repair", False))
@@ -1330,6 +1334,15 @@ if __name__ == "__main__":
             )
             self.zc = _geo["zc"]
             self.block_frame = _geo["block_frame"]
+            # DSP has a separate numpy callback. Prepare the shared buffers
+            # here so enabling isolation can use process_block without loading
+            # models or allocating stream state on the audio thread.
+            from tools.realtime_block import build_stream
+
+            self._dml = False
+            self._io_device = torch.device("cpu")
+            self._worker_prepare_voice_iso()
+            build_stream(self)
             self._report_load(VC_OPENING_STREAM, 80)
             self.start_stream()
 
@@ -1463,6 +1476,7 @@ if __name__ == "__main__":
             # 离线渲染建的是同一套。
             from tools.realtime_block import build_stream
 
+            self._worker_prepare_voice_iso()
             build_stream(self)
             # Bill one-time costs (lazy f0 model load, cudnn autotune, CUDA context)
             # here instead of inside the first audible blocks
@@ -2209,7 +2223,7 @@ if __name__ == "__main__":
             self._finish_block_timing(start_time)
 
         def audio_infer_dsp(self, buf_size: int) -> None:
-            """纯 DSP 热路径：numpy only，不走 RVC / SOLA / TorchGate。"""
+            """纯 DSP 默认走 numpy；启用人声提取时使用公共分块链路。"""
             global flag_vc
             got = self.in_evt.wait(timeout=0.5)
             if not flag_vc:
@@ -2229,47 +2243,55 @@ if __name__ == "__main__":
                 indata = chunk.mean(axis=1).astype(np.float32)
             else:
                 indata = np.asarray(chunk, dtype=np.float32).reshape(-1)
-            in_gain_db = float(getattr(self.gui_config, "in_gain_db", 0.0) or 0.0)
-            if abs(in_gain_db) >= 0.05:
-                indata = indata * np.float32(10.0 ** (in_gain_db / 20.0))
-                np.clip(indata, -1.0, 1.0, out=indata)
-            try:
-                _rms = float(np.sqrt(np.mean(np.square(indata))) + 1e-9)
-                self.last_input_db = float(max(-90.0, 20.0 * np.log10(_rms)))
-            except Exception:
-                pass
-            if float(getattr(self.gui_config, "threhold", -60) or -60) > -60:
-                if self.last_input_db < float(self.gui_config.threhold):
-                    hold = float(getattr(self, "_dsp_gate_hold", 0.0) or 0.0)
-                    hold = max(0.0, hold - 0.35)
-                    self._dsp_gate_hold = hold
-                    if hold <= 0.0:
-                        indata = np.zeros_like(indata)
+            # Read the switch after waiting for input: a worker may have
+            # finished enrollment while the audio callback was asleep.
+            iso_on = self.iso is not None and bool(getattr(self.gui_config, "voice_iso", False))
+            if iso_on:
+                y = process_block(self, indata)
+                if y is None:
+                    y = np.zeros(self.block_frame, dtype=np.float32)
+            else:
+                in_gain_db = float(getattr(self.gui_config, "in_gain_db", 0.0) or 0.0)
+                if abs(in_gain_db) >= 0.05:
+                    indata = indata * np.float32(10.0 ** (in_gain_db / 20.0))
+                    np.clip(indata, -1.0, 1.0, out=indata)
+                try:
+                    _rms = float(np.sqrt(np.mean(np.square(indata))) + 1e-9)
+                    self.last_input_db = float(max(-90.0, 20.0 * np.log10(_rms)))
+                except Exception:
+                    pass
+                if float(getattr(self.gui_config, "threhold", -60) or -60) > -60:
+                    if self.last_input_db < float(self.gui_config.threhold):
+                        hold = float(getattr(self, "_dsp_gate_hold", 0.0) or 0.0)
+                        hold = max(0.0, hold - 0.35)
+                        self._dsp_gate_hold = hold
+                        if hold <= 0.0:
+                            indata = np.zeros_like(indata)
+                        else:
+                            indata = indata * np.float32(hold)
                     else:
-                        indata = indata * np.float32(hold)
-                else:
-                    self._dsp_gate_hold = 1.0
-            y = indata
-            if self.function == "fx":
-                try:
-                    if self._voice_chain is None:
-                        self._rebuild_voice_chain()
-                    if self._voice_chain is not None:
-                        y = self._voice_chain.process(
-                            y, int(getattr(self.gui_config, "samplerate", 48000) or 48000)
-                        )
-                except Exception:
-                    traceback.print_exc()
-            if bool(getattr(self.gui_config, "fx_enabled", False)):
-                try:
-                    if self._fx_chain is None:
-                        self._rebuild_fx_chain()
-                    if self._fx_chain is not None and self._fx_chain.enabled:
-                        y = self._fx_chain.process(
-                            y, int(getattr(self.gui_config, "samplerate", 48000) or 48000)
-                        )
-                except Exception:
-                    traceback.print_exc()
+                        self._dsp_gate_hold = 1.0
+                y = indata
+                if self.function == "fx":
+                    try:
+                        if self._voice_chain is None:
+                            self._rebuild_voice_chain()
+                        if self._voice_chain is not None:
+                            y = self._voice_chain.process(
+                                y, int(getattr(self.gui_config, "samplerate", 48000) or 48000)
+                            )
+                    except Exception:
+                        traceback.print_exc()
+                if bool(getattr(self.gui_config, "fx_enabled", False)):
+                    try:
+                        if self._fx_chain is None:
+                            self._rebuild_fx_chain()
+                        if self._fx_chain is not None and self._fx_chain.enabled:
+                            y = self._fx_chain.process(
+                                y, int(getattr(self.gui_config, "samplerate", 48000) or 48000)
+                            )
+                    except Exception:
+                        traceback.print_exc()
             y = np.asarray(y, dtype=np.float32).reshape(-1)
             n = int(self.block_frame)
             if y.shape[0] != n:
@@ -2278,8 +2300,11 @@ if __name__ == "__main__":
                 if take > 0:
                     out[:take] = y[:take]
                 y = out
-            y = self._apply_out_gain(y)
-            y = soft_clip_np(y)
+            if not iso_on:
+                # process_block already applied gain and clipping on the
+                # isolated path; the original numpy path still does them here.
+                y = self._apply_out_gain(y)
+                y = soft_clip_np(y)
             ch = int(getattr(self.gui_config, "channels", 2) or 2)
             if ch <= 1:
                 outdata = y.reshape(-1, 1)
@@ -2478,6 +2503,7 @@ if __name__ == "__main__":
                     getattr(self, "function", "") or ""
                 ) == "fx"
                 fields.setdefault("worker_kind", "dsp" if dsp else "rvc")
+                fields.setdefault("voice_iso_error", getattr(self, "voice_iso_error", None))
                 if dsp:
                     fields.setdefault("dsp_only", True)
                     fields.setdefault("function", "fx")
@@ -2764,6 +2790,7 @@ if __name__ == "__main__":
                 "n_cpu": data.get("n_cpu", 4),
                 "I_noise_reduce": bool(data.get("I_noise_reduce")),
                 "O_noise_reduce": bool(data.get("O_noise_reduce")),
+                "voice_iso": bool(data.get("voice_iso", False)),
                 "use_pv": bool(data.get("use_pv")),
                 "pm": f0 == "pm",
                 "harvest": f0 == "harvest",
@@ -2844,8 +2871,45 @@ if __name__ == "__main__":
                     **_msg(DEV_LIST_FAILED),
                 )
 
+        def _worker_prepare_voice_iso(self, reload=False):
+            """Load/enroll on the worker thread; audio only consumes a ready feeder."""
+            error = None
+            if not bool(getattr(self.gui_config, "voice_iso", False)):
+                self.iso = None
+            else:
+                from tools.voice_isolation import (
+                    BlockFeeder, Isolator, load_sample, models_ready, sample_path,
+                )
+
+                path = sample_path()
+                if not models_ready():
+                    self.iso, error = None, "model_missing"
+                elif not path.is_file():
+                    self.iso, error = None, "sample_missing"
+                elif reload or getattr(self, "iso", None) is None:
+                    try:
+                        sample = load_sample(path)
+                    except Exception:
+                        self.iso, error = None, "sample_missing"
+                        traceback.print_exc()
+                    else:
+                        try:
+                            ready = BlockFeeder(Isolator(sample))
+                        except Exception:
+                            self.iso, error = None, "model_missing"
+                            traceback.print_exc()
+                        else:
+                            # Publish only after enrollment/warm-up has completed.
+                            self.iso = ready
+            self.voice_iso_error = error
+            self._worker_write_status(voice_iso_error=error)
+
         def _worker_apply_hot(self, payload: dict):
             """Apply hot-updatable parameters while stream may be running."""
+            if "voice_iso" in payload or payload.get("voice_iso_reload"):
+                if "voice_iso" in payload:
+                    self.gui_config.voice_iso = bool(payload["voice_iso"])
+                self._worker_prepare_voice_iso(reload=bool(payload.get("voice_iso_reload")))
             if "f0_repair" in payload:
                 self.gui_config.f0_repair = bool(payload["f0_repair"])
                 if getattr(self, "rvc", None) is not None:
@@ -3722,6 +3786,7 @@ if __name__ == "__main__":
                         "f0method": self.gui_config.f0method,
                         "I_noise_reduce": self.gui_config.I_noise_reduce,
                         "O_noise_reduce": self.gui_config.O_noise_reduce,
+                        "voice_iso": self.gui_config.voice_iso,
                         "monitor_enabled": bool(
                             getattr(self.gui_config, "monitor_enabled", False)
                         ),
@@ -4240,6 +4305,7 @@ if __name__ == "__main__":
             base["progress"] = 100
             base["worker_kind"] = "rvc"
             base["dsp_only"] = False
+            base["voice_iso_error"] = None
             try:
                 from tools.msg_codes import (
                     ENGINE_NVIDIA_CUDA_MISSING,

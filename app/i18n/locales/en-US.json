@@ -2763,5 +2763,20 @@
   },
   "apiTools": {
     "rvc": "List voices, convert vocals, separate vocals, mix tracks"
+  },
+  "voiceIso": {
+    "label": "My voice only",
+    "tip": "Keeps only your voice based on your voice sample. Other people's speech does not reach the voice changer. Adds about 40 ms of latency.",
+    "sample": "Voice sample",
+    "sampleTip": "Records with the input device selected in Settings. Speak a few sentences at your normal volume. Recording stops automatically after 8 seconds.",
+    "record": "Record",
+    "rerecord": "Record again",
+    "stop": "Stop",
+    "seconds": "{v0} s",
+    "recording": "Recording.",
+    "recorded": "Recorded",
+    "needSample": "Record a voice sample to turn on My voice only.",
+    "modelMissing": "Required model files are missing. Update to the latest version to use this feature.",
+    "tooShort": "The recording is shorter than 4 seconds. Record again."
   }
 }

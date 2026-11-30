@@ -149,6 +149,12 @@ def build_stream(s) -> None:
         device=io_dev,
         dtype=torch.float32,
     )
+    s.iso_res = torch.zeros_like(s.input_wav_res)
+    s.iso_dev = torch.zeros_like(s.input_wav)
+    s.iso_gate_hist = np.zeros(480, dtype=np.float32)
+    s._iso_active = getattr(s, "iso", None)
+    if s._iso_active is not None:
+        s._iso_active.reset()
     s.rms_buffer = np.zeros(4 * s.zc, dtype="float32")
     s.sola_buffer = torch.zeros(
         s.sola_buffer_frame, device=io_dev, dtype=torch.float32
@@ -177,6 +183,11 @@ def build_stream(s) -> None:
     s.resampler = tat.Resample(
         orig_freq=s.gui_config.samplerate,
         new_freq=16000,
+        dtype=torch.float32,
+    ).to(io_dev)
+    s.resampler_up = tat.Resample(
+        orig_freq=16000,
+        new_freq=s.gui_config.samplerate,
         dtype=torch.float32,
     ).to(io_dev)
     # DSP 模式没有模型，也就没有 tgt_sr，输入输出同一个采样率。
@@ -332,6 +343,50 @@ def apply_fx_chain(s, infer_wav):
 # ---------------------------------------------------------------- 一块
 
 
+def _iso_feed(s, isolator=None) -> float:
+    """Extract finalized samples and update both isolated rings.
+
+    The optional feeder is a block-local snapshot: worker hot updates must not
+    replace the voice halfway through a block.
+    """
+    import torch
+
+    isolator = s.iso if isolator is None else isolator
+    if getattr(s, "_iso_active", None) is not isolator:
+        # Commit a newly warmed voice at the audio block boundary. Neither
+        # old speaker history nor an unfiltered SOLA tail may cross a reload.
+        s.iso_res.zero_()
+        s.iso_dev.zero_()
+        s.iso_gate_hist.fill(0)
+        s.sola_buffer.zero_()
+        s._iso_active = isolator
+    b = s.block_frame_16k
+    x = s.input_wav_res[-(b + 160):-160].detach().cpu().numpy()
+    y = isolator.feed(x)
+    threshold = max(-60.0, float(s.gui_config.threhold))
+    for start in range(0, len(y), 160):
+        frame = y[start:start + 160]
+        window = np.concatenate([s.iso_gate_hist, frame])
+        db = 10.0 * np.log10(max(float(np.mean(window ** 2)), 1e-12))
+        # Keep ungated history so opening the gate does not depend on its own
+        # previous decisions, and a quiet tail decays over the full 40 ms.
+        s.iso_gate_hist[:] = window[-480:]
+        if db < threshold:
+            frame.fill(0)
+    s.iso_res[:-b] = s.iso_res[b:].clone()
+    s.iso_res[-b:] = torch.from_numpy(y).to(s.iso_res)
+    s.iso_dev[:-s.block_frame] = s.iso_dev[s.block_frame:].clone()
+    up = s.resampler_up(s.iso_res[-(b + 320):])[s.zc:]
+    needed = s.block_frame + s.zc
+    # Resamplers may round fractional lengths differently. Preserve the
+    # aligned start and trim/pad the tail to the device ring's exact geometry.
+    dest = s.iso_dev[-needed:]
+    dest.zero_()
+    take = min(needed, up.numel())
+    dest[:take] = up[:take].to(dest)
+    return float(np.max(np.abs(y))) if y.size else 0.0
+
+
 def process_block(s, indata):
     """一块输入（单声道 float32，设备采样率，长 `s.block_frame`）进，一块输出出。
 
@@ -343,6 +398,8 @@ def process_block(s, indata):
     import torch.nn.functional as F
 
     log = getattr(s, "rt_log", None) or _printt
+    isolator = getattr(s, "iso", None)
+    iso_on = isolator is not None and bool(getattr(s.gui_config, "voice_iso", False))
     # Mic pre-gain (dB) before meter/gate so both see the boosted signal
     in_gain_db = float(getattr(s.gui_config, "in_gain_db", 0.0) or 0.0)
     if abs(in_gain_db) >= 0.05:
@@ -396,6 +453,8 @@ def process_block(s, indata):
             s.block_frame_16k :
         ].clone()
         s.input_wav_res[-s.block_frame_16k :] = 0
+        if iso_on:
+            _iso_feed(s, isolator)
         s._pitch_skip_blocks = int(
             getattr(s, "_pitch_skip_blocks", 0) or 0
         ) + 1
@@ -438,6 +497,12 @@ def process_block(s, indata):
                 160:
             ]
         )
+    if iso_on:
+        iso_peak = _iso_feed(s, isolator)
+        if s.function == "vc" and iso_peak < 2e-5:
+            s._pitch_skip_blocks = int(getattr(s, "_pitch_skip_blocks", 0) or 0) + 1
+            s.sola_buffer.mul_(0.88)
+            return None
     # infer
     if s.function == "vc":
         nskip = int(getattr(s, "_pitch_skip_blocks", 0) or 0)
@@ -449,7 +514,7 @@ def process_block(s, indata):
             except Exception:
                 traceback.print_exc()
             s._pitch_skip_blocks = 0
-        feat16 = s.input_wav_res
+        feat16 = s.iso_res if iso_on else s.input_wav_res
         if getattr(s, "_dml", False):
             feat16 = feat16.to(s.config.device)
         infer_wav = s.rvc.infer(
@@ -463,6 +528,8 @@ def process_block(s, indata):
             infer_wav = s.resampler2(infer_wav)
         if getattr(s, "_dml", False):
             infer_wav = infer_wav.to(io_dev)
+    elif iso_on:
+        infer_wav = s.iso_dev[s.extra_frame :].clone()
     elif s.gui_config.I_noise_reduce:
         infer_wav = s.input_wav_denoise[s.extra_frame :].clone()
     else:
@@ -508,7 +575,9 @@ def process_block(s, indata):
             traceback.print_exc()
     # volume envelop mixing
     if s.gui_config.rms_mix_rate < 1 and s.function == "vc":
-        if denoise:
+        if iso_on:
+            input_wav = s.iso_dev[s.extra_frame :]
+        elif denoise:
             input_wav = s.input_wav_denoise[s.extra_frame :]
         else:
             input_wav = s.input_wav[s.extra_frame :]
@@ -605,6 +674,7 @@ _SETTING_KEYS = (
     ("extra_time", "extra_time", 2.5, None),
     ("I_noise_reduce", "I_noise_reduce", False, bool),
     ("O_noise_reduce", "O_noise_reduce", False, bool),
+    ("voice_iso", "voice_iso", False, bool),
     ("use_pv", "use_pv", False, bool),
     ("f0method", "f0method", "fcpe", str),
     ("fx_enabled", "fx_enabled", False, bool),
@@ -668,6 +738,13 @@ class OfflineStream:
         self.last_infer_ms = 0
         self._voice_chain = None
         self._fx_chain = None
+        self.iso = None
+        if bool(getattr(settings, "voice_iso", False)):
+            from tools.voice_isolation import BlockFeeder, Isolator, load_sample, models_ready, sample_path
+
+            path = sample_path()
+            if models_ready() and path.is_file():
+                self.iso = BlockFeeder(Isolator(load_sample(path)))
         if settings.sr_type == "sr_model":
             settings.samplerate = rvc.tgt_sr
         rvc.f0_repair = bool(getattr(settings, "f0_repair", False))

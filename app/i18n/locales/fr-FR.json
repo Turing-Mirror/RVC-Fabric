@@ -2763,5 +2763,20 @@
   },
   "apiTools": {
     "rvc": "Lister les voix, convertir la voix, séparer la voix, mixer les pistes"
+  },
+  "voiceIso": {
+    "label": "Ma voix uniquement",
+    "tip": "Ne conserve que votre voix d'après votre échantillon vocal. La voix des autres personnes n'atteint pas le changeur de voix. Ajoute environ 40 ms de latence.",
+    "sample": "Échantillon vocal",
+    "sampleTip": "L'enregistrement utilise le périphérique d'entrée choisi dans les paramètres. Dites quelques phrases à votre volume habituel. L'enregistrement s'arrête automatiquement après 8 secondes.",
+    "record": "Enregistrer",
+    "rerecord": "Réenregistrer",
+    "stop": "Arrêter",
+    "seconds": "{v0} s",
+    "recording": "Enregistrement en cours.",
+    "recorded": "Enregistré",
+    "needSample": "Enregistrez un échantillon vocal pour activer Ma voix uniquement.",
+    "modelMissing": "Des fichiers de modèle nécessaires sont manquants. Mettez à jour vers la dernière version pour utiliser cette fonction.",
+    "tooShort": "L'enregistrement dure moins de 4 secondes. Enregistrez à nouveau."
   }
 }

@@ -70,6 +70,7 @@ export function tips(translate: (key: string) => string = t): Record<string, str
     cuda_graph: translate("s.4e22f58ed9"),
     I_noise_reduce: translate("s.6482fd1cfe"),
     O_noise_reduce: translate("s.5488b0c4b0"),
+    voice_iso: translate("voiceIso.tip"),
     use_pv: translate("s.b02cb49ebf"),
     fx_enabled: translate("s.1da56dd72c"),
     fx_eq_enabled: translate("s.579ea14ab7"),

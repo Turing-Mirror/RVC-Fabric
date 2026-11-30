@@ -27,6 +27,7 @@ rmvpe.pt
 /assets/hubert/hubert_base.pt
 /assets/rmvpe/rmvpe.pt
 /assets/rmvpe/rmvpe.onnx
+/assets/voice_isolation/*.onnx
 /assets/weights/*
 /ffmpeg.exe
 /ffprobe.exe

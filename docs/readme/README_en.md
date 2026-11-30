@@ -33,6 +33,8 @@ Based on [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conver
 
 ![RVC Fabric home screen and real-time conversion controls](../../assets/screenshots/home.png)
 
+![RVC Fabric audio screen for playing music into voice chat](../../assets/screenshots/audio.png)
+
 ![RVC Fabric settings screen](../../assets/screenshots/settings.png)
 
 ![RVC Fabric additional tools screen](../../assets/screenshots/misc.png)

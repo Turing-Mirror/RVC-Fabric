@@ -33,6 +33,8 @@ Le projet est basé sur [RVC WebUI](https://github.com/RVC-Project/Retrieval-bas
 
 ![RVC Fabric écran d’accueil et commandes de conversion en temps réel](../../assets/screenshots/home.png)
 
+![RVC Fabric écran audio pour diffuser de la musique dans le chat vocal](../../assets/screenshots/audio.png)
+
 ![RVC Fabric écran des paramètres](../../assets/screenshots/settings.png)
 
 ![RVC Fabric écran des outils supplémentaires](../../assets/screenshots/misc.png)

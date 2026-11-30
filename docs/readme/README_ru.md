@@ -33,6 +33,8 @@
 
 ![RVC Fabric главный экран и управление преобразованием голоса](../../assets/screenshots/home.png)
 
+![RVC Fabric экран аудио для воспроизведения музыки в голосовом чате](../../assets/screenshots/audio.png)
+
 ![RVC Fabric экран настроек](../../assets/screenshots/settings.png)
 
 ![RVC Fabric экран дополнительных инструментов](../../assets/screenshots/misc.png)

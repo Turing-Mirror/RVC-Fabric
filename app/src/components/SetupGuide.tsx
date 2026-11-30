@@ -11,7 +11,8 @@ import { t } from "../i18n/t";
 import { useI18n } from "../i18n";
 import { useConfig } from "../hooks/useConfig";
 import { setConfig } from "../lib/config";
-import { assessDevices } from "../lib/deviceSetup";
+import { pickMonitorDevice } from "../lib/deviceSetup";
+import { useOneClickSetup } from "../lib/oneClickSetup";
 import { buildRoutes, detectRoutes, deviceNames, useVbCable } from "../lib/routes";
 import { formatLocalizedList } from "../lib/voiceDisplay";
 import { issueLink, qqGroupLink } from "../lib/links";
@@ -47,7 +48,9 @@ type Props = {
   status?: Record<string, unknown>;
   workerAlive: boolean;
   devicesBusy: boolean;
-  onReloadDevices: () => void;
+  onReloadDevices: () => Promise<unknown> | void;
+  /** 停止再开启变声，让冷参数生效。 */
+  onRestart?: () => Promise<void>;
   running: boolean;
   starting: boolean;
   micDb?: number;
@@ -145,7 +148,7 @@ export function SetupGuide(props: Props) {
 
         <div className="relative mt-6 min-h-[248px]">
           <div key={step} className="guide-step" style={{ "--dir": dir } as CSSProperties}>
-            {step === "cable" ? <CableStep status={props.status} /> : null}
+            {step === "cable" ? <CableStep {...props} /> : null}
             {step === "voice" ? <VoiceStep done={!!done.voice} onNavigate={(p) => { onMinimize(); props.onNavigate(p); }} /> : null}
             {step === "devices" ? <DevicesStep {...props} /> : null}
             {step === "try" ? <TryStep {...props} /> : null}
@@ -216,31 +219,48 @@ function Title({ children }: { children: ReactNode }) {
   return <div className="text-[16px] font-semibold mb-2">{children}</div>;
 }
 
-/** 第一步：虚拟声卡。已有别的虚拟声卡时直接说明，不劝人再装一套。 */
-function CableStep({ status }: { status?: Record<string, unknown> }) {
+/**
+ * 第一步：虚拟声卡。「一键配置」缺声卡先装，装完等设备出现，再把输入、输出和
+ * 监听设备一并选好。已有别的虚拟声卡时直接说明，不劝人再装一套。
+ */
+function CableStep({ status, onReloadDevices }: Props) {
   const { locale } = useI18n();
   const vb = useVbCable();
+  const c = useConfig();
+  const oneClick = useOneClickSetup({
+    cfg: c.cfg,
+    status,
+    set: c.set,
+    reload: async () => ((await onReloadDevices()) as Record<string, unknown> | null | undefined) ?? status,
+  });
   const names = useMemo(() => [...deviceNames(status?.input_devices), ...deviceNames(status?.output_devices)], [status?.input_devices, status?.output_devices]);
   const routes = useMemo(buildRoutes, [locale]);
   const virtual = detectRoutes(names, routes).filter((r) => r.kind === "virtual");
-  const has = virtual.length > 0 || vb.installed;
+  const note = oneClick.busy ? oneClick.cableMsg : oneClick.msg;
   return (
     <div>
       <Title>{t("s.guide.cable.title")}</Title>
       <Lead>{t("s.guide.cable.body")}</Lead>
-      {has ? (
-        <div className="text-[13px] text-[var(--ink)]">
-          {virtual.length ? t("s.guide.cable.found", { v0: formatLocalizedList(virtual.map((r) => r.label)) }) : t("s.guide.cable.installed")}
+      {virtual.length ? (
+        <div className="mb-4 text-[13px] text-[var(--ink)]">
+          {t("s.guide.cable.found", { v0: formatLocalizedList(virtual.map((r) => r.label)) })}
         </div>
-      ) : (
-        <div className="flex items-center gap-3 flex-wrap">
-          <Btn primary busy={!!vb.busy} onClick={() => void vb.install()}>
-            {vb.busy === "install" ? t("s.1cac8ac7f5") : t("s.b386a7fb53")}
-          </Btn>
-          {diagnosticOf(vb.msg) ? <ErrorNote text={vb.msg} feature="provision" /> : vb.msg ? <span className="text-[12.5px] text-[var(--help)]">{vb.msg}</span> : null}
-        </div>
-      )}
-      <p className="text-[12.5px] text-[var(--meta)] m-0 mt-5 leading-relaxed">{t("s.guide.cable.restart")}</p>
+      ) : vb.installed ? (
+        <div className="mb-4 text-[13px] text-[var(--ink)]">{t("s.guide.cable.installed")}</div>
+      ) : null}
+      <div className="flex items-center gap-3 flex-wrap">
+        <Btn primary={!virtual.length} busy={oneClick.busy} onClick={() => void oneClick.run()}>
+          {t("s.devAutoBtn")}
+        </Btn>
+        {!oneClick.busy && diagnosticOf(oneClick.cableMsg) ? (
+          <ErrorNote text={oneClick.cableMsg} feature="provision" />
+        ) : note ? (
+          <span className="text-[12.5px] text-[var(--help)]">{note}</span>
+        ) : null}
+      </div>
+      {vb.installed && !virtual.length ? (
+        <p className="text-[12.5px] text-[var(--meta)] m-0 mt-5 leading-relaxed">{t("s.guide.cable.restart")}</p>
+      ) : null}
     </div>
   );
 }
@@ -268,15 +288,16 @@ function options(list: unknown): { id: string; label: string }[] {
 /** 第三步：输入、输出与监听。设备列表要等引擎读出来；能自动配的一键配好。 */
 function DevicesStep({ status, workerAlive, devicesBusy, onReloadDevices }: Props) {
   const c = useConfig();
-  const [msg, setMsg] = useState("");
+  const oneClick = useOneClickSetup({
+    cfg: c.cfg,
+    status,
+    set: c.set,
+    reload: async () => ((await onReloadDevices()) as Record<string, unknown> | null | undefined) ?? status,
+  });
   const inputs = options(status?.input_devices);
   const outputs = options(status?.output_devices);
   const ready = inputs.length > 0 || outputs.length > 0;
-  const auto = async () => {
-    const advice = assessDevices(c.cfg, status ?? {});
-    if (advice.patch) await setConfig(advice.patch);
-    setMsg(advice.reasons.map((k) => t(k)).join(" "));
-  };
+  const msg = oneClick.busy ? oneClick.cableMsg : oneClick.msg;
   return (
     <div>
       <Title>{t("s.guide.devices.title")}</Title>
@@ -285,12 +306,12 @@ function DevicesStep({ status, workerAlive, devicesBusy, onReloadDevices }: Prop
         <div className="flex flex-col gap-4">
           <Field label={t("s.c15e33676a")} control={<Select full value={c.str("sg_input_device")} options={inputs} onChange={(v) => c.set("sg_input_device", v, true)} />} />
           <Field label={t("s.3aa83c304c")} control={<Select full value={c.str("sg_output_device")} options={outputs} onChange={(v) => c.set("sg_output_device", v, true)} />} />
-          <Toggle label={t("s.dcf690b953")} checked={c.bool("monitor_self")} onChange={(v) => c.set("monitor_self", v, true)} />
+          <Toggle label={t("s.dcf690b953")} checked={c.bool("monitor_self")} onChange={(v) => void setMonitor(c, status, v)} />
           {c.bool("monitor_self") ? (
             <Field label={t("s.550c08627b")} control={<Select full value={c.str("monitor_device")} options={outputs} onChange={(v) => c.set("monitor_device", v, true)} />} />
           ) : null}
           <div className="flex items-center gap-2 flex-wrap">
-            <Btn onClick={() => void auto()}>{t("s.devAutoBtn")}</Btn>
+            <Btn busy={oneClick.busy} onClick={() => void oneClick.run()}>{t("s.devAutoBtn")}</Btn>
             {msg ? <span className="text-[12.5px] text-[var(--help)]">{msg}</span> : null}
           </div>
           <MicTest deviceReady={ready} />
@@ -306,12 +327,21 @@ function DevicesStep({ status, workerAlive, devicesBusy, onReloadDevices }: Prop
 }
 
 /** 第四步：开一次变声，看电平、听监听。 */
-function TryStep({ running, starting, micDb, onToggleRun }: Props) {
+function TryStep({ status, running, starting, micDb, onToggleRun, onRestart }: Props) {
+  const c = useConfig();
   const level = micDb === undefined ? 0 : Math.max(0, Math.min(1, (micDb + 60) / 60));
+  // 输出走虚拟声卡时本人听不到变声，试听要靠监听。监听是冷参数，运行中切换就重启一次。
+  const monitor = async (v: boolean) => {
+    await setMonitor(c, status, v);
+    if (running && onRestart) await onRestart();
+  };
   return (
     <div>
       <Title>{t("s.guide.try.title")}</Title>
       <Lead>{t("s.guide.try.body")}</Lead>
+      <div className="mb-5">
+        <Toggle label={t("s.dcf690b953")} checked={c.bool("monitor_self")} disabled={starting} onChange={(v) => void monitor(v)} />
+      </div>
       <div className="flex items-center gap-4">
         <Btn primary={!running} busy={starting} onClick={onToggleRun}>
           {running ? t("s.guide.try.stop") : t("s.guide.try.start")}
@@ -348,8 +378,18 @@ function ShareStep() {
         ))}
       </div>
       <p className="text-[12.5px] text-[var(--meta)] m-0 mt-5 leading-relaxed">{t("s.guide.share.check")}</p>
+      <div className="mt-4">
+        <Btn onClick={() => void invoke("open_sound_settings").catch(() => undefined)}>{t("s.lcOpenSound")}</Btn>
+      </div>
     </div>
   );
+}
+
+/** 开监听时，监听设备为空或选了虚拟声卡就补成耳机或音箱。 */
+async function setMonitor(c: ReturnType<typeof useConfig>, status: Record<string, unknown> | undefined, v: boolean): Promise<void> {
+  const dev = v ? pickMonitorDevice(c.cfg, status) : undefined;
+  if (dev) void c.set("monitor_device", dev);
+  await c.set("monitor_self", v, true);
 }
 
 /**

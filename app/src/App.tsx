@@ -1357,7 +1357,7 @@ export default function App() {
               return (
                 <SettingsPage
                   status={deviceStatus as never}
-                  onReloadDevices={() => void engine.reloadDevices()}
+                  onReloadDevices={() => engine.reloadDevices()}
                   devicesBusy={engine.devicesBusy}
                   workerAlive={Boolean(engine.status.worker_alive)}
                   onCheckUpdate={() => void checkUpdate()}
@@ -1651,7 +1651,8 @@ export default function App() {
         status={deviceStatus as Record<string, unknown>}
         workerAlive={Boolean(engine.status.worker_alive)}
         devicesBusy={engine.devicesBusy}
-        onReloadDevices={() => void engine.reloadDevices()}
+        onReloadDevices={() => engine.reloadDevices()}
+        onRestart={restartVc}
         running={engine.running}
         starting={engine.starting}
         micDb={engine.micDb ?? undefined}

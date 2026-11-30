@@ -2045,13 +2045,13 @@
     "trainInspectMixedCh": "채널 구성이 섞여 있습니다({}). 전처리에서 자동으로 모노로 믹스되므로 보통 조치가 필요 없습니다.",
     "trainFailedList": "실패한 파일 {v0}개 보기",
     "trainFailedHide": "실패 목록 접기",
-    "devAutoBtn": "자동 설정",
+    "devAutoBtn": "원클릭 설정",
     "devAutoApi": "오디오 인터페이스를 MME로 설정했습니다.",
     "devAutoIn": "입력 장치를 자동으로 선택했습니다.",
     "devAutoOkCable": "현재 입력은 실제 마이크, 출력은 CABLE Input으로 설정되어 있습니다. 게임이나 음성 채팅 프로그램에서 마이크를 CABLE Output으로 설정하십시오.",
     "devAutoOkVm": "현재 입력은 실제 마이크, 출력은 VoiceMeeter Input으로 설정되어 있습니다. 게임이나 음성 채팅 프로그램에서 마이크를 VoiceMeeter Output으로 설정하십시오.",
-    "devAutoNoVirtual": "VB-Cable 또는 VoiceMeeter가 감지되지 않았습니다. 가상 사운드 카드를 설치한 뒤 자동 설정을 다시 실행하거나 현재 출력 장치로 계속 모니터링하십시오.",
-    "devAutoNoList": "오디오 엔진이 완전히 시작된 후 자동 설정을 실행하십시오.",
+    "devAutoNoVirtual": "VB-Cable 또는 VoiceMeeter가 감지되지 않았습니다. 가상 사운드 카드를 설치한 뒤 원클릭 설정을 다시 실행하거나 현재 출력 장치로 계속 모니터링하십시오.",
+    "devAutoNoList": "오디오 엔진이 완전히 시작된 후 원클릭 설정을 실행하십시오.",
     "devAutoInWasCable": "입력 장치를 가상 사운드 카드의 녹음 단자에서 실제 마이크로 복원했습니다.",
     "devAutoOutWasSpeaker": "게임이나 음성 채팅 프로그램에서 변조된 음성을 수신할 수 있도록 출력 장치를 가상 사운드 카드의 입력 단자로 전환했습니다.",
     "devAutoOutWasCapture": "출력 장치로 가상 사운드 카드의 녹음 단자를 선택할 수 없어 입력 단자로 전환했습니다.",
@@ -2330,7 +2330,10 @@
     "pubInvalidPkgPath": "음색 패키지에 유효하지 않은 경로가 포함되어 있습니다.",
     "pubNeedOneWeight": "RVC 음색 패키지에는 모델 가중치 파일이 정확히 하나만 포함되어야 합니다.",
     "pubMetadataTooLarge": "패키지 메타데이터가 너무 큽니다.",
-    "60a21a8105": "모델 처리에 실패했습니다."
+    "60a21a8105": "모델 처리에 실패했습니다.",
+    "oneClick": {
+      "notListed": "가상 사운드 카드가 설치되었지만 장치 목록에 아직 표시되지 않습니다. 컴퓨터를 다시 시작한 후 원클릭 설정을 다시 실행하세요."
+    }
   },
   "extras": {
     "engineTitle": "엔진 리소스",

@@ -2045,13 +2045,13 @@
     "trainInspectMixedCh": "聲道不統一（{}），前處理會自動混為單聲道，通常無需處理。",
     "trainFailedList": "查看 {v0} 個失敗檔案",
     "trainFailedHide": "收起失敗清單",
-    "devAutoBtn": "自動配置",
+    "devAutoBtn": "一鍵設定",
     "devAutoApi": "已將音訊介面設為 MME。",
     "devAutoIn": "已自動選擇輸入裝置。",
     "devAutoOkCable": "目前輸入為真實麥克風，輸出為 CABLE Input。請在遊戲或語音軟體中將麥克風設為 CABLE Output。",
     "devAutoOkVm": "目前輸入為真實麥克風，輸出為 VoiceMeeter Input。請在遊戲或語音軟體中將麥克風設為 VoiceMeeter Output。",
-    "devAutoNoVirtual": "未偵測到 VB-Cable 或 VoiceMeeter。安裝虛擬音效卡後可再次執行自動設定，或繼續使用目前輸出裝置監聽。",
-    "devAutoNoList": "請等待音訊引擎啟動完成後再執行自動設定。",
+    "devAutoNoVirtual": "未偵測到 VB-Cable 或 VoiceMeeter。安裝虛擬音效卡後可再次執行一鍵設定，或繼續使用目前輸出裝置監聽。",
+    "devAutoNoList": "請等待音訊引擎啟動完成後再執行一鍵設定。",
     "devAutoInWasCable": "輸入裝置已從虛擬音效卡錄音端恢復為真實麥克風。",
     "devAutoOutWasSpeaker": "輸出裝置已切換至虛擬音效卡注入端，以便遊戲或語音軟體接收變聲。",
     "devAutoOutWasCapture": "輸出裝置不可選擇虛擬音效卡的錄音端，已切換至注入端。",
@@ -2330,7 +2330,10 @@
     "pubInvalidPkgPath": "音色包內包含無效路徑。",
     "pubNeedOneWeight": "RVC 音色包須僅包含一個模型權重檔案。",
     "pubMetadataTooLarge": "音色包中繼資料過大。",
-    "60a21a8105": "模型處理失敗。"
+    "60a21a8105": "模型處理失敗。",
+    "oneClick": {
+      "notListed": "虛擬音效卡已安裝，但裝置清單中尚未出現。請重新啟動電腦後再執行一鍵設定。"
+    }
   },
   "extras": {
     "engineTitle": "引擎資源",

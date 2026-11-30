@@ -103,8 +103,9 @@ export function useVbCable() {
     void refresh();
   }, []);
 
-  const install = async () => {
-    if (busy) return;
+  /** 返回是否装好。 */
+  const install = async (): Promise<boolean> => {
+    if (busy) return false;
     setBusy("install");
     setMsg("");
     try {
@@ -124,8 +125,10 @@ export function useVbCable() {
       setRemoved(false);
       setMsg(t("s.vbcableDone"));
       await refresh();
+      return true;
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setBusy(false);
     }

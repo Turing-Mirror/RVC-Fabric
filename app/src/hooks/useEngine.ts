@@ -483,14 +483,17 @@ export function useEngine() {
    * enough time had passed.
    */
   const [devicesBusy, setDevicesBusy] = useState(false);
-  const reloadDevices = useCallback(async () => {
+  /** 重新枚举设备，返回最新状态；失败时返回 null。 */
+  const reloadDevices = useCallback(async (): Promise<EngineStatus | null> => {
     setDevicesBusy(true);
     try {
       const st = await listDevices();
       setStatus(st);
       if (st.state === "error" && st.error) setLastError(errorText(st.diagnostic ?? st.error));
+      return st;
     } catch (e) {
       setLastError(String(e));
+      return null;
     } finally {
       setDevicesBusy(false);
     }

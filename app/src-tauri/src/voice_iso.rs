@@ -16,7 +16,7 @@ pub const SAMPLE_MAX_SEC: u64 = 8;
 /// 样本最短有效时长。模型取样本中最响的 3 秒，留出余量。
 pub const SAMPLE_MIN_SEC: f64 = 4.0;
 /// 引擎需要的模型文件。
-pub const MODEL_FILES: &[&str] = &["enroll.onnx", "chunk_int8.onnx"];
+pub const MODEL_FILES: &[&str] = &["enroll.onnx", "chunk_int8.onnx", "speaker.onnx"];
 
 pub fn dir(root: &Path) -> PathBuf {
     paths::user_data(root).join("voice_isolation")

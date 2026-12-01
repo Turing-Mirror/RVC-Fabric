@@ -740,11 +740,14 @@ class OfflineStream:
         self._fx_chain = None
         self.iso = None
         if bool(getattr(settings, "voice_iso", False)):
-            from tools.voice_isolation import BlockFeeder, Isolator, load_sample, models_ready, sample_path
+            from tools.voice_isolation import (
+                BlockFeeder, Isolator, SpeakerGate, load_sample, models_ready, sample_path,
+            )
 
             path = sample_path()
             if models_ready() and path.is_file():
-                self.iso = BlockFeeder(Isolator(load_sample(path)))
+                sample = load_sample(path, full=True)
+                self.iso = BlockFeeder(Isolator(sample), SpeakerGate(sample))
         if settings.sr_type == "sr_model":
             settings.samplerate = rvc.tgt_sr
         rvc.f0_repair = bool(getattr(settings, "f0_repair", False))

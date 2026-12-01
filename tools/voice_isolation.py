@@ -5,6 +5,8 @@ Streaming overlap-add and sample selection ported from VoxLock (Apache-2.0):
 https://github.com/arbazsiddiqui/voxlock (voxlock/core.py).
 Adapted for RVC Fabric: CPU sessions, enrollment warm-up and fixed-size blocks.
 Model revision: 2413b292bc2c337bfc19a9802aaf3e011e68e9c4, onnx/v2.
+Speaker verification uses 3D-Speaker CAM++ (Apache-2.0):
+https://github.com/modelscope/3D-Speaker, ONNX export by sherpa-onnx.
 """
 
 from __future__ import annotations
@@ -22,6 +24,12 @@ SAMPLE = 3 * SR
 DELAY = 512
 WIN2 = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(NFFT) / NFFT)).astype(np.float32) ** 2
 GAIN = -0.5
+GATE_WINDOW_SECONDS = 1.0
+GATE_THRESHOLD = 0.5
+GATE_HOLD_SECONDS = 0.5
+GATE_MIN_VOICED_SECONDS = 0.3
+GATE_ENERGY_DB = -45.0
+GATE_FRAME_SAMPLES = SR // 100
 _LOG = logging.getLogger(__name__)
 
 
@@ -33,7 +41,10 @@ def sample_path() -> Path:
 
 
 def models_ready() -> bool:
-    return all((MODEL_DIR / name).is_file() for name in ("enroll.onnx", "chunk_int8.onnx"))
+    return all(
+        (MODEL_DIR / name).is_file()
+        for name in ("enroll.onnx", "chunk_int8.onnx", "speaker.onnx")
+    )
 
 
 def loud_sample(mix, sec=3.0, within=30.0) -> np.ndarray:
@@ -57,8 +68,8 @@ def fit_sample(sample) -> np.ndarray:
     return np.ascontiguousarray(loud_sample(sample)[:SAMPLE])
 
 
-def load_sample(path) -> np.ndarray:
-    """Read audio as 16 kHz mono float32 and select the enrollment window."""
+def load_sample(path, *, full=False) -> np.ndarray:
+    """Read 16 kHz mono audio; preserve the full recording for speaker enrollment."""
     import soundfile as sf
 
     try:
@@ -73,23 +84,98 @@ def load_sample(path) -> np.ndarray:
         import librosa
 
         audio = librosa.resample(audio, orig_sr=sr, target_sr=SR)
-    return fit_sample(audio)
+    selected = fit_sample(audio)
+    return np.ascontiguousarray(audio, dtype=np.float32) if full else selected
 
 
-@lru_cache(maxsize=1)
-def _sessions(model_dir):
-    """Keep weights resident across toggles; recurrent state belongs to a stream."""
+@lru_cache(maxsize=3)
+def _session(path):
+    """All three local models share the same CPU loading options and cache."""
     import onnxruntime as ort
 
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    return tuple(
-        ort.InferenceSession(
-            str(Path(model_dir) / name), options, providers=["CPUExecutionProvider"]
-        )
-        for name in ("enroll.onnx", "chunk_int8.onnx")
+    return ort.InferenceSession(
+        path, options, providers=["CPUExecutionProvider"]
     )
+
+
+def _sessions(model_dir):
+    """Keep VoxLock weights resident; recurrent state belongs to each stream."""
+    return tuple(_session(str(Path(model_dir) / name)) for name in ("enroll.onnx", "chunk_int8.onnx"))
+
+
+class SpeakerGate:
+    """Confirm the speaker from VoxLock output, then input when needed.
+
+    Registration uses the entire recording. Streaming decisions use at most
+    one second, and hold time follows sample counts rather than callback count.
+    """
+
+    def __init__(self, sample_16k):
+        self.session = _session(str(MODEL_DIR / "speaker.onnx"))
+        self.reference = self._embedding(sample_16k)
+        self.reset()
+
+    def _embedding(self, audio):
+        import torch
+        from torchaudio.compliance.kaldi import fbank
+
+        wave = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32))
+        features = fbank(
+            wave[None], num_mel_bins=80, sample_frequency=SR, dither=0.0,
+        )
+        features = (features - features.mean(0, keepdim=True)).numpy()[None]
+        embedding = self.session.run(["embedding"], {"x": features})[0][0]
+        norm = np.linalg.norm(embedding)
+        if not np.isfinite(norm) or norm <= 0:
+            raise ValueError("invalid speaker embedding")
+        return embedding / norm
+
+    @staticmethod
+    def _voiced(audio):
+        n = len(audio) // GATE_FRAME_SAMPLES
+        frames = audio[:n * GATE_FRAME_SAMPLES].reshape(n, GATE_FRAME_SAMPLES)
+        energy_db = 10 * np.log10(np.mean(frames ** 2, axis=1) + 1e-12)
+        return frames[energy_db > GATE_ENERGY_DB].reshape(-1)
+
+    def reset(self):
+        """Clear history and hold without repeating speaker registration."""
+        self._buffer = np.zeros(0, dtype=np.float32)
+        self._input_buffer = np.zeros(0, dtype=np.float32)
+        self._samples = 0
+        self._last_match = None
+        self.similarity = None
+
+    def feed(self, y16, x16=None) -> bool:
+        y16 = np.asarray(y16, dtype=np.float32)
+        self._samples += len(y16)
+        self._buffer = np.concatenate([self._buffer, y16])[-int(GATE_WINDOW_SECONDS * SR):]
+        if x16 is not None:
+            x16 = np.asarray(x16, dtype=np.float32)
+            self._input_buffer = np.concatenate([self._input_buffer, x16])[-int(GATE_WINDOW_SECONDS * SR):]
+        self.similarity = None
+        # A silent block still ages the window/hold, but must not reconfirm an
+        # old voice left in the window and extend the hold through a pause.
+        if self._voiced(y16).size:
+            voiced = self._voiced(self._buffer)
+            if len(voiced) >= round(GATE_MIN_VOICED_SECONDS * SR):
+                self.similarity = float(self._embedding(voiced) @ self.reference)
+        if (
+            (self.similarity is None or self.similarity < GATE_THRESHOLD)
+            and x16 is not None and self._voiced(x16).size
+        ):
+            voiced = self._voiced(self._input_buffer)
+            if len(voiced) >= round(GATE_MIN_VOICED_SECONDS * SR):
+                similarity = float(self._embedding(voiced) @ self.reference)
+                self.similarity = similarity if self.similarity is None else max(self.similarity, similarity)
+        if self.similarity is not None and self.similarity >= GATE_THRESHOLD:
+            self._last_match = self._samples
+        return (
+            self._last_match is not None
+            and self._samples - self._last_match <= round(GATE_HOLD_SECONDS * SR)
+        )
 
 
 class _Stream:
@@ -198,8 +284,9 @@ class BlockFeeder:
 
     DELAY = DELAY
 
-    def __init__(self, isolator):
+    def __init__(self, isolator, gate=None):
         self.isolator = isolator
+        self.gate = gate
         self._clear()
 
     def _clear(self):
@@ -210,6 +297,8 @@ class BlockFeeder:
 
     def reset(self):
         self.isolator.reset()
+        if self.gate is not None:
+            self.gate.reset()
         self._clear()
 
     def feed(self, x16: np.ndarray) -> np.ndarray:
@@ -228,6 +317,8 @@ class BlockFeeder:
             if take < n:
                 self.underruns += 1
                 self.underrun_samples += n - take
+            if self.gate is not None and not self.gate.feed(silent, x16):
+                silent.fill(0)
             return silent
         except Exception:
             self.failed = True

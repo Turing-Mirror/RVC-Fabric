@@ -12,12 +12,13 @@
 | --- | --- | --- |
 | 模型 | `assets/voice_isolation/` | VoxLock（Apache-2.0）`onnx/v2` 的 `enroll.onnx` 与 `chunk_int8.onnx`，修订号 `2413b292bc2c337bfc19a9802aaf3e011e68e9c4`。权重不进 Git，作为附加资源下载（清单 key 与 Release 标签均为 `voice-isolation`，分组 `realtime`）；许可证与 NOTICE 随安装包保存在该目录。 |
 | 提取 | `tools/voice_isolation.py` | 移植自 VoxLock 的流式处理。CPU 推理，两条线程。创建时先用样本预热，避免开口时把本人误判为背景。出错时整块静音，绝不回退到麦克风原声。 |
+| 说话人确认门限 | `tools/voice_isolation.py` 的 `SpeakerGate` | 使用 3D-Speaker CAM++（Apache-2.0）的 `speaker.onnx`，以完整录音注册声纹。VoxLock 输出和输入分别保留最近 1 秒，选取高于 -45 dBFS 的 10 ms 帧，累计至少 0.3 秒有声才比较声纹。优先检查输出，仅当输出未达 0.5 且本块输入有声时再检查输入，取已计算相似度的最大值；达到 0.5 后放行 VoxLock 输出并保持 0.5 秒，按输出样本数计时。两路当前块均静音时不重复计算或延长保持。任务卡素材第二轮实测首次在 0.50–0.75 秒块放行，并非固定缓冲延迟。 |
 | 接入 | `tools/realtime_block.py` | 在 16 kHz 降采样之后提取，再交给变声模型。提取结果经过「响应阈值」门限；整块无声时跳过显卡。音量包络、DSP 变声、旁路原声都使用提取后的声音。来不及处理时也不跳过提取。 |
 | 引擎 | `gui_v1.py` | 模型加载和样本注册在工作线程完成，音频线程只取用已就绪的实例。热键 `voice_iso`、`voice_iso_reload`，状态字段 `voice_iso_error`。 |
 | 外壳 | `app/src-tauri/src/voice_iso.rs` | 录制样本（借用语音转换的录音器，使用设置里的输入设备，最长 8 秒、至少 4 秒），录完通知引擎重新读取。 |
 | 界面 | `app/src/components/VoiceIso.tsx` | 开关与样本录制。缺少模型时，点开关会提示并跳转到「下载模型」的「实时变声」分类；没有样本时开关不可用。 |
 
-增加的延迟约为 42 毫秒：模型算法延迟 24 毫秒，加上帧对齐余量和降采样边界的 10 毫秒。每 0.25 秒音频的提取耗时约 67 毫秒（CPU 两线程，本机实测）。
+VoxLock 提取链本身增加的延迟约为 42 毫秒：模型算法延迟 24 毫秒，加上帧对齐余量和降采样边界的 10 毫秒。每 0.25 秒音频的提取耗时约 67 毫秒（CPU 两线程，本机实测）。说话人确认门限另有上表所列的开口放行等待；下文的历史实测和真机联调均为加入该门限之前的结果，新增门限的引擎验证见 `docs/codex/voice-isolation-gate.md`，真机复验仍待完成。
 
 ## 实测
 
@@ -44,6 +45,7 @@
 - 只在 CPU 上推理。本机 onnxruntime 1.15.1 的 CUDA 提供者创建失败；DirectML 未验证。
 - 只支持一个样本。
 - 权重内含的说话人编码器微调自 WeSpeaker ECAPA-TDNN512（VoxCeleb 训练）。WeSpeaker 文档标注其 VoxCeleb 预训练模型为 CC BY 4.0，模型页面标注 Apache-2.0，两者都允许商业再分发；CC BY 4.0 要求的署名写在 `assets/voice_isolation/ATTRIBUTION`。
+- 额外的说话人确认模型为 ModelScope `iic/speech_campplus_sv_zh_en_16k-common_advanced`，使用 sherpa-onnx 导出的 `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`，本地命名为 `speaker.onnx`。3D-Speaker CAM++ 采用 Apache-2.0，项目、模型及 ONNX 来源署名已加入 `assets/voice_isolation/ATTRIBUTION`；来源：[3D-Speaker](https://github.com/modelscope/3D-Speaker)、[sherpa-onnx 导出脚本](https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/3dspeaker/export-onnx.py)。
 
 ## 参考
 

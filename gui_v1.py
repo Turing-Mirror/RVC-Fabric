@@ -2926,7 +2926,7 @@ if __name__ == "__main__":
                 self.iso = None
             else:
                 from tools.voice_isolation import (
-                    BlockFeeder, Isolator, load_sample, models_ready, sample_path,
+                    BlockFeeder, Isolator, SpeakerGate, load_sample, models_ready, sample_path,
                 )
 
                 path = sample_path()
@@ -2936,13 +2936,13 @@ if __name__ == "__main__":
                     self.iso, error = None, "sample_missing"
                 elif reload or getattr(self, "iso", None) is None:
                     try:
-                        sample = load_sample(path)
+                        sample = load_sample(path, full=True)
                     except Exception:
                         self.iso, error = None, "sample_missing"
                         traceback.print_exc()
                     else:
                         try:
-                            ready = BlockFeeder(Isolator(sample))
+                            ready = BlockFeeder(Isolator(sample), SpeakerGate(sample))
                         except Exception:
                             self.iso, error = None, "model_missing"
                             traceback.print_exc()

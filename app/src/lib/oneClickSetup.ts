@@ -58,7 +58,12 @@ export async function runOneClickSetup(deps: OneClickDeps): Promise<OneClickResu
   const monitor = pickMonitorDevice({ ...deps.cfg, ...patch }, st);
   if (monitor) patch.monitor_device = monitor;
   const keys = Object.keys(patch);
-  keys.forEach((k, i) => void deps.set(k, patch[k], i === keys.length - 1));
+  // 最后一次立即写盘会带上前面所有待写项，等它落定再报告成功。
+  for (const [i, k] of keys.entries()) {
+    const last = i === keys.length - 1;
+    const write = deps.set(k, patch[k], last);
+    if (last) await write;
+  }
   return { ok: true, reasons: advice.reasons };
 }
 

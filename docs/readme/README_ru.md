@@ -46,7 +46,7 @@ RVC Fabric представляет собой программу для Windows
 | Билибили | [图灵镜](https://space.bilibili.com/3546871148579062) |
 | Доуинь | [图灵镜](https://v.douyin.com/6NxXcrKK9cc) |
 | Сяохуншу | [图灵镜](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| Ютуб | [图灵镜](https://www.youtube.com/@TuringMirror) |
+| YouTube | [图灵镜](https://www.youtube.com/@TuringMirror) |
 | Группа QQ | Сообщество 图灵镜, номер группы 1077458748 |
 
 <details>

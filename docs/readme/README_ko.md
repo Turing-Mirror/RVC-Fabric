@@ -46,7 +46,7 @@ NVIDIA 그래픽 카드는 CUDA 가속을 사용하고, AMD와 Intel 그래픽 �
 | 빌리빌리 | [图灵镜](https://space.bilibili.com/3546871148579062) |
 | 더우인 | [图灵镜](https://v.douyin.com/6NxXcrKK9cc) |
 | 샤오홍슈 | [图灵镜](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| 유튜브 | [图灵镜](https://www.youtube.com/@TuringMirror) |
+| YouTube | [图灵镜](https://www.youtube.com/@TuringMirror) |
 | QQ 그룹 | 图灵镜 커뮤니티, 그룹 번호 1077458748 |
 
 <details>

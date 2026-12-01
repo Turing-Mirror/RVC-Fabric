@@ -8,4 +8,12 @@ OUT="$DRIVE/export"
 mkdir -p "$OUT"
 cd /content/fastenhancer
 PYTHONPATH=. python scripts/export_onnx.py -n "$NAME" --onnx-path "$OUT/$NAME.onnx"
+python - "$OUT/$NAME.onnx" <<'EOF'
+import sys, onnx
+p = sys.argv[1]
+m = onnx.load(p)
+if m.ir_version > 9:
+    m.ir_version = 9
+    onnx.save(m, p)
+EOF
 ls -la "$OUT"

@@ -1,4 +1,4 @@
-//! Resolve Runtime download specs from CNB index / embedded fallback.
+//! Resolve Runtime download specs from the website index, CNB fallbacks or the embedded copy.
 //! Mirrors launcher/cnb_sources.py (URLs + channels).
 
 use std::sync::Mutex;
@@ -22,7 +22,10 @@ const DEFAULT_RELEASE_TAG: &str = "RVC-runtime";
 /// 落到它头上只会永远回答「已是最新」。
 ///
 /// 已经从发布仓删掉了。少一条 404 的退路，比多一条假的强。
+///
+/// 先读官网，再读 CNB 的两条兜底。
 const MANIFEST_URLS: &[&str] = &[
+    "https://www.turingmirror.com/releases/rvc-fabric/index.json",
     "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/index.json",
     "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/catalog/online_catalog.snippet.json",
 ];

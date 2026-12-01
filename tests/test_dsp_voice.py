@@ -380,7 +380,9 @@ class ShellContractTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("last_model_path", src)
-        self.assertIn("msg.vc.need_model", src)
+        self.assertIn("needVoiceError", src)
+        diag = (ROOT / "app" / "src" / "lib" / "diagnostics.ts").read_text(encoding="utf-8")
+        self.assertIn("msg.vc.need_model", diag)
         self.assertNotIn("function: modeRef.current === \"bypass\" ? \"im\" : \"vc\"", src)
 
     def test_dsp_worker_exists_and_skips_torch(self):

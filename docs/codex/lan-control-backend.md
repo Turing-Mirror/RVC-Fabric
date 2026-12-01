@@ -63,3 +63,38 @@ JSON-RPC 2.0，同一端口（8787），与手机共用配对和撤销。方法�
 ## 不做的事
 
 - 不改界面、文案和手机 App（Kotlin），不提交、不推送。完成后在本卡末尾写「完成说明」：改了哪些模块、对 App 与界面的接口要求、测试结果。
+
+## 完成说明
+
+2026-12-01，Neptune 分支。LAN 后端功能已实现；严格 Clippy 尚未通过，因此尚未满足本卡「全部检查通过」的验收条件。未修改前端界面、产品文案或 Kotlin，未提交、未推送。
+
+### 实现范围
+
+- `Cargo.toml`、`Cargo.lock` 使用 `../../../trm-app-protocol` 本地路径，运行依赖开启 `lan`、`lan-tls`，构建依赖保留 `codegen`。共用仓库已核对为 `93459a6`，未修改它。Cargo 构建目录为项目内 `app/src-tauri/target/lan-v1`，新增 LAN 测试数据位于 `app/src-tauri/target/lan-tests`，均已被 Git 忽略。
+- `mobile/pairing.rs` 接入共用邀请、六位码、设备凭据、撤销事件与限速；原设备编号、实例编号、凭据摘要原位迁移。二维码保持原载荷类型并升级为 v2，携带 CA SPKI 指纹和 `tls: true`。
+- `mobile/control.rs`、`rpc.rs`、`backend.rs` 与 `lib.rs` 共用业务执行入口，使用设备加会话身份的单写租约、本机优先撤销、请求去重和版本检查；支持完整路由提交、参数白名单及要求的 JSON-RPC 方法和通知。撤销会使排队请求重新验证身份并关闭该设备连接。`phone_status` 不选择输入，控制断线不停止电脑输入，输入手机的最后一条音频连接断开才停止该输入。
+- `mobile/gateway.rs` 默认提供 HTTPS/WSS，使用持久化实例 CA，证书包含实际绑定地址；保留显式 `allowHttp` 调试配置。`mobile/firewall.rs` 仅读取专用网络入站规则并返回提示。桌面命令增加设备列表、重命名、撤销、收回控制权和完整 `session` 快照。
+- `gui_v1.py`、`tools/dsp_worker.py`、`tools/output_distribution.py` 将 RVC、DSP、静音输出统一接入独立、有界的去向队列；慢去向丢帧，格式转换在各去向执行。`audio_distribution.rs`、`audio_bus.rs`、`audio_voice.rs` 提供无播放设备依赖的软件混音及最终混音下行，包含电脑端插播。完整路由接管后释放原有重复监听，各去向失效不自动切换输入。
+- `mobile/stream.rs` 实现协商的 v1 原始 PCM 与 v2 40 字节帧头，携带流编号、音频代次、序号、采样时间，拒绝旧代次和重复帧。支持多部手机同时接收。
+
+### App 与桌面界面接入
+
+完整契约见 [LAN Control 后端接口 v1](../lan-control-backend-v1.md)，包括 JSON 示例、参数白名单、错误码、帧头偏移和桌面调用方式。
+
+- App 接受 v2 配对载荷，固定实例 CA 公钥指纹，并对配对、RPC、音频和文件接口共用 TLS 校验；指纹不符不得降级。
+- 控制连接使用 `/v1/rpc`，先申请租约，每次写入携带 `lease`、`generation`、`requestId`、`expectedRevision`，按服务器给出的间隔续期，处理接管与 `control.lost`。
+- 音频连接使用 `/v1/ws` 和 `stream.attach`，按快照更新音频代次；分别上报麦克风、监听、注入就绪状态。每部手机接收一份最终混音，由 App 按路由分别应用监听、注入的启用状态和增益。只接收时不启动录音。
+- 桌面复用 `mobile_pairing`、`mobile_status`、`mobile_action`；`mobile_status.session` 是完整快照。设备管理和控制权界面仍需另外接入，本次未改界面。
+
+### 验证结果
+
+- `cargo test --manifest-path app/src-tauri/Cargo.toml -j 4`：574 项通过，0 项失败；库内 4 项及独立实时下载验收 1 项按既有配置忽略。
+- 真实 HTTPS/WSS 集成测试通过：配对两部设备、只读/写入权限、租约竞争、模拟电脑输入开始、换音色与请求重放、无效路由不提交、两部手机分别接收 v1/v2 下行、远端接管、旧租约拒绝、本机收回、撤销后断开及 HTTP 401。网络、CA、凭据和帧真实运行；引擎使用注入模拟实现，不占用真实麦克风和 GPU。
+- 收尾时额外运行 `cargo test --manifest-path app/src-tauri/Cargo.toml --lib mobile:: -j 4`，8 项全部通过；包含同一设备的另一连接不能借用租约持有者会话的集成断言。
+- 配对迁移、凭据撤销、资源冲突、序号/代次检查及无播放设备下麦克风加插播混音测试通过。
+- `python -X utf8 -m unittest tests.test_output_distribution tests.test_audio_pcm_bridge tests.test_mobile_audio tests.test_worker_features tests.test_audio_io_ring tests.test_audio_coexistence tests.test_audio_backend`：28 项通过；相关 Python 文件语法检查通过。修正了既有 worker 单测夹具遗漏的模型锁初始化。
+- `cargo clippy --manifest-path app/src-tauri/Cargo.toml --all-targets -j 4 -- -D warnings`：未通过。现有诊断封装的 `result_large_err`、共享模块生成代码的重复转换和 `unit_arg`，以及其他既有模块的风格告警仍会被提升为错误；本次没有通过全局禁用告警来绕过检查。
+- 额外执行 `test_audio_*.py` 的 25 项测试时，24 项通过，1 项既有界面文本断言失败：`test_audio_tools_payload.AudioToolsPayload.test_download_is_offered_not_silent` 仍要求 `onDone` 内直接出现 `promptAudioTools`，而当前界面通过 `finishProvision` 调用。对应前端与该测试未修改。
+- `git diff --check` 通过。日志保存在 `app/src-tauri/target/lan-test-v1.log`、`lan-final-tests.log`、`lan-clippy-v1.log`、`lan-python.log` 和 `lan-python-audio.log`。构建期间遇到 Windows DLL/rustdoc 文件占用，相关命令已重试；未改用系统临时构建目录。
+
+尚未进行 Android 真机、Root/Shizuku 注入、实际麦克风和 GPU 变声、听感及跨设备端到端延迟验收；这些仍需 App 与桌面界面接入后联调。

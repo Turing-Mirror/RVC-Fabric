@@ -1,7 +1,6 @@
 """Audio tools are downloaded after install; the Setup payload no longer carries them."""
 import importlib.util
 import json
-import re
 import sys
 import tempfile
 import unittest
@@ -57,9 +56,9 @@ class AudioToolsPayload(unittest.TestCase):
     def test_download_is_offered_not_silent(self):
         app = (ROOT / "app/src/App.tsx").read_text(encoding="utf-8")
         gate = app[app.index("<ProvisionGate"):app.index("<AudioToolsDialog")]
-        self.assertIn("promptAudioTools({", gate[gate.index("onDone="):gate.index("onDismiss=")])
-        self.assertIn("audioAfterNotice.current = true", gate)
-        self.assertIn("promptAudioTools()", gate[gate.index("<FeedbackNoticeGate"):])
+        self.assertIn("finishProvision()", gate[gate.index("onDone="):gate.index("onDismiss=")])
+        finish = app[app.index("async function finishProvision() {"):]
+        self.assertIn("promptAudioTools({", finish[:finish.index("\n  }")])
         # 只有提示窗里点了下载才会真正下载
         for path in ("app/src/App.tsx", "app/src/pages/AudioPage.tsx"):
             self.assertNotIn("ensureAudioTools(", (ROOT / path).read_text(encoding="utf-8"), path)

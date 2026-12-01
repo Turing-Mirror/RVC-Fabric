@@ -94,6 +94,7 @@ pub async fn upload(
         Ok(d) => d,
         Err(c) => return c.into_response(),
     };
+    if s.write_limit.check(&device.id).is_err() {return StatusCode::TOO_MANY_REQUESTS.into_response();}
     let name = format!("{}.input", pairing::secret());
     let path = directory(&s).join(&name);
     let result = async {
@@ -139,13 +140,6 @@ pub async fn create(
         Ok(d) => d,
         Err(c) => return c.into_response(),
     };
-    if lock(&s.inner)
-        .online
-        .as_ref()
-        .is_some_and(|c| c.id != device.id)
-    {
-        return error("bridge_busy");
-    }
     let name = string(&request, "file").to_string();
     if lock(&s.uploads).get(&name) != Some(&device.id) {
         return error("unknown_upload");
@@ -170,22 +164,16 @@ pub async fn create(
     let Some(pitch) = request["pitch"].as_i64().filter(|p| (-24..=24).contains(p)) else {
         return error("invalid_pitch");
     };
+    if s.write_limit.check(&device.id).is_err() {return StatusCode::TOO_MANY_REQUESTS.into_response();}
     let id = pairing::secret();
-    let resume;
-    let revision;
     {
         let _gate = s.operations.lock().await;
         if s.converting() || crate::sts::is_busy() {
             return error("conversion_busy");
         }
-        if s.running() && !selected() {
-            return error("desktop_busy");
+        if s.running() {
+            return error("engine_in_use");
         }
-        resume = s.running() && selected();
-        if let Err(e) = s.stop().await {
-            return error(&e);
-        }
-        revision = s.revision.load(Ordering::Acquire);
         let mut jobs = lock(&s.jobs);
         if jobs.len() >= 128 {
             if let Some(old) = jobs.keys().next().cloned() {
@@ -198,7 +186,6 @@ pub async fn create(
     let key = id.clone();
     let state = s.clone();
     tokio::spawn(async move {
-        let _gate = state.operations.lock().await;
         let s = state.clone();
         let k = key.clone();
         let result =
@@ -209,14 +196,6 @@ pub async fn create(
                 j.value["state"] = json!("error");
                 j.value["error"] = json!(e.to_string());
             });
-        }
-        if resume && state.revision.load(Ordering::Acquire) == revision && !cancelled(&state, &key)
-        {
-            if let Err(e) = crate::engine_start_vc(state.app.state()).await {
-                let _ = state
-                    .events
-                    .send(Outgoing::Json(json!({"type":"error","code":e})));
-            }
         }
         state.changed();
     });
@@ -306,7 +285,7 @@ fn convert(s: &Service, id: &str, name: &str, models: &[Value], pitch: i32) {
                 ..Default::default()
             };
             let result = crate::sts::run(
-                &s.app,
+                s.backend.app()?,
                 &s.root,
                 &input.to_string_lossy(),
                 &folder.to_string_lossy(),

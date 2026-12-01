@@ -1,22 +1,30 @@
 //! Mobile pairing and audio are owned by the desktop application and its worker.
 mod audio;
+mod backend;
 mod catalog;
+mod control;
+mod firewall;
 mod gateway;
+#[cfg(test)]
+mod integration_tests;
 mod media;
 mod mixer;
 mod pairing;
+mod rpc;
+mod stream;
 
 use serde_json::{json, Map, Value};
 use std::{
     collections::HashMap,
     path::PathBuf,
     sync::{
-        atomic::{AtomicU16, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering},
         Arc, Mutex, MutexGuard, OnceLock,
     },
 };
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, Mutex as AsyncMutex};
+use trm_app_protocol::lan::lease::Holder;
 
 pub(super) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -27,8 +35,15 @@ fn string<'a>(v: &'a Value, key: &str) -> &'a str {
 #[derive(Clone)]
 enum Outgoing {
     Json(Value),
-    Audio(Vec<u8>),
+    Reply(String, Value),
     Close(String),
+}
+#[derive(Clone)]
+struct AudioPacket {
+    pcm: Vec<u8>,
+    generation: u64,
+    sequence: u64,
+    sample_time: u64,
 }
 struct Connection {
     id: String,
@@ -37,11 +52,26 @@ struct Connection {
     phone: Value,
     last_seen: u64,
     last_audio: u64,
-    microphone_seen: bool,
+    stream: stream::Negotiation,
+    token: String,
+    rpc: bool,
+    closing: Arc<AtomicBool>,
+}
+impl Connection {
+    fn microphone_ready(&self) -> bool {
+        !self.rpc && self.phone["microphone_ready"] == true
+    }
+
+    fn downlink_ready(&self) -> bool {
+        !self.rpc && (self.phone["monitor_ready"] == true || self.phone["injection_ready"] == true)
+    }
 }
 struct Inner {
     pairing: pairing::Pairing,
-    online: Option<Connection>,
+    online: HashMap<String, Connection>,
+    route: control::Route,
+    route_explicit: bool,
+    starting_route: Option<control::Route>,
     selected: bool,
     input: Option<audio::EngineInput>,
     pending: Vec<u8>,
@@ -53,13 +83,23 @@ struct Inner {
     drops: u64,
 }
 pub struct Service {
-    app: AppHandle,
+    backend: backend::Backend,
     root: PathBuf,
     session: String,
     port: AtomicU16,
     revision: AtomicU64,
     inner: Mutex<Inner>,
-    operations: AsyncMutex<()>,
+    operations: Arc<AsyncMutex<()>>,
+    authority: control::Authority,
+    settings: control::Settings,
+    explicit_computer_route: AtomicBool,
+    switching: AtomicBool,
+    stream_id: u64,
+    audio_generation: AtomicU64,
+    audio_sequence: AtomicU64,
+    audio_events: broadcast::Sender<AudioPacket>,
+    write_limit: trm_app_protocol::lan::limit::RateLimiter,
+    firewall: Mutex<Option<String>>,
     listener: AsyncMutex<()>,
     network: Mutex<Option<(String, tokio::sync::oneshot::Sender<()>)>>,
     events: broadcast::Sender<Outgoing>,
@@ -69,17 +109,51 @@ pub struct Service {
 }
 static SERVICE: OnceLock<Arc<Service>> = OnceLock::new();
 pub fn initialize(app: AppHandle, root: PathBuf) -> Result<(), String> {
+    SERVICE
+        .set(create(backend::Backend::Desktop(app), root)?)
+        .map_err(|_| "mobile_already_initialized".into())
+}
+fn create(backend: backend::Backend, root: PathBuf) -> Result<Arc<Service>, String> {
     let pairing = pairing::Pairing::open(&root)?;
     let jobs = media::restore(&root);
+    let settings = control::Settings::open(&root)?;
+    let authority = control::Authority::new(&settings)?;
+    let cfg = crate::config::read(&root);
+    let input = cfg
+        .get("sg_input_device")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let mut route = control::Route {
+        input: control::Input::Computer {
+            endpoint_id: if input.is_empty() {
+                String::new()
+            } else {
+                catalog::id(input)
+            },
+        },
+        outputs: vec![],
+    };
+    if let Some(id) = crate::audio_voice::voice_device(&root) {
+        route.outputs.push(control::Output {
+            kind: "computer".into(),
+            endpoint_id: id,
+            device_id: String::new(),
+            enabled: true,
+            gain: 1.0,
+        });
+    }
     let service = Arc::new(Service {
-        app,
+        backend,
         root,
         session: pairing::secret(),
         port: AtomicU16::new(0),
         revision: AtomicU64::new(0),
         inner: Mutex::new(Inner {
             pairing,
-            online: None,
+            online: HashMap::new(),
+            route,
+            route_explicit: false,
+            starting_route: None,
             selected: false,
             input: None,
             pending: Vec::new(),
@@ -90,7 +164,25 @@ pub fn initialize(app: AppHandle, root: PathBuf) -> Result<(), String> {
             clips: mixer::Clips::new(),
             drops: 0,
         }),
-        operations: AsyncMutex::new(()),
+        operations: Arc::new(AsyncMutex::new(())),
+        authority,
+        settings,
+        explicit_computer_route: AtomicBool::new(false),
+        switching: AtomicBool::new(false),
+        // Exactly representable by JSON clients, including browser tools.
+        stream_id: rand::random::<u64>() & ((1_u64 << 53) - 1),
+        audio_generation: AtomicU64::new(1),
+        audio_sequence: AtomicU64::new(0),
+        audio_events: broadcast::channel(32).0,
+        write_limit: trm_app_protocol::lan::limit::RateLimiter::new(
+            trm_app_protocol::lan::limit::LimitConfig {
+                capacity: 60,
+                refill_per_second: 20.0,
+                ..Default::default()
+            },
+        )
+        .map_err(|e| e.to_string())?,
+        firewall: Mutex::new(None),
         listener: AsyncMutex::new(()),
         network: Mutex::new(None),
         events: broadcast::channel(512).0,
@@ -98,12 +190,39 @@ pub fn initialize(app: AppHandle, root: PathBuf) -> Result<(), String> {
         jobs: Mutex::new(jobs),
         uploads: Mutex::new(HashMap::new()),
     });
-    SERVICE
-        .set(service)
-        .map_err(|_| "mobile_already_initialized".to_string())
+    service.start_events();
+    Ok(service)
 }
 fn service() -> Result<Arc<Service>, String> {
     SERVICE.get().cloned().ok_or("mobile_unavailable".into())
+}
+pub fn computer_route_explicit() -> bool {
+    SERVICE
+        .get()
+        .is_some_and(|s| s.explicit_computer_route.load(Ordering::Acquire))
+}
+#[cfg(windows)]
+pub fn needs_software_output() -> bool {
+    SERVICE.get().is_some_and(|s| {
+        if s.explicit_computer_route.load(Ordering::Acquire) {
+            return true;
+        }
+        if s.port.load(Ordering::Acquire) == 0 {
+            return false;
+        }
+        let inner = lock(&s.inner);
+        inner
+            .route
+            .outputs
+            .iter()
+            .any(|output| output.enabled && output.kind.starts_with("mobile"))
+            || inner.online.values().any(Connection::downlink_ready)
+    })
+}
+pub fn publish_computer(samples: &[f32]) {
+    if let Some(s) = SERVICE.get() {
+        s.publish_computer(samples);
+    }
 }
 pub fn selected() -> bool {
     SERVICE.get().is_some_and(|s| lock(&s.inner).selected)
@@ -113,8 +232,11 @@ pub fn stop_audio() {
         s.stop_audio();
     }
 }
+pub use rpc::{local_operation, local_stop_operation};
+
 pub fn shutdown() {
     if let Some(s) = SERVICE.get() {
+        s.notify("server.stopping", json!({}));
         s.disconnect();
         s.close_listener();
     }
@@ -127,19 +249,36 @@ pub fn prepare_start() -> Result<Option<Start>, String> {
     let Some(service) = SERVICE.get() else {
         return Ok(None);
     };
-    if service.converting() {
+    if service.converting() || crate::sts::is_busy() {
         return Err("conversion_busy".into());
     }
     let mut inner = lock(&service.inner);
+    service.audio_generation.fetch_add(1, Ordering::AcqRel);
     if !inner.selected {
+        let config = crate::config::read(&service.root);
+        let input = config
+            .get("sg_input_device")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        inner.route.input = control::Input::Computer {
+            endpoint_id: if input.is_empty() {
+                String::new()
+            } else {
+                catalog::id(input)
+            },
+        };
         return Ok(None);
     }
-    if !inner
-        .online
-        .as_ref()
-        .is_some_and(|c| c.phone["microphone_ready"].as_bool() == Some(true))
-    {
-        return Err(crate::i18n::t("mobile.waitMicrophone"));
+    if !inner.online.values().any(|c| {
+        Some(c.id.as_str())
+            == inner
+                .starting_route
+                .as_ref()
+                .unwrap_or(&inner.route)
+                .mobile_input()
+            && c.microphone_ready()
+    }) {
+        return Err("device_not_ready".into());
     }
     let revision = service.revision.fetch_add(1, Ordering::AcqRel) + 1;
     inner.pending.clear();
@@ -166,6 +305,7 @@ pub fn start_current(start: &Start) -> bool {
 
 impl Service {
     fn close_listener(&self) {
+        self.notify("server.stopping", json!({}));
         self.port.store(0, Ordering::Release);
         if let Some((_, stop)) = lock(&self.network).take() {
             let _ = stop.send(());
@@ -177,28 +317,44 @@ impl Service {
             .any(|j| matches!(string(&j.value, "state"), "queued" | "running"))
     }
     fn engine(&self) -> Value {
-        crate::worker::status_for_ui(&self.root)
+        self.backend.status(&self.root)
     }
     fn running(&self) -> bool {
         matches!(string(&self.engine(), "state"), "running" | "vc")
     }
     fn stop_audio(&self) {
         self.revision.fetch_add(1, Ordering::AcqRel);
+        self.audio_generation.fetch_add(1, Ordering::AcqRel);
         let mut inner = lock(&self.inner);
         inner.input = None;
         inner.pending.clear();
-        // Close queued hardware audio immediately; opening is an explicit control.
-        inner.monitor = None;
-        inner.output = None;
     }
     fn disconnect(&self) {
-        self.stop_audio();
         let mut inner = lock(&self.inner);
-        inner.selected = false;
-        if let Some(c) = inner.online.take() {
+        for (_, c) in inner.online.drain() {
             let _ = self.events.send(Outgoing::Close(c.nonce));
         }
-        inner.clips = mixer::Clips::new();
+    }
+    async fn disconnected(&self, nonce: &str) {
+        let _gate = self.operations.lock().await;
+        let stop = {
+            let mut inner = lock(&self.inner);
+            let removed = inner.online.remove(nonce);
+            removed.is_some_and(|c| {
+                !c.rpc
+                    && inner.route.mobile_input() == Some(c.id.as_str())
+                    && !inner
+                        .online
+                        .values()
+                        .any(|remaining| remaining.id == c.id && remaining.microphone_ready())
+            })
+        };
+        if stop {
+            let _ = self.stop().await;
+            self.authority.changed();
+            self.notify("rvc.session.changed", self.snapshot(None));
+        }
+        self.changed();
     }
     fn status(&self) -> Value {
         let engine = self.engine();
@@ -216,16 +372,19 @@ impl Service {
             "index_rate",
             "in_gain_db",
             "out_gain_db",
-            "block_time",
             "I_noise_reduce",
+            "O_noise_reduce",
+            "threhold",
+            "rms_mix_rate",
+            "f0_repair",
         ] {
             settings.insert(key.into(), cfg.get(key).cloned().unwrap_or(Value::Null));
         }
-        json!({"type":"status","running":inner.selected&&matches!(string(&engine,"state"),"running"|"vc"),
+        json!({"type":"status","running":matches!(string(&engine,"state"),"running"|"vc"),
             "voice":if voice.is_empty(){String::new()}else{catalog::id(voice)},"profile":profile,
-            "settings":settings,"proc_ms":if inner.selected&&string(&engine,"state")=="running"{engine["infer_ms"].clone()}else{Value::Null},
+            "settings":settings,"proc_ms":if string(&engine,"state")=="running"{engine["infer_ms"].clone()}else{Value::Null},
             "buffer_ms":inner.input.as_ref().map(|input|input.queued_ms()),"drops":inner.drops,
-            "engine_error":if inner.selected&&string(&engine,"state")=="error"{engine["error"].clone()}else{json!("")},
+            "engine_error":if string(&engine,"state")=="error"{json!("engine_failed")}else{json!("")},
             "session_id":self.session,"converting":self.converting(),"tracks":inner.clips.status(),
             "diagnostic":false,"selected":inner.selected,"pc_monitor":{"enabled":inner.monitor.is_some(),"device":inner.monitor_device},
             "voice_output":{"enabled":inner.output.is_some(),"device":inner.output_device}})
@@ -235,17 +394,40 @@ impl Service {
         let inner = lock(&self.inner);
         status["enabled"] = json!(self.port.load(Ordering::Acquire) > 0);
         status["port"] = json!(self.port.load(Ordering::Acquire));
-        status["devices"] = inner.pairing.public_devices();
-        status["connected"] = json!(inner.online.is_some());
+        let mut devices = inner.pairing.public_devices();
+        if let Some(devices) = devices.as_array_mut() {
+            for device in devices {
+                let online: Vec<_> = inner
+                    .online
+                    .values()
+                    .filter(|c| device["id"] == c.id)
+                    .collect();
+                device["online"] = json!(!online.is_empty());
+                device["sessions"] = json!(online
+                    .iter()
+                    .map(|c| json!({"id":c.nonce,"phone":c.phone,"rpc":c.rpc}))
+                    .collect::<Vec<_>>());
+            }
+        }
+        status["devices"] = devices;
+        status["connected"] = json!(!inner.online.is_empty());
         status["device"] = inner
             .online
-            .as_ref()
+            .values()
+            .next()
             .map(|c| json!({"id":c.id,"name":c.name,"phone":c.phone}))
             .unwrap_or(Value::Null);
+        status["control"] = self.authority.snapshot(None);
+        status["firewallWarning"] = json!(*lock(&self.firewall));
         status
     }
     fn changed(&self) {
-        let _ = self.app.emit("mobile-changed", self.desktop_status());
+        self.backend.emit("mobile-changed", self.desktop_status());
+    }
+    fn commit_state_change(&self) {
+        self.authority.changed();
+        self.notify("rvc.session.changed", self.snapshot(None));
+        self.changed();
     }
     fn outputs() -> Value {
         json!(fabric_audio::output::devices()
@@ -262,6 +444,24 @@ impl Service {
             .map(|l| json!(l.entries))
             .unwrap_or_else(|_| json!([]));
         json!({"type":"catalog","voices":public,"clips":clips,"output_devices":Self::outputs()})
+    }
+    fn publish_computer(&self, samples: &[f32]) {
+        let Ok(mut inner) = self.inner.try_lock() else {
+            return;
+        };
+        if inner.selected {
+            return;
+        }
+        inner.pending.extend(
+            samples
+                .iter()
+                .flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()),
+        );
+        let complete = inner.pending.len() / (audio::FRAME * 2) * (audio::FRAME * 2);
+        let frames: Vec<u8> = inner.pending.drain(..complete).collect();
+        for frame in frames.chunks_exact(audio::FRAME * 2) {
+            self.output_frame(&mut inner, frame);
+        }
     }
     fn publish(&self, pcm: Vec<u8>) {
         let mut inner = lock(&self.inner);
@@ -282,69 +482,50 @@ impl Service {
             tauri::async_runtime::spawn_blocking(move || drop(retired));
         }
         if let Some(m) = inner.monitor.as_mut() {
-            m.write(&samples);
+            let gain = inner
+                .route
+                .outputs
+                .iter()
+                .find(|o| o.kind == "monitor" && o.enabled)
+                .map_or(1.0, |o| o.gain);
+            m.write(&samples.iter().map(|s| s * gain).collect::<Vec<_>>());
         }
-        if inner.monitor.is_none() || inner.monitor_device != inner.output_device {
-            if let Some(m) = inner.output.as_mut() {
-                m.write(&samples);
-            }
+        if let Some(m) = inner.output.as_mut() {
+            let gain = inner
+                .route
+                .outputs
+                .iter()
+                .find(|o| o.kind == "computer" && o.enabled)
+                .map_or(1.0, |o| o.gain);
+            m.write(&samples.iter().map(|s| s * gain).collect::<Vec<_>>());
         }
         let bytes: Vec<u8> = samples
             .iter()
             .flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes())
             .collect();
-        let _ = self.events.send(Outgoing::Audio(bytes));
+        let _ = self.audio_events.send(AudioPacket {
+            pcm: bytes,
+            generation: self.audio_generation.load(Ordering::Acquire),
+            sequence: self.audio_sequence.fetch_add(1, Ordering::AcqRel),
+            sample_time: pairing::now() * 1000,
+        });
     }
     async fn stop(&self) -> Result<(), String> {
         self.stop_audio();
-        if selected() {
-            crate::engine_stop_vc(self.app.state(), Some(false)).await?;
-        }
+        self.backend.stop().await?;
         self.changed();
         Ok(())
     }
+    // The caller holds operations and has checked the lease at execution time.
     async fn command(self: &Arc<Self>, command: Value) -> Result<Value, String> {
         let kind = string(&command, "type");
-        if kind == "stop" {
-            self.stop().await?;
-            return Ok(self.status());
-        }
-        if kind == "phone_status" {
-            let idle = !self.running();
-            let stop = {
-                let mut inner = lock(&self.inner);
-                let ready = command["microphone_ready"].as_bool() == Some(true);
-                let first_ready = if let Some(c) = inner.online.as_mut() {
-                    c.last_seen = pairing::now();
-                    c.phone = command.clone();
-                    let first = !c.microphone_seen && ready;
-                    c.microphone_seen |= first;
-                    first
-                } else {
-                    false
-                };
-                if idle && first_ready {
-                    inner.selected = true;
-                }
-                !ready && inner.selected && inner.input.is_some()
-            };
-            if stop {
-                self.stop().await?;
-            }
-            return Ok(self.status());
-        }
-        let revision = command["_revision"]
-            .as_u64()
-            .unwrap_or_else(|| self.revision.load(Ordering::Acquire));
-        let _operation = self.operations.lock().await;
-        if kind == "start" && revision != self.revision.load(Ordering::Acquire) {
-            return Err("operation_cancelled".into());
-        }
-        if self.converting() && matches!(kind, "start" | "select" | "settings") {
-            return Err("conversion_busy".into());
-        }
-        if !selected() && self.running() && matches!(kind, "start" | "select" | "settings") {
-            return Err("desktop_busy".into());
+        let revision = self.revision.load(Ordering::Acquire);
+        if matches!(kind, "start" | "select" | "preset" | "settings" | "route") {
+            control::resource_check(
+                self.converting() || crate::sts::is_busy(),
+                self.switching.load(Ordering::Acquire),
+                true,
+            )?;
         }
         match kind {
             "refresh" => {
@@ -354,21 +535,39 @@ impl Service {
                     .map_err(|e| e.to_string());
             }
             "start" => {
-                {
-                    let mut i = lock(&self.inner);
-                    let Some(c) = i.online.as_mut() else {
-                        return Err("connection_failed".into());
-                    };
-                    // Older phones start capture with their connection and have no phone_status message.
-                    if c.phone.as_object().is_some_and(|p| p.is_empty()) {
-                        c.phone = json!({"microphone_ready":true,"legacy":true});
-                    }
-                    i.selected = true;
-                }
-                let result = crate::engine_start_vc(self.app.state()).await?;
+                let result = self.backend.start().await?;
                 if string(&result, "state") == "error" {
-                    return Err(string(&result, "error").into());
+                    return Err("engine_start_failed".into());
                 }
+            }
+            "stop" => {
+                self.stop().await?;
+            }
+            "route" => {
+                self.set_route(
+                    serde_json::from_value(command["route"].clone())
+                        .map_err(|_| "invalid_route")?,
+                )
+                .await?;
+            }
+            "preset" => {
+                let cfg = crate::config::read(&self.root);
+                let id = catalog::id(cfg.get("pth_path").and_then(Value::as_str).unwrap_or(""));
+                let model = lock(&self.models)
+                    .iter()
+                    .find(|m| m["id"] == id)
+                    .cloned()
+                    .ok_or("unknown_voice")?;
+                let preset = string(&command, "id");
+                if !model["profiles"]
+                    .as_array()
+                    .is_some_and(|rows| rows.iter().any(|p| p["id"] == preset))
+                {
+                    return Err("unknown_preset".into());
+                }
+                self.backend
+                    .preset(&self.root, &model, preset, self.running())
+                    .await?;
             }
             "select" => {
                 let model = lock(&self.models)
@@ -385,47 +584,16 @@ impl Service {
                         return Err("unknown_profile".into());
                     }
                 }
-                crate::voices_select(
-                    self.app.clone(),
-                    self.app.state(),
-                    Some(string(&model, "path").into()),
-                    Some(string(&model, "dir").into()),
-                    Some(string(&model, "name").into()),
-                )
-                .await?;
-                if !profile.is_empty() {
-                    crate::voices::set_active_profile(
-                        &self.root,
-                        string(&model, "dir"),
-                        if profile == "__default__" {
-                            ""
-                        } else {
-                            profile
-                        },
-                    )?;
-                }
-                if self.running() {
-                    crate::engine_swap_model(self.app.state()).await?;
-                }
-                let _ = self.app.emit(
-                    "config-changed",
-                    json!({"config":crate::config::read(&self.root)}),
-                );
+                self.backend
+                    .select(&self.root, &model, profile, self.running())
+                    .await?;
             }
             "settings" => {
                 let patch = validate_settings(&command["patch"])?;
-                let app = self.app.clone();
-                let root = self.root.clone();
-                tokio::task::spawn_blocking(move || -> Result<(), String> {
-                    let out = crate::config::update(&root, patch.clone())?;
-                    let _ = app.emit("config-changed", out);
-                    if crate::worker::is_worker_alive(&root) {
-                        crate::worker::set_hot(&root, patch)?;
-                    }
-                    Ok(())
-                })
-                .await
-                .map_err(|e| e.to_string())??;
+                let service = self.clone();
+                self.backend
+                    .settings(&self.root, patch, move || service.commit_state_change())
+                    .await?;
             }
             "monitor" | "output" => {
                 let enabled = command["enabled"].as_bool().ok_or("invalid_setting")?;
@@ -433,24 +601,21 @@ impl Service {
                 if enabled && device.is_empty() {
                     device = fabric_audio::output::default_output_id()?;
                 }
-                let d = device.clone();
-                let monitor = tokio::task::spawn_blocking(move || {
-                    if enabled {
-                        audio::Monitor::open(&d).map(Some)
-                    } else {
-                        Ok(None)
-                    }
-                })
-                .await
-                .map_err(|e| e.to_string())??;
-                let mut inner = lock(&self.inner);
-                if kind == "monitor" {
-                    inner.monitor = monitor;
-                    inner.monitor_device = device;
+                let destination = if kind == "monitor" {
+                    "monitor"
                 } else {
-                    inner.output = monitor;
-                    inner.output_device = device;
-                }
+                    "computer"
+                };
+                let mut route = lock(&self.inner).route.clone();
+                route.outputs.retain(|output| output.kind != destination);
+                route.outputs.push(control::Output {
+                    kind: destination.into(),
+                    endpoint_id: device,
+                    device_id: String::new(),
+                    enabled,
+                    gain: 1.0,
+                });
+                self.set_route(route).await?;
             }
             "play" | "clip" => {
                 let s = self.clone();
@@ -503,14 +668,18 @@ impl Service {
             "ping" => {}
             _ => return Err("unknown_command".into()),
         }
-        self.changed();
+        self.commit_state_change();
         Ok(self.status())
     }
 }
 fn validate_settings(value: &Value) -> Result<Map<String, Value>, String> {
     let mut out = Map::new();
     for (key, value) in value.as_object().ok_or("invalid_setting")? {
-        if key == "I_noise_reduce" && value.is_boolean() {
+        if matches!(
+            key.as_str(),
+            "I_noise_reduce" | "O_noise_reduce" | "f0_repair"
+        ) && value.is_boolean()
+        {
             out.insert(key.clone(), value.clone());
             continue;
         }
@@ -519,7 +688,8 @@ fn validate_settings(value: &Value) -> Result<Map<String, Value>, String> {
             "formant" => (-2.0, 2.0),
             "in_gain_db" => (-12.0, 24.0),
             "out_gain_db" => (-30.0, 12.0),
-            "index_rate" => (0.0, 1.0),
+            "index_rate" | "rms_mix_rate" => (0.0, 1.0),
+            "threhold" => (-60.0, 0.0),
             _ => return Err("invalid_setting".into()),
         };
         let n = value
@@ -541,11 +711,11 @@ fn validate_settings(value: &Value) -> Result<Map<String, Value>, String> {
 #[tauri::command]
 pub fn mobile_status() -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let s = service()?;
-    let mut status = s.desktop_status();
-    status["output_devices"] = Service::outputs();
-    Ok(status)
-
+        let s = service()?;
+        let mut status = s.desktop_status();
+        status["session"] = s.snapshot(None);
+        status["output_devices"] = Service::outputs();
+        Ok(status)
     })();
     result.map_err(|error| crate::diagnostics::command_error("mobile_status", error))
 }
@@ -560,15 +730,17 @@ fn pairing_host(host: Option<String>, addresses: &[String]) -> Result<String, St
     }
 }
 #[tauri::command]
-pub async fn mobile_pairing(host: Option<String>) -> Result<Value, crate::diagnostics::CommandError> {
+pub async fn mobile_pairing(
+    host: Option<String>,
+) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let s = service()?;
     let addresses = gateway::addresses();
     let host = pairing_host(host, &addresses)?;
     s.listen(&host).await?;
-    let endpoint = format!("http://{host}:{}", s.port.load(Ordering::Acquire));
+    let endpoint = format!("{}://{}:{}", if s.settings.allow_http {"http"} else {"https"},gateway::url_host(&host), s.port.load(Ordering::Acquire));
     let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "RVC Fabric".into());
-    let invitation = lock(&s.inner).pairing.invite(&endpoint, &name);
+    let invitation = lock(&s.inner).pairing.invite(&endpoint, &name)?;
     let mut uri = reqwest::Url::parse("rvcfabric://pair").map_err(|e| e.to_string())?;
     uri.query_pairs_mut()
         .append_pair("data", &invitation.to_string());
@@ -579,7 +751,7 @@ pub async fn mobile_pairing(host: Option<String>) -> Result<Value, crate::diagno
         .min_dimensions(256, 256)
         .build();
     Ok(
-        json!({"payload":payload,"svg":svg,"expires_at":invitation["expires_at"],"endpoint":endpoint,"addresses":addresses,"host":host}),
+        json!({"payload":payload,"svg":svg,"code":invitation["code"],"fingerprint":invitation["fingerprint"],"tls":!s.settings.allow_http,"firewallWarning":*lock(&s.firewall),"expires_at":invitation["expires_at"],"endpoint":endpoint,"addresses":addresses,"host":host}),
     )
 
     }.await;
@@ -588,50 +760,63 @@ pub async fn mobile_pairing(host: Option<String>) -> Result<Value, crate::diagno
 #[tauri::command]
 pub async fn mobile_action(action: Value) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let s = service()?;
-    match string(&action, "type") {
-        "use" => {
-            crate::engine_stop_vc(s.app.state(), Some(false)).await?;
-            let mut i = lock(&s.inner);
-            if i.online.is_none() {
-                return Err("connection_failed".into());
+        let s = service()?;
+        s.authority.local();
+        let _gate = s.operations.lock().await;
+        s.authority.local();
+        match string(&action, "type") {
+            "use" | "computer" => {
+                let mut route = lock(&s.inner).route.clone();
+                route.input = if string(&action, "type") == "computer" {
+                    control::Input::Computer {
+                        endpoint_id: string(&action, "endpointId").into(),
+                    }
+                } else {
+                    let id = if string(&action, "id").is_empty() {
+                        lock(&s.inner)
+                            .online
+                            .values()
+                            .find(|c| !c.rpc)
+                            .map(|c| c.id.clone())
+                            .ok_or("device_not_ready")?
+                    } else {
+                        string(&action, "id").into()
+                    };
+                    control::Input::Mobile { device_id: id }
+                };
+                s.set_route(route).await?;
             }
-            i.selected = true;
-        }
-        "computer" => {
-            s.stop().await?;
-            let mut i = lock(&s.inner);
-            i.selected = false;
-            if let Some(c) = i.online.as_mut() {
-                c.microphone_seen = true;
-            }
-        }
-        "disconnect" => {
-            s.stop().await?;
-            s.disconnect();
-        }
-        "disable" => {
-            s.stop().await?;
-            s.disconnect();
-            s.close_listener();
-        }
-        "revoke" => {
-            let id = string(&action, "id");
-            let online = lock(&s.inner).online.as_ref().is_some_and(|c| c.id == id);
-            if online {
-                s.stop().await?;
+            "disconnect" | "disable" => {
+                if selected() {
+                    s.stop().await?;
+                }
                 s.disconnect();
+                if string(&action, "type") == "disable" {
+                    s.close_listener();
+                }
             }
-            lock(&s.inner).pairing.revoke(id)?;
+            "revoke" => {
+                let id = string(&action, "id");
+                lock(&s.inner).pairing.revoke(id)?;
+                s.close_device(id).await;
+            }
+            "rename" => {
+                lock(&s.inner)
+                    .pairing
+                    .devices
+                    .rename(string(&action, "id"), string(&action, "name"))
+                    .map_err(|e| e.to_string())?;
+            }
+            "reclaim" => {}
+            _ => {
+                s.command(action).await?;
+            }
         }
-        _ => {
-            s.command(action).await?;
-        }
+        s.authority.changed();
+        s.changed();
+        Ok(s.desktop_status())
     }
-    s.changed();
-    Ok(s.desktop_status())
-
-    }.await;
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("mobile_action", error))
 }
 

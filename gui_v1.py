@@ -1652,6 +1652,7 @@ if __name__ == "__main__":
                         self.stop_evt,
                     ) = self.audio_proc.get_ptrs_and_events()
 
+                    self._open_output_distribution()
                     self.audio_proc.start()
                     # 实时约束从这一刻才成立：升级到 HIGH（worker 启动时只是
                     # ABOVE_NORMAL，避免导入/预热期挤占其他软件的音频线程）。
@@ -2078,6 +2079,10 @@ if __name__ == "__main__":
             if audio_thread is not None and audio_thread is not threading.current_thread():
                 audio_thread.join(timeout=3.0)
             self._audio_loop_thread = None
+            distributor = getattr(self, "_output_distribution", None)
+            self._output_distribution = None
+            if distributor is not None:
+                distributor.close()
             try:
                 self._save_perf_report()
             except Exception:
@@ -2178,19 +2183,30 @@ if __name__ == "__main__":
             except Exception:
                 pass
 
-        def _commit_output(self, outdata: np.ndarray, buf_size: int) -> None:
-            """Write one block into the shared ring. Underrun writes at play_ptr."""
-            global flag_vc
+        def _open_output_distribution(self):
+            from tools.output_distribution import OutputDistributor
+
+            destinations = {"monitor": self._write_monitor}
             if getattr(self, "_mobile_endpoint", None):
-                if flag_vc and self.audio_proc is not None:
-                    self.audio_proc.publish(outdata)
-                return
-            with self._pcm_bridge_lock:
-                bridge = getattr(self, "_pcm_bridge_writer", None)
-                if bridge is not None:
-                    if flag_vc:
-                        bridge.publish(outdata, int(self.gui_config.samplerate))
-                    return
+                destinations["mobile"] = self.audio_proc.publish
+            elif getattr(self, "_pcm_bridge_writer", None) is not None:
+                bridge = self._pcm_bridge_writer
+                sample_rate = int(self.gui_config.samplerate)
+                destinations["bridge"] = lambda samples: bridge.publish(samples, sample_rate)
+            else:
+                buf_size = len(self.out_buf)
+                destinations["computer"] = lambda samples: self._commit_ring_output(samples, buf_size)
+            self._output_distribution = OutputDistributor(destinations)
+
+        def _commit_output(self, outdata: np.ndarray, buf_size: int) -> None:
+            if flag_vc:
+                distributor = getattr(self, "_output_distribution", None)
+                if distributor is not None:
+                    distributor.publish(outdata)
+
+        def _commit_ring_output(self, outdata: np.ndarray, buf_size: int) -> None:
+            """Legacy device output, owned by its independent destination worker."""
+            global flag_vc
             if self.out_buf is None or not flag_vc:
                 return
             if getattr(self, "out_ptr", None) is None or getattr(self, "play_ptr", None) is None:
@@ -2261,12 +2277,6 @@ if __name__ == "__main__":
         def _emit_silence(self, buf_size: int, start_time: float) -> None:
             ch = int(getattr(self.gui_config, "channels", 2) or 2)
             outdata = np.zeros((int(self.block_frame), max(1, ch)), dtype=np.float32)
-            self._write_monitor(outdata)
-            if getattr(self, "_mobile_endpoint", None):
-                if flag_vc and self.audio_proc is not None:
-                    self.audio_proc.publish(outdata)
-                self.last_infer_ms = int((time.perf_counter() - start_time) * 1000)
-                return
             self._commit_output(outdata, buf_size)
             self._finish_block_timing(start_time)
 
@@ -2358,31 +2368,8 @@ if __name__ == "__main__":
                 outdata = y.reshape(-1, 1)
             else:
                 outdata = np.repeat(y.reshape(-1, 1), ch, axis=1)
-            self._write_monitor(outdata)
-            with self._pcm_bridge_lock:
-                bridge = getattr(self, "_pcm_bridge_writer", None)
-                if bridge is not None:
-                    if flag_vc:
-                        bridge.publish(outdata, int(self.gui_config.samplerate))
-                    self.last_infer_ms = int((time.perf_counter() - start_time) * 1000)
-                    return
-            if self.out_buf is None or not flag_vc:
-                return
-            start = self.out_ptr.value
-            play_pos = self.play_ptr.value
-            delta = (start - play_pos + buf_size) % buf_size
-            write_pos = play_pos if delta < self.block_frame else (start + self.block_frame) % buf_size
-            end = (write_pos + self.block_frame) % buf_size
-            if end > write_pos:
-                self.out_buf[write_pos:end] = outdata
-            else:
-                first = buf_size - write_pos
-                self.out_buf[write_pos:] = outdata[:first]
-                self.out_buf[:end] = outdata[first:]
-            if self.out_ptr is None:
-                return
-            self.out_ptr.value = write_pos
-            self.last_infer_ms = int((time.perf_counter() - start_time) * 1000)
+            self._commit_output(outdata, buf_size)
+            self._finish_block_timing(start_time)
 
         def audio_infer(
             self, buf_size:int # 2 * self.block_frame
@@ -2431,7 +2418,6 @@ if __name__ == "__main__":
             outdata = np.repeat(y.reshape(-1, 1), self.gui_config.channels, axis=1)
 
             # Self-monitor: same converted audio to headphones (main out stays CABLE)
-            self._write_monitor(outdata)
             self._commit_output(outdata, buf_size)
             self._finish_block_timing(start_time)
 
@@ -2500,14 +2486,14 @@ if __name__ == "__main__":
             out_name = self._resolve_device_name(output_device, self.output_devices or [])
             if in_name is None:
                 raise ValueError(f"输入设备不在列表中: {input_device!r}")
-            if out_name is None:
+            if out_name is None and not getattr(self, "_pcm_bridge_name", ""):
                 raise ValueError(f"输出设备不在列表中: {output_device!r}")
             sd.default.device[0] = self.input_devices_indices[
                 self.input_devices.index(in_name)
             ]
-            sd.default.device[1] = self.output_devices_indices[
+            sd.default.device[1] = (self.output_devices_indices[
                 self.output_devices.index(out_name)
-            ]
+            ] if out_name is not None else -1)
             self.gui_config.sg_input_device = in_name
             self.gui_config.sg_output_device = out_name
             printt(
@@ -2536,9 +2522,9 @@ if __name__ == "__main__":
             max_input_channels = sd.query_devices(device=sd.default.device[0])[
                 "max_input_channels"
             ]
-            max_output_channels = sd.query_devices(device=sd.default.device[1])[
+            max_output_channels = (2 if getattr(self, "_pcm_bridge_name", "") else sd.query_devices(device=sd.default.device[1])[
                 "max_output_channels"
-            ]
+            ])
             return min(max_input_channels, max_output_channels, 2)
 
         # ----- Headless worker mode (driven by main_app via JSON files) -----

@@ -12,7 +12,7 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "f02269b436215a04980b0b450edf7764a5d79493", features = ["codegen"] }
+trm-app-protocol = { path = "../../../trm-app-protocol", features = ["codegen"] }
 tauri-build = { version = "2", features = [] }
 
 [[bin]]
@@ -25,7 +25,7 @@ path = "src/bin/catalog-check.rs"
 
 [dependencies]
 fabric-diagnostics = { git = "https://github.com/Turing-Mirror/fabric-diagnostics.git", rev = "606d114cac77f1bcd70abe45ed3a5fd64131f497" }
-trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "f02269b436215a04980b0b450edf7764a5d79493" }
+trm-app-protocol = { path = "../../../trm-app-protocol", features = ["lan", "lan-tls"] }
 fabric-audio = { path = "../audio-core" }
 rtrb = "=0.4.0"
 tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }
@@ -38,6 +38,7 @@ serde_json = "1"
 ripget = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "sync", "net", "io-util", "fs"] }
 axum = { version = "0.8.9", features = ["ws"] }
+axum-server = { version = "0.8", default-features = false, features = ["tls-rustls-no-provider"] }
 futures-util = { version = "0.3", features = ["sink"] }
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rand = "0.9"
@@ -100,3 +101,9 @@ windows-sys = { version = "0.59", features = [
 [[bin]]
 name = "rvc-fabric-mcp"
 path = "src/bin/mcp.rs"
+
+[dev-dependencies]
+tokio-tungstenite = { version = "=0.30.0", features = ["rustls-tls-webpki-roots"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+
+reqwest = { version = "0.12", default-features = false, features = ["json"] }

@@ -121,6 +121,7 @@ def main() -> None:
     fx_chain: RealtimeFxChain | None = None
     audio_proc = None
     bridge_writer = None
+    output_distribution = None
     # 壳在本地输出上播麦克风（原生监听），本进程不再开自己的监听流。
     shell_monitor = False
     bridge_lock = threading.Lock()
@@ -210,16 +211,16 @@ def main() -> None:
             if d["max_output_channels"] > 0 and d.get("hostapi_name") == hostapi_name
         ]
 
-    def set_devices(inp: str, out: str) -> None:
+    def set_devices(inp: str, out: str, output_required=True) -> None:
         nonlocal sg_input, sg_output
         in_name = resolve_device_name(inp or "", input_devices)
         out_name = resolve_device_name(out or "", output_devices)
         if in_name is None:
             raise ValueError("input %r" % (inp,))
-        if out_name is None:
+        if out_name is None and output_required:
             raise ValueError("output %r" % (out,))
         sd.default.device[0] = input_indices[input_devices.index(in_name)]
-        sd.default.device[1] = output_indices[output_devices.index(out_name)]
+        sd.default.device[1] = output_indices[output_devices.index(out_name)] if out_name is not None else -1
         sg_input, sg_output = in_name, out_name
 
     def _read_inuse() -> dict:
@@ -435,7 +436,7 @@ def main() -> None:
 
     def stop_stream() -> None:
         nonlocal audio_proc, in_mem, out_mem, in_buf, out_buf
-        nonlocal bridge_writer, audio_thread
+        nonlocal bridge_writer, audio_thread, output_distribution
         nonlocal in_ptr, out_ptr, play_ptr, in_evt, stop_evt
         nonlocal queue_frames, infer_ema
         flag["vc"] = False
@@ -444,6 +445,9 @@ def main() -> None:
         if audio_thread is not None and audio_thread is not threading.current_thread():
             audio_thread.join(timeout=3.0)
         audio_thread = None
+        if output_distribution is not None:
+            output_distribution.close()
+            output_distribution = None
         _close_monitor()
         with bridge_lock:
             writer = bridge_writer
@@ -508,6 +512,28 @@ def main() -> None:
             )
         )
 
+    def _commit_ring_output(outdata):
+        nonlocal queue_frames
+        buf_size = len(out_buf) if out_buf is not None else 0
+        if out_buf is None or not flag["vc"] or out_ptr is None or play_ptr is None:
+            return
+        start = int(out_ptr.value)
+        play_pos = int(play_ptr.value)
+        delta = (start - play_pos + buf_size) % buf_size
+        write_pos = play_pos if delta < block_frame else (start + block_frame) % buf_size
+        end = (write_pos + block_frame) % buf_size
+        if end > write_pos:
+            out_buf[write_pos:end] = outdata
+        else:
+            first = buf_size - write_pos
+            out_buf[write_pos:] = outdata[:first]
+            out_buf[:end] = outdata[first:]
+        out_ptr.value = write_pos
+        wait = frames_until_block_start(
+            write_pos, play_pos, int(block_frame), int(buf_size)
+        )
+        queue_frames = _delay_ema(queue_frames, float(wait))
+
     def audio_loop():
         nonlocal last_infer_ms, last_input_db, rms_hold, queue_frames, infer_ema
         buf_size = int(block_frame) << 1
@@ -562,33 +588,9 @@ def main() -> None:
                     outdata = y.reshape(-1, 1)
                 else:
                     outdata = np.repeat(y.reshape(-1, 1), int(channels), axis=1)
-                _write_monitor(outdata)
-                with bridge_lock:
-                    if bridge_writer is not None:
-                        if flag["vc"]:
-                            bridge_writer.publish(outdata, int(samplerate))
-                        last_infer_ms = int((time.perf_counter() - t0) * 1000)
-                        queue_frames = 0.0
-                        continue
-                if out_buf is None or not flag["vc"] or out_ptr is None or play_ptr is None:
-                    return
-                start = int(out_ptr.value)
-                play_pos = int(play_ptr.value)
-                delta = (start - play_pos + buf_size) % buf_size
-                write_pos = play_pos if delta < block_frame else (start + block_frame) % buf_size
-                end = (write_pos + block_frame) % buf_size
-                if end > write_pos:
-                    out_buf[write_pos:end] = outdata
-                else:
-                    first = buf_size - write_pos
-                    out_buf[write_pos:] = outdata[:first]
-                    out_buf[:end] = outdata[first:]
-                out_ptr.value = write_pos
+                if output_distribution is not None:
+                    output_distribution.publish(outdata)
                 last_infer_ms = int((time.perf_counter() - t0) * 1000)
-                wait = frames_until_block_start(
-                    write_pos, play_pos, int(block_frame), int(buf_size)
-                )
-                queue_frames = _delay_ema(queue_frames, float(wait))
                 if last_infer_ms > 8:
                     infer_ema = _delay_ema(infer_ema, last_infer_ms / 1000.0)
             except Exception:
@@ -597,7 +599,7 @@ def main() -> None:
 
     def start_stream() -> None:
         nonlocal audio_proc, in_mem, out_mem, in_buf, out_buf
-        nonlocal audio_thread
+        nonlocal audio_thread, output_distribution
         nonlocal in_ptr, out_ptr, play_ptr, in_evt, stop_evt, delay_time
         if flag["vc"]:
             return
@@ -629,6 +631,15 @@ def main() -> None:
             order="C",
         )
         in_ptr, out_ptr, play_ptr, in_evt, stop_evt = audio_proc.get_ptrs_and_events()
+        from tools.output_distribution import OutputDistributor
+
+        destinations = {"monitor": _write_monitor}
+        if bridge_writer is not None:
+            writer, rate = bridge_writer, int(samplerate)
+            destinations["bridge"] = lambda samples: writer.publish(samples, rate)
+        else:
+            destinations["computer"] = _commit_ring_output
+        output_distribution = OutputDistributor(destinations)
         audio_proc.start()
         # 与 gui_v1 一致：实时约束从开流成立，此刻才升 HIGH（启动期只是
         # ABOVE_NORMAL，避免加载/枚举期挤占其他软件的音频线程）。
@@ -669,7 +680,7 @@ def main() -> None:
         )
         for n in notes:
             _log("device pick: %s", n)
-        set_devices(inn or "", out or "")
+        set_devices(inn or "", out or "", output_required=not data.get("_pcm_bridge"))
         wasapi_exclusive = bool(data.get("sg_wasapi_exclusive"))
         monitor_device = str(data.get("monitor_device") or "")
         monitor_enabled = bool(data.get("monitor_enabled") or data.get("monitor_self"))
@@ -713,6 +724,7 @@ def main() -> None:
             **_payload(),
             **_sf(VC_OPENING_STREAM),
         )
+        data["_pcm_bridge"] = bool(cmd.get("pcm_bridge_name")) if isinstance(cmd, dict) else False
         apply_cfg(data)
         dsp_preset = str(data.get("dsp_preset") or dsp_preset or "").strip()
         dsp_params = _resolve_params(

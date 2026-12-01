@@ -38,7 +38,8 @@ class WorkerFeatureTests(unittest.TestCase):
     def test_prewarm_reads_the_saved_voice_before_the_first_stream(self):
         model = SimpleNamespace(tgt_sr=40000, net_g=object())
         loader = Mock(return_value=model)
-        engine = SimpleNamespace(gui_config=SimpleNamespace(pth_path="", n_cpu=2), config=object())
+        engine = SimpleNamespace(gui_config=SimpleNamespace(pth_path="", n_cpu=2), config=object(),
+                                 _pending_model_lock=threading.Lock())
         run = handler(
             "_cmd_prewarm",
             rvc_for_realtime=SimpleNamespace(RVC=loader),

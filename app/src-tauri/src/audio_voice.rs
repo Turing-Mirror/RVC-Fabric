@@ -297,6 +297,7 @@ pub fn voice_device(root: &Path) -> Option<String> {
 
 /// Local output that mirrors voice playback, or `None` when music monitoring is off.
 fn monitor_device(root: &Path, voice_device: &str) -> Option<String> {
+    if crate::mobile::computer_route_explicit() {return None;}
     if crate::config::read(root)
         .get("audio_music_monitor")
         .and_then(serde_json::Value::as_bool)
@@ -313,7 +314,7 @@ fn sync_mic_monitor(voice: &mut VoiceState, root: &Path) {
     let Some(bus) = voice.bus.as_ref() else {
         return;
     };
-    let wanted = voice.shell_mic_monitor
+    let wanted = !crate::mobile::computer_route_explicit() && voice.shell_mic_monitor
         && bus.microphone_attached()
         && crate::config::read(root)
             .get("monitor_self")
@@ -374,6 +375,19 @@ pub fn refresh_mic_monitor(root: &Path) {
     sync_mic_monitor(&mut voice, root);
 }
 
+/// An explicit route owns all destinations, including the final music mix.
+pub fn use_explicit_route() {
+    if !crate::mobile::computer_route_explicit() {
+        return;
+    }
+    let retired = {
+        let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+        release_mic_monitor(&mut voice);
+        voice.monitor.take()
+    };
+    drop(retired);
+}
+
 static VOICE: Mutex<VoiceState> = Mutex::new(VoiceState::new());
 static START_GATE: Mutex<()> = Mutex::new(());
 static ENGINE_STARTING: AtomicU64 = AtomicU64::new(0);
@@ -413,7 +427,7 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
     if voice.pending != 0 {
         return Err("audio_voice_engine_active".into());
     }
-    let configured = voice_device(root).unwrap_or_default();
+    let configured = if crate::mobile::computer_route_explicit() {String::new()} else {voice_device(root).unwrap_or_default()};
     #[cfg(windows)]
     let descriptor = {
         if !configured.is_empty()
@@ -430,13 +444,13 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
             .filter(|bus| bus.has_music())
             .map(|bus| bus.device_id().to_string())
             .unwrap_or(configured);
-        if selected.is_empty() {
+        if selected.is_empty() && !crate::mobile::needs_software_output() {
             None
         } else {
             if engine_output_active(root) {
                 return Err(crate::i18n::t("audio.voiceEngineActive"));
             }
-            if crate::config::read(root)
+            if !selected.is_empty() && crate::config::read(root)
                 .get("audio_preview_device_id")
                 .and_then(|value| value.as_str())
                 == Some(selected.as_str())
@@ -452,6 +466,7 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
             }
             release_mic_monitor(&mut voice);
             let bus = voice.bus.as_mut().unwrap();
+            bus.enable_lan();
             if bus.microphone_attached() {
                 bus.detach_microphone()?;
             }
@@ -461,7 +476,7 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
                 .unwrap_or(0.25);
             match bus.attach_microphone(block_seconds) {
                 Ok(mut descriptor) => {
-                    voice.shell_mic_monitor = local_output(root, &selected).is_some();
+                    voice.shell_mic_monitor = crate::mobile::computer_route_explicit() || local_output(root, &selected).is_some();
                     descriptor.monitor = voice.shell_mic_monitor;
                     sync_mic_monitor(&mut voice, root);
                     Some(descriptor)
@@ -507,6 +522,11 @@ pub fn on_engine_stopped() -> Result<(), String> {
         voice.bus = None;
     }
     Ok(())
+}
+
+pub fn output_available(id: &str) -> bool {
+    VOICE.lock().unwrap_or_else(|e| e.into_inner()).bus.as_ref()
+        .is_some_and(|bus| bus.device_id() == id && bus.output_available())
 }
 
 pub fn microphone_failed() -> bool {
@@ -624,7 +644,7 @@ pub fn start_entry(
     entry_id: String,
     overlay: bool,
 ) -> Result<VoicePlaybackStatus, String> {
-    let device_id = voice_device(root).ok_or("audio_voice_device_missing")?;
+    let device_id = if crate::mobile::computer_route_explicit() {VOICE.lock().unwrap_or_else(|e|e.into_inner()).bus.as_ref().map(|b|b.device_id().to_string()).unwrap_or_default()} else {voice_device(root).ok_or("audio_voice_device_missing")?};
     start_entry_placed(root, entry_id, device_id, StartOptions::new(if overlay {
         MusicPlacement::Overlay
     } else {
@@ -665,7 +685,7 @@ fn start_entry_placed(
             return Err("audio_voice_engine_active".into());
         }
         let cfg = crate::config::read(root);
-        if cfg
+        if !device_id.is_empty() && cfg
             .get("audio_preview_device_id")
             .and_then(|value| value.as_str())
             == Some(device_id.as_str())
@@ -719,6 +739,7 @@ fn start_entry_placed(
             let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
             match voice.bus.as_ref() {
                 Some(bus) if bus.device_id() == device_id && !bus.failed() => bus.format(),
+                _ if device_id.is_empty()=>fabric_audio::format::PcmFormat{sample_rate:48000,channels:1},
                 _ => output::device_format(&device_id)?,
             }
         };
@@ -797,6 +818,7 @@ fn start_entry_placed(
             .is_none_or(|bus| bus.device_id() != device_id || bus.failed())
         {
             voice.bus = Some(VoiceBus::open(device_id.clone())?);
+            voice.bus.as_ref().unwrap().enable_lan();
         }
         let bus = voice.bus.as_mut().unwrap();
         let volume = volume_settings(root);

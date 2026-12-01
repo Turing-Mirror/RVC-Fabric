@@ -2150,7 +2150,10 @@
         "start": "Démarrer",
         "stop": "Arrêter",
         "level": "Niveau d’entrée",
-        "running": "En cours. Parlez dans le microphone"
+        "running": "En cours. Parlez dans le microphone",
+        "cable": "Sortie de la carte son virtuelle",
+        "cableOk": "La carte son virtuelle reçoit la voix transformée.",
+        "cableSilent": "La carte son virtuelle ne reçoit aucun son lorsque vous parlez. Vérifiez qu'une voix est sélectionnée et que le seuil de réponse n'est pas trop élevé."
       },
       "share": {
         "title": "Vous faire entendre",

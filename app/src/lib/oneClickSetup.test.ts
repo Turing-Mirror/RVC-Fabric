@@ -18,6 +18,7 @@ function deps(over: Partial<OneClickDeps>): OneClickDeps & { written: Record<str
     set: (k, v) => {
       written[k] = v;
     },
+    save: async () => {},
     reload: async () => after,
     installCable: async () => true,
     cableInstalled: false,
@@ -56,6 +57,30 @@ describe("runOneClickSetup", () => {
     const res = await runOneClickSetup(d);
     expect(res).toEqual({ ok: false, reasons: ["s.oneClick.notListed"] });
     expect(d.written).toEqual({});
+  });
+
+  it("reports success only after the save settles, and passes save errors on", async () => {
+    let finish!: () => void;
+    const d = deps({ status: after, cableInstalled: true, save: () => new Promise<void>((r) => (finish = r)) });
+    let done = false;
+    const run = runOneClickSetup(d).then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(done).toBe(false);
+    finish();
+    await run;
+    expect(done).toBe(true);
+
+    const failing = deps({ status: after, cableInstalled: true, save: () => Promise.reject(new Error("disk")) });
+    await expect(runOneClickSetup(failing)).rejects.toThrow("disk");
+  });
+
+  it("saves even when nothing needs changing, so an earlier failed write is retried", async () => {
+    const save = vi.fn(async () => {});
+    const cfg = { sg_hostapi: "MME", sg_input_device: MIC, sg_output_device: CABLE_IN, monitor_device: "" };
+    const d = deps({ status: { ...after, output_devices: [CABLE_IN] }, cfg, cableInstalled: true, save });
+    const res = await runOneClickSetup(d);
+    expect(res.ok).toBe(true);
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("stops without writing when the install fails", async () => {

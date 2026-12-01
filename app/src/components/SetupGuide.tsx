@@ -234,6 +234,7 @@ function CableStep({ status, onReloadDevices }: Props) {
     cfg: c.cfg,
     status,
     set: c.set,
+    save: c.save,
     reload: async () => ((await onReloadDevices()) as Record<string, unknown> | null | undefined) ?? status,
   });
   const names = useMemo(() => [...deviceNames(status?.input_devices), ...deviceNames(status?.output_devices)], [status?.input_devices, status?.output_devices]);
@@ -295,6 +296,7 @@ function DevicesStep({ status, workerAlive, devicesBusy, onReloadDevices }: Prop
     cfg: c.cfg,
     status,
     set: c.set,
+    save: c.save,
     reload: async () => ((await onReloadDevices()) as Record<string, unknown> | null | undefined) ?? status,
   });
   const inputs = options(status?.input_devices);

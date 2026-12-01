@@ -33,7 +33,7 @@
 
 变声运行且输出设备是虚拟线注入端（CABLE Input、VoiceMeeter Input 等）时，引擎以共享模式打开同一条线的录音端（CABLE Output 等），只读电平，在心跳里上报 `cable_db`（最近一秒的峰值，dBFS）。打不开就放弃，不影响变声。
 
-- 引擎：`tools/cable_probe.py`，`gui_v1.py` 的 `_open_cable_probe` / `_close_cable_probe`，随音频流开关。录音端按名字配对（Input 换成 Output），优先同一音频接口，兼容 MME 截断的长名字。
+- 引擎：`tools/cable_probe.py`，`gui_v1.py` 的 `_open_cable_probe` / `_close_cable_probe`，随音频流开关。录音端按名字配对：CABLE 系列把 Input 换成 Output；VoiceMeeter 的三条线分别对应 Out B1、B2、B3（兼容旧版名字）。先精确匹配，再匹配 MME 截断的长名字；同一音频接口里有多个候选时不检测，以免读错线路。
 - 判定：`app/src/lib/cableCheck.ts`。录音端电平高于 -60 dBFS 即「已收到变声」，本次运行期间保持；麦克风电平高于 -45 dBFS 累计三秒、录音端仍无信号，判为「暂无输出信号」，提示检查音色和响应阈值。不说话时不下结论。
 - 界面：新手引导「试听变声」一步，在输入电平下方显示「虚拟声卡输出」电平条与结论。
 - 实测：本机 VB-Cable，向 CABLE Input 播放 -20 dBFS 测试音，探测读数为 -20.0 dBFS；静音时为 -90 dBFS。

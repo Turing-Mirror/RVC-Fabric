@@ -171,6 +171,10 @@ class NearFieldDataset(data.Dataset):
     def __len__(self) -> int:
         return self.length
 
+    def shuffle(self, seed: int) -> None:
+        # Training samples are synthesized on the fly with fresh OS entropy per item.
+        self._epoch_seed = seed
+
     def _load(self, rng: random.Random, files: tp.List[str], n: int, gap: tp.Tuple[float, float] = (0, 0)) -> np.ndarray:
         out = np.zeros(n, np.float32)
         pos = int(rng.uniform(0, gap[1]) * self.cfg.sr) if gap[1] > 0 else 0

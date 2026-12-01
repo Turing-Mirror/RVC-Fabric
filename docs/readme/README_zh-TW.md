@@ -43,11 +43,11 @@ NVIDIA 顯示卡使用 CUDA 加速，AMD 和 Intel 顯示卡使用 DirectML 加�
 
 | 平台 | 帳號 |
 | --- | --- |
-| 嗶哩嗶哩 | [图灵镜](https://space.bilibili.com/3546871148579062) |
-| 抖音 | [图灵镜](https://v.douyin.com/6NxXcrKK9cc) |
-| 小紅書 | [图灵镜](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| YouTube | [图灵镜](https://www.youtube.com/@TuringMirror) |
-| QQ 群組 | 图灵镜社群，群組號碼 1077458748 |
+| 嗶哩嗶哩 | [圖靈鏡](https://space.bilibili.com/3546871148579062) |
+| 抖音 | [圖靈鏡](https://v.douyin.com/6NxXcrKK9cc) |
+| 小紅書 | [圖靈鏡](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
+| YouTube | [圖靈鏡](https://www.youtube.com/@TuringMirror) |
+| QQ 群組 | 圖靈鏡社群，群組號碼 1077458748 |
 
 <details>
 <summary>QQ 群組 QR Code</summary>

@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 import numpy as np
 
-# VoiceMeeter 的三条虚拟线：播放端（注入）和录音端各自的名字。
+# VoiceMeeter 的三条虚拟线：播放端（注入）和录音端各自的名字开头。
 # 新版录音端叫 Voicemeeter Out B1/B2/B3，旧版叫 VoiceMeeter Output / Aux Output / VAIO3 Output。
 _VOICEMEETER = (
     ("voicemeeter vaio3 input", ("voicemeeter out b3", "voicemeeter vaio3 output")),
@@ -39,16 +39,19 @@ def is_virtual_inject(name: str) -> bool:
     return "vb-audio virtual cable" in low
 
 
-def paired_capture_names(output_name: str) -> list[str]:
-    """注入端名字 → 可能的录音端名字（小写，按优先顺序）；不是虚拟线返回空表。"""
+def paired_capture_names(output_name: str) -> list[tuple[str, bool]]:
+    """注入端名字 → 可能的录音端名字（小写，按优先顺序）。
+
+    第二项为 True 时它只是名字开头（VoiceMeeter），否则是完整名字。不是虚拟线返回空表。
+    """
     if not is_virtual_inject(output_name):
         return []
     low = output_name.lower()
     for inject, captures in _VOICEMEETER:
         if low.startswith(inject):
-            return list(captures)
+            return [(c, True) for c in captures]
     if "input" in low:
-        return [low.replace("input", "output", 1)]
+        return [(low.replace("input", "output", 1), False)]
     return []
 
 
@@ -68,7 +71,13 @@ def find_capture_index(output_name: str, output_hostapi: Optional[int], devices:
     for i, d in enumerate(devices):
         if int(d.get("max_input_channels", 0) or 0) > 0:
             captures.append((str(d.get("name") or "").lower(), int(d.get("index", i)), d.get("hostapi")))
-    for want in paired_capture_names(output_name):
+    for want, is_prefix in paired_capture_names(output_name):
+        if is_prefix:
+            # 名字开头后面必须是空格或结束，Out B1 不会匹配到 Out B10 之类。
+            hits = [(idx, api) for name, idx, api in captures if name == want or name.startswith(want + " ")]
+            if hits:
+                return _pick(hits, output_hostapi)
+            continue
         exact = [(idx, api) for name, idx, api in captures if name == want]
         if exact:
             return _pick(exact, output_hostapi)
@@ -80,9 +89,6 @@ def find_capture_index(output_name: str, output_hostapi: Optional[int], devices:
         ]
         if cut:
             return _pick(cut, output_hostapi)
-        if any(name.startswith(want) for name, _, _ in captures):
-            starts = [(idx, api) for name, idx, api in captures if name.startswith(want)]
-            return _pick(starts, output_hostapi)
     return None
 
 

@@ -26,7 +26,7 @@ class CableProbeTest(unittest.TestCase):
     def test_pair_name(self):
         self.assertEqual(
             paired_capture_names("CABLE Input (VB-Audio Virtual Cable)"),
-            ["cable output (vb-audio virtual cable)"],
+            [("cable output (vb-audio virtual cable)", False)],
         )
         self.assertEqual(paired_capture_names("耳机 (Realtek Audio)"), [])
 
@@ -56,6 +56,18 @@ class CableProbeTest(unittest.TestCase):
             {"index": 7, "name": "CABLE-A Output (VB-Audio Cable A)", "hostapi": 0, "max_input_channels": 2},
         ]
         self.assertEqual(find_capture_index("CABLE-A Input (VB-Audio Cable A)", 0, devices), 7)
+
+    def test_longer_name_of_another_line_is_not_taken(self):
+        devices = [
+            {"index": 5, "name": "CABLE Output (VB-Audio Virtual Cable) #2", "hostapi": 0, "max_input_channels": 2},
+        ]
+        self.assertIsNone(find_capture_index("CABLE Input (VB-Audio Virtual Cable)", 0, devices))
+
+    def test_old_voicemeeter_names(self):
+        devices = [
+            {"index": 4, "name": "VoiceMeeter Output (VB-Audio VoiceMeeter VAIO)", "hostapi": 1, "max_input_channels": 2},
+        ]
+        self.assertEqual(find_capture_index("VoiceMeeter Input (VB-Audio VoiceMeeter VAIO)", 1, devices), 4)
 
     def test_ambiguous_truncated_name_is_skipped(self):
         devices = [

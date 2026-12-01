@@ -246,6 +246,7 @@ function SettingsPageImpl({
     cfg: c.cfg,
     status: raw,
     set: c.set,
+    save: c.save,
     reload: async () => ((await onReloadDevices?.()) as Record<string, unknown> | null | undefined) ?? raw,
   });
   const [autoDevShown, setAutoDevShown] = useState(false);

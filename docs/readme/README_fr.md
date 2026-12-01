@@ -35,7 +35,7 @@ Les cartes graphiques NVIDIA utilisent l’accélération CUDA, tandis que les c
 ## Démarrage rapide
 
 1. Installez RVC Fabric et suivez les instructions pour configurer ses composants. Redémarrez l’ordinateur après avoir installé la carte son virtuelle VB-Cable.
-2. Sélectionnez le microphone dans « Appareils et audio » et réglez la sortie sur CABLE Input. Dans les paramètres vocaux de QQ, Discord ou du jeu, réglez le microphone sur CABLE Output.
+2. Sélectionnez le microphone dans « Appareil et audio » et réglez la sortie sur CABLE Input. Dans les paramètres vocaux de QQ, Discord ou du jeu, réglez le microphone sur CABLE Output.
 3. Choisissez une voix sur la page d’accueil et activez la conversion de voix. Pour diffuser de la musique, ouvrez « Audio », importez un fichier et double-cliquez sur l’élément pour le lire dans la discussion vocale.
 4. Sélectionnez votre casque comme périphérique d’écoute locale pour entendre à la fois votre voix transformée et la musique en cours de lecture.
 

@@ -35,7 +35,7 @@ NVIDIA graphics cards use CUDA acceleration, while AMD and Intel graphics cards 
 ## Quick start
 
 1. Install RVC Fabric and follow the setup instructions to configure its components. Restart your computer after installing the VB-Cable virtual audio device.
-2. Select your microphone in “Devices & Audio” and set the output to CABLE Input. In the voice settings of QQ, Discord or your game, set the microphone to CABLE Output.
+2. Select your microphone in “Device & Audio” and set the output to CABLE Input. In the voice settings of QQ, Discord or your game, set the microphone to CABLE Output.
 3. Select a voice on the home page and enable voice conversion. To play music, open “Audio”, import a file and double-click its entry to play it into voice chat.
 4. Set the local monitoring device to your headphones to hear both your converted voice and the music being played.
 

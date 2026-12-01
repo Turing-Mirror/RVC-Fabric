@@ -1,0 +1,4 @@
+[
+  {"out": "../images/hero.png", "shot": "../../../assets/screenshots/home.png", "logo": "../../../assets/brand/logo_wordmark.png", "logoh": "96"},
+  {"out": "../images/audio.png", "shot": "../../../assets/screenshots/audio.png", "bg1": "#eef6fd", "bg2": "#f9fbfd"}
+]

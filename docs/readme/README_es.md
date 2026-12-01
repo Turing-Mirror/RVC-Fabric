@@ -1,117 +1,116 @@
 <div align="center">
 
-<img src="../../assets/brand/logo_wordmark.png" alt="RVC Fabric" width="320">
-
-# RVC Fabric
-
 <!-- lang-nav -->
-[简体中文](../../README.md)　·　[繁體中文](./README_zh-TW.md)　·　[English](./README_en.md)　·　[日本語](./README_ja.md)　·　[한국어](./README_ko.md)　·　Español　·　[Français](./README_fr.md)　·　[Русский](./README_ru.md)
+[简体中文](../../README.md)　　[繁體中文](./README_zh-TW.md)　　[English](./README_en.md)　　[日本語](./README_ja.md)　　[한국어](./README_ko.md)　　Español　　[Français](./README_fr.md)　　[Русский](./README_ru.md)
 <!-- lang-nav -->
 
-**Cambiador de voz en tiempo real y panel de sonidos para Windows**
+<p><img src="images/hero.png" alt="RVC Fabric" width="860"></p>
 
-[Sitio oficial](https://www.turingmirror.com/en/products/rvc-fabric/) · [Descargar para Windows](https://www.turingmirror.com/releases/rvc-fabric/setup.exe)
+RVC Fabric es un programa de conversión de voz en tiempo real para Windows desarrollado a partir de [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI).<br>Convierte la voz en tiempo real en QQ, Discord y los chats de voz de los juegos, y reproduce música y efectos de sonido directamente en el chat de voz.
 
-El proyecto está basado en [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) y lo mantiene [Turing Mirror](https://github.com/Turing-Mirror).
-
-[![Licence](https://img.shields.io/badge/LICENSE-MIT-green.svg?style=flat-square)](../../LICENSE)
-[![Based on RVC](https://img.shields.io/badge/based%20on-RVC%20WebUI-1289F0?style=flat-square)](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI)
-
-[Repositorio de GitHub](https://github.com/Turing-Mirror/RVC-Fabric) · [GitHub Releases](https://github.com/Turing-Mirror/RVC-Fabric/releases)
-
-**Redes sociales**　[Bilibili @Turing Mirror](https://space.bilibili.com/3546871148579062)　·　[Douyin @Turing Mirror](https://v.douyin.com/6NxXcrKK9cc) (ID de Douyin `TuringMirror`)　·　[Xiaohongshu @Turing Mirror](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) (ID de Xiaohongshu `TuringMirror`)　·　[YouTube @Turing Mirror](https://www.youtube.com/@TuringMirror) (ID de YouTube `@TuringMirror`)　·　Grupo de QQ @Comunidad Turing Mirror (ID de grupo `1077458748`)
-
-<!-- qq-group -->
-<img src="../../assets/brand/qq_group.jpg" alt="Código QR del grupo de QQ" width="200">
-<!-- qq-group -->
+**[Descargar para Windows](https://www.turingmirror.com/releases/rvc-fabric/setup.exe)**　　[Sitio web oficial](https://www.turingmirror.com/products/rvc-fabric/)　　[Versiones publicadas](https://github.com/Turing-Mirror/RVC-Fabric/releases)
 
 </div>
 
----
+## Funciones principales
 
-## Capturas de pantalla
+### Conversión de voz en tiempo real
 
-![RVC Fabric pantalla de inicio y controles de conversión en tiempo real](../../assets/screenshots/home.png)
+Al seleccionar una voz y activar la conversión, la entrada del micrófono se envía a las aplicaciones de chat de voz con la voz elegida. Puede volver a su voz original con un solo clic. El programa incluye una puerta de ruido, un compresor y un ecualizador de cinco bandas, y permite guardar los parámetros ajustados como preajustes.
 
-![RVC Fabric pantalla de audio para reproducir música en el chat de voz](../../assets/screenshots/audio.png)
+### Biblioteca de audio
 
-![RVC Fabric pantalla de ajustes](../../assets/screenshots/settings.png)
+La biblioteca de audio permite gestionar música, efectos de sonido y fragmentos de audio. Al hacer doble clic en un elemento, su audio se envía al chat de voz junto con la voz convertida. Cada elemento admite reproducción superpuesta, repetición y control de volumen independiente. También se pueden asignar atajos de teclado globales para controlar la reproducción directamente durante una partida.
 
-![RVC Fabric pantalla de herramientas adicionales](../../assets/screenshots/misc.png)
+<div align="center"><img src="images/audio.png" alt="Biblioteca de audio" width="860"></div>
 
-## Introducción al proyecto
+### Voces y entrenamiento
 
-RVC Fabric es una aplicación gratuita y de código abierto para Windows desarrollada por Turing Mirror. Permite cambiar la voz y reproducir música o efectos en QQ, Discord y el chat de voz de los juegos, así como mezclar voz y acompañamiento durante una transmisión. Su biblioteca de audio permite gestionar fragmentos y reproducirlos con atajos de teclado. También incluye gestión de modelos de voz, separación vocal y entrenamiento de modelos.
+La comunidad ofrece modelos de voz para su descarga directa. Las descargas interrumpidas se pueden reanudar. También puede entrenar nuevas voces con su propio material. El asistente de entrenamiento realiza, en orden, la división del audio, la extracción de características, el entrenamiento del modelo y la exportación del índice. El programa también incluye herramientas de separación de voces y conversión de texto a voz.
 
-## Características principales
+### Compatibilidad con tarjetas gráficas
 
-- Reproduce música, efectos o fragmentos seleccionados en el chat de voz junto con el audio del micrófono convertido, con reproducción superpuesta, bucles, volumen independiente y atajos globales.
-- Convierte la voz del micrófono en tiempo real y permite volver a la voz original. La latencia depende del hardware, el modelo y los ajustes de audio.
-- Incluye puerta de ruido, compresor y ecualizador paramétrico de cinco bandas.
-- Permite gestionar modelos y ajustes preestablecidos y descargar modelos de voz desde la comunidad.
-- Ofrece separación de voces, síntesis de voz y entrenamiento de modelos. La interfaz de entrenamiento actual requiere una GPU NVIDIA.
-- Admite NVIDIA CUDA y aceleración DirectML para GPU AMD e Intel.
+Las tarjetas gráficas NVIDIA utilizan aceleración CUDA, mientras que las de AMD e Intel utilizan DirectML. El asistente de instalación detecta el hardware y configura el entorno de ejecución correspondiente.
 
-## Chat de voz y música dentro de los juegos
+## Inicio rápido
 
-1. Instala RVC Fabric y configura los componentes necesarios. Instala el dispositivo de audio virtual VB-Cable y reinicia el equipo.
-2. En los ajustes de audio, selecciona tu micrófono físico y CABLE Input como salida. En QQ, Discord o el juego, selecciona CABLE Output como micrófono.
-3. Importa música o efectos en la biblioteca de audio y haz doble clic en una entrada para reproducirla en el chat de voz. Para cambiar la voz mientras suena la música, selecciona un modelo e inicia la conversión. Ambos audios se mezclan en la misma salida.
-4. Selecciona auriculares para la monitorización local y activa la monitorización de música si la necesitas. Asigna atajos globales a los fragmentos habituales para reproducirlos, pausarlos o detenerlos durante el juego.
+1. Instale RVC Fabric y siga las instrucciones para configurar sus componentes. Reinicie el equipo después de instalar la tarjeta de sonido virtual VB-Cable.
+2. Seleccione el micrófono en «Dispositivos y audio» y establezca la salida en CABLE Input. En los ajustes de voz de QQ, Discord o el juego, establezca el micrófono en CABLE Output.
+3. Seleccione una voz en la página de inicio y active la conversión de voz. Para reproducir música, abra «Audio», importe un archivo y haga doble clic en el elemento para reproducirlo en el chat de voz.
+4. Seleccione los auriculares como dispositivo de monitorización local para escuchar tanto su voz convertida como la música que se está reproduciendo.
 
-## Arquitectura técnica y desarrollo
+## Comunidad
+
+| Plataforma | Cuenta |
+| --- | --- |
+| Bilibili | [Turing Mirror](https://space.bilibili.com/3546871148579062) |
+| Douyin | [Turing Mirror](https://v.douyin.com/6NxXcrKK9cc) |
+| RedNote | [Turing Mirror](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
+| YouTube | [Turing Mirror](https://www.youtube.com/@TuringMirror) |
+| Grupo de QQ | Comunidad de Turing Mirror, número de grupo 1077458748 |
+
+<details>
+<summary>Código QR del grupo de QQ</summary>
+<br>
+<!-- qq-group -->
+<img src="../../assets/brand/qq_group.jpg" alt="Código QR del grupo de QQ" width="200">
+<!-- qq-group -->
+</details>
+
+## Desarrollo
+
+<details>
+<summary>Arquitectura, desarrollo y pruebas</summary>
 
 ### Arquitectura
 
-RVC Fabric adopta un shell de escritorio de **Tauri + Rust + React**, el back-end de **Python Worker** asume todo el cálculo, y los dos se comunican a través del protocolo de archivo JSON:
+La interfaz de escritorio utiliza Tauri, Rust y React. Un proceso de trabajo de Python en segundo plano realiza todos los cálculos, y ambos componentes se comunican mediante un protocolo basado en archivos JSON.
 
+```text
+RVC Fabric.exe (Tauri + Rust + React)
+    │  command.json / status.json / worker.pid
+    ▼
+Runtime\pythonw.exe tools/realtime_worker.py (Python 3.9, CUDA o DirectML)
+    └─ gui_v1.py (entrada y salida de audio e inferencia en tiempo real con rtrvc)
 ```
-RVC Fabric.exe (Tauri + Rust + React interfaz principal del front-end)
-    │
-    ▼ Protocolo de archivo JSON (command.json / status.json / worker.pid)
-Runtime\pythonw.exe tools/realtime_worker.py (Python 3.9 + CUDA / DirectML)
-    └─> gui_v1.py (AudioIoProcess + motor de inferencia en tiempo real rtrvc)
-```
 
-La WebUI de entrenamiento / inferencia superior (Gradio) se conserva con el paquete como una función avanzada, que se puede abrir desde la página "Otros".
+La interfaz web de entrenamiento e inferencia del proyecto original se incluye en el paquete y se puede abrir desde la página «Más».
 
-### Requisitos del entorno y desarrollo
+### Requisitos del entorno
 
-**Requisitos del entorno**: Windows 10/11 · Node.js 20+ · Rust Stable · Python 3.13 (Scripts de desarrollo)
+El desarrollo requiere Windows 10 u 11, Node.js 20 o posterior, Rust Stable y Python 3.13 para ejecutar los scripts de desarrollo.
+
+### Desarrollo local
 
 ```bash
-# 1. Instalar dependencias del front-end
 cd app
 npm install
-
-# 2. Iniciar el modo de desarrollo de escritorio (requiere WebView2 y la cadena de herramientas MSVC)
-npm run tauri:dev
-
-# 3. Solo iniciar la vista previa del navegador de la UI
-npm run dev
+npm run tauri:dev    # Modo de desarrollo de escritorio; requiere WebView2 y la cadena de herramientas MSVC
+npm run dev          # Vista previa de la interfaz solo en el navegador
 ```
 
-### Construcción y pruebas
+### Pruebas
 
-- **Pruebas unitarias**: Ejecute `scripts\run_tests.bat`
-- **Pruebas unitarias del frontend**: `cd app && npm test`
-- **Empaquetar instalador (NSIS)**: `cd app && npm run tauri:build`
-- **Empaquetar paquete offline completo**: `python scripts\build_release.py --variant nvidia|amd|nvidia50`
-- **Construir manifiesto en línea**: `python scripts\build_catalog.py build --diff`
+```bash
+scripts\run_tests.bat    # Pruebas unitarias del backend
+cd app && npm test       # Pruebas unitarias del frontend
+```
 
-## Licencia del código fuente y autorización de uso de voces
+Consulte la [guía de publicación](../release.md) para conocer el proceso de empaquetado y publicación de versiones.
 
-- El código fuente de este proyecto es de código abierto bajo la [Licencia MIT](../../LICENSE).
-- Los pesos del modelo, los paquetes de voz y los recursos de terceros siguen sus acuerdos de licencia originales.
-- Obtenga la autorización del titular de los derechos antes de utilizar la voz de otra persona para el entrenamiento o la conversión.
+</details>
+
+## Licencia y autorización de uso de voces
+
+El código fuente se distribuye bajo la [licencia MIT](../../LICENSE). Los pesos de los modelos, los paquetes de voces y los recursos de terceros están sujetos a sus respectivas licencias. Antes de utilizar la voz de otra persona para entrenamiento o conversión de voz, obtenga su autorización.
 
 ## Agradecimientos
 
-Agradecemos a los siguientes excelentes proyectos de código abierto por brindar soporte técnico para RVC Fabric:
-
-- [Retrieval-based-Voice-Conversion-WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) — Algoritmo central y base superior
-- [ContentVec](https://github.com/auspicious3000/contentvec) · [VITS](https://github.com/jaywalnut310/vits) · [HiFi-GAN](https://github.com/jik876/hifi-gan) · [RMVPE](https://github.com/Dream-High/RMVPE) — Modelos acústicos centrales y algoritmos de tono
-- [faiss](https://github.com/facebookresearch/faiss) · [TorchGate](https://github.com/timsainb/TorchGate) — Recuperación y reducción de ruido en tiempo real
-- [FCPE](https://github.com/CNChTu/FCPE) · [Parselmouth](https://github.com/YannickJadoul/Parselmouth) · [torchcrepe](https://github.com/maxrmorrison/torchcrepe) — Algoritmos de tono opcionales
-- [PyMSS](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) — Motor de separación vocal (sigue a RVC original; sustituye a UVR5) · [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) — Origen de los modelos de separación · [FFmpeg](https://github.com/FFmpeg/FFmpeg) — Procesamiento de audio
-- [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) — Dispositivo de audio virtual que envía la voz convertida a juegos y aplicaciones de voz
+- [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) aporta los algoritmos principales y sirve de base al proyecto.
+- [ContentVec](https://github.com/auspicious3000/contentvec), [VITS](https://github.com/jaywalnut310/vits), [HiFi-GAN](https://github.com/jik876/hifi-gan) y [RMVPE](https://github.com/Dream-High/RMVPE) proporcionan los modelos acústicos y la extracción de tono.
+- [faiss](https://github.com/facebookresearch/faiss) y [TorchGate](https://github.com/timsainb/TorchGate) proporcionan la recuperación de características y la reducción de ruido en tiempo real.
+- [VoxLock](https://github.com/arbazsiddiqui/voxlock) proporciona el modelo de extracción de la voz del hablante objetivo que utiliza «Solo mi voz».
+- [FCPE](https://github.com/CNChTu/FCPE), [Parselmouth](https://github.com/YannickJadoul/Parselmouth) y [torchcrepe](https://github.com/maxrmorrison/torchcrepe) proporcionan algoritmos de tono opcionales.
+- [PyMSS](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) y [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) proporcionan el motor de separación de voces y los modelos de separación.
+- [FFmpeg](https://github.com/FFmpeg/FFmpeg) se encarga del procesamiento de audio.
+- [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) proporciona la tarjeta de sonido virtual que envía la voz convertida a los juegos y las aplicaciones de chat de voz.

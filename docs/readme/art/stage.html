@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  /* README 配图舞台：浅色圆角卡片，可选品牌标识，截图放在带阴影的窗口框里。
+     参数通过地址栏传入：shot、logo、logoh、title、bg1、bg2。 */
+  html, body { margin: 0; background: transparent; }
+  body { font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+  .stage {
+    box-sizing: border-box;
+    width: 1400px;
+    padding: 48px 110px 64px;
+    border-radius: 28px;
+    background: linear-gradient(170deg, var(--bg1), var(--bg2));
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    display: flex; flex-direction: column; align-items: center; gap: 36px;
+  }
+  .brand { display: flex; align-items: center; gap: 22px; }
+  .brand img { display: block; }
+  .brand span { font-size: 44px; font-weight: 600; color: #3f3e5c; letter-spacing: 0.5px; }
+  .window {
+    border-radius: 14px; overflow: hidden; line-height: 0;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 24px 56px rgba(30, 64, 120, 0.14);
+  }
+  .window img { width: 1180px; display: block; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="brand" id="brand"></div>
+  <div class="window"><img id="shot"></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const stage = document.getElementById("stage");
+  stage.style.setProperty("--bg1", q.get("bg1") || "#e6f2fc");
+  stage.style.setProperty("--bg2", q.get("bg2") || "#f8fbfe");
+  document.getElementById("shot").src = q.get("shot");
+  const brand = document.getElementById("brand");
+  if (q.get("logo")) {
+    const img = document.createElement("img");
+    img.src = q.get("logo");
+    img.style.height = (q.get("logoh") || "96") + "px";
+    brand.appendChild(img);
+  }
+  if (q.get("title")) {
+    const s = document.createElement("span");
+    s.textContent = q.get("title");
+    brand.appendChild(s);
+  }
+  if (!brand.children.length) brand.remove();
+</script>
+</body>
+</html>

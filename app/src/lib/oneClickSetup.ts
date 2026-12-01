@@ -16,6 +16,8 @@ export type OneClickDeps = {
   status: Status;
   /** 写一项配置。 */
   set: (key: string, value: unknown, immediate?: boolean) => Promise<void> | void;
+  /** 立即写盘并等待结果。 */
+  save: () => Promise<void>;
   /** 重新枚举设备，返回最新状态。 */
   reload: () => Promise<Status>;
   installCable: () => Promise<boolean>;
@@ -58,7 +60,9 @@ export async function runOneClickSetup(deps: OneClickDeps): Promise<OneClickResu
   const monitor = pickMonitorDevice({ ...deps.cfg, ...patch }, st);
   if (monitor) patch.monitor_device = monitor;
   const keys = Object.keys(patch);
-  keys.forEach((k, i) => void deps.set(k, patch[k], i === keys.length - 1));
+  for (const k of keys) void deps.set(k, patch[k]);
+  // 补丁为空时也要写：上次写失败的值还在待写队列里，界面上看着已经选好了。
+  await deps.save();
   return { ok: true, reasons: advice.reasons };
 }
 
@@ -67,6 +71,7 @@ export function useOneClickSetup(opts: {
   cfg: Record<string, unknown>;
   status: Status;
   set: OneClickDeps["set"];
+  save: OneClickDeps["save"];
   reload: () => Promise<Status>;
 }) {
   const vb = useVbCable();

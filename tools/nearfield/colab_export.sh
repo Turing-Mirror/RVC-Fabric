@@ -7,5 +7,5 @@ NAME=nearfield_m
 OUT="$DRIVE/export"
 mkdir -p "$OUT"
 cd /content/fastenhancer
-python scripts/export_onnx.py -n "$NAME" --onnx-path "$OUT/$NAME.onnx" --test-streaming
+PYTHONPATH=. python scripts/export_onnx.py -n "$NAME" --onnx-path "$OUT/$NAME.onnx"
 ls -la "$OUT"

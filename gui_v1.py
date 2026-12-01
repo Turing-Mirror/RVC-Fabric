@@ -1666,6 +1666,10 @@ if __name__ == "__main__":
                         self._open_monitor_stream()
                     except Exception:
                         traceback.print_exc()
+                    try:
+                        self._open_cable_probe()
+                    except Exception:
+                        traceback.print_exc()
 
                     def audio_loop():
                         global flag_vc
@@ -1733,6 +1737,46 @@ if __name__ == "__main__":
                 "主声音驱动",
             )
             return any(k in low for k in keys)
+
+        def _open_cable_probe(self) -> None:
+            """输出是虚拟线注入端时，读它的录音端电平，确认对方那一侧收得到。"""
+            self._close_cable_probe()
+            if getattr(self, "_mobile_endpoint", None):
+                return
+            from tools.cable_probe import CableProbe, find_capture_index, is_virtual_inject
+
+            out_name = str(getattr(self.gui_config, "sg_output_device", "") or "")
+            if not is_virtual_inject(out_name):
+                return
+            out_idx = self._resolve_output_device_index(out_name)
+            out_api = None
+            if out_idx is not None:
+                try:
+                    out_api = sd.query_devices(out_idx).get("hostapi")
+                except Exception:
+                    out_api = None
+            try:
+                devices = list(sd.query_devices())
+            except Exception:
+                return
+            idx = find_capture_index(out_name, out_api, devices)
+            if idx is None:
+                printt("cable probe: no capture end for %r", out_name)
+                return
+            probe = CableProbe()
+            try:
+                probe.open(sd, idx)
+            except Exception as e:
+                printt("cable probe open failed: %s", e)
+                return
+            self._cable_probe = probe
+            printt("cable probe open: %s idx=%s", probe.name, idx)
+
+        def _close_cable_probe(self) -> None:
+            probe = getattr(self, "_cable_probe", None)
+            self._cable_probe = None
+            if probe is not None:
+                probe.close()
 
         def _close_monitor_stream(self) -> None:
             stream = getattr(self, "monitor_stream", None)
@@ -2040,6 +2084,10 @@ if __name__ == "__main__":
                 traceback.print_exc()
             try:
                 self._close_monitor_stream()
+            except Exception:
+                pass
+            try:
+                self._close_cable_probe()
             except Exception:
                 pass
             with self._pcm_bridge_lock:
@@ -4443,6 +4491,12 @@ if __name__ == "__main__":
                                 "underrun": int(getattr(self, "_underrun_n", 0) or 0),
                                 "input_db": round(
                                     float(getattr(self, "last_input_db", -90.0)), 1
+                                ),
+                                # 虚拟线录音端（对方收声那一头）的电平；没有探测时为 None。
+                                "cable_db": (
+                                    round(float(self._cable_probe.db()), 1)
+                                    if getattr(self, "_cable_probe", None) is not None
+                                    else None
                                 ),
                                 "samplerate": int(
                                     getattr(self.gui_config, "samplerate", 0) or 0

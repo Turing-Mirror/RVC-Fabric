@@ -636,6 +636,9 @@ export function useEngine() {
     micDb: !running || status.input_db === undefined || status.input_db === null
       ? null
       : Number(status.input_db),
+    cableDb: !running || status.cable_db === undefined || status.cable_db === null
+      ? null
+      : Number(status.cable_db),
     thresholdDb: Number(status.threhold ?? -60),
   };
 }

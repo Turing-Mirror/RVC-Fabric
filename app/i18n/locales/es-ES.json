@@ -2150,7 +2150,10 @@
         "start": "Iniciar",
         "stop": "Detener",
         "level": "Nivel de entrada",
-        "running": "En marcha. Habla al micrófono"
+        "running": "En marcha. Habla al micrófono",
+        "cable": "Salida de la tarjeta de sonido virtual",
+        "cableOk": "La tarjeta de sonido virtual recibe la voz transformada.",
+        "cableSilent": "La tarjeta de sonido virtual no recibe sonido mientras habla. Compruebe que haya una voz seleccionada y que el umbral de respuesta no sea demasiado alto."
       },
       "share": {
         "title": "Que te oigan los demás",

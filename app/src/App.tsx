@@ -1651,6 +1651,7 @@ export default function App() {
         running={engine.running}
         starting={engine.starting}
         micDb={engine.micDb ?? undefined}
+        cableDb={engine.cableDb ?? undefined}
         onToggleRun={() => void engine.toggleRun()}
         onNavigate={setPage}
       />

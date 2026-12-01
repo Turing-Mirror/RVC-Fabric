@@ -58,6 +58,31 @@ describe("runOneClickSetup", () => {
     expect(d.written).toEqual({});
   });
 
+  it("reports success only after the final write settles, and passes write errors on", async () => {
+    let finish!: () => void;
+    const immediate: boolean[] = [];
+    const d = deps({
+      status: after,
+      cableInstalled: true,
+      set: (_k, _v, now) => {
+        immediate.push(!!now);
+        return now ? new Promise<void>((r) => (finish = r)) : undefined;
+      },
+    });
+    let done = false;
+    const run = runOneClickSetup(d).then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(done).toBe(false);
+    expect(immediate.filter(Boolean)).toHaveLength(1);
+    expect(immediate[immediate.length - 1]).toBe(true);
+    finish();
+    await run;
+    expect(done).toBe(true);
+
+    const failing = deps({ status: after, cableInstalled: true, set: (_k, _v, now) => (now ? Promise.reject(new Error("disk")) : undefined) });
+    await expect(runOneClickSetup(failing)).rejects.toThrow("disk");
+  });
+
   it("stops without writing when the install fails", async () => {
     const d = deps({ installCable: async () => false });
     const res = await runOneClickSetup(d);

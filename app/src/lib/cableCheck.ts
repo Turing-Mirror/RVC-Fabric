@@ -32,14 +32,28 @@ export function stepCable(
   return { verdict: speechMs >= SILENT_AFTER_MS ? "silent" : "waiting", speechMs };
 }
 
+/** 判定按固定间隔推进，不依赖电平数值是否变化。 */
+export const CABLE_TICK_MS = 250;
+
 export function useCableCheck(running: boolean, micDb: number | null | undefined, cableDb: number | null | undefined): CableVerdict {
   const [state, setState] = useState<CableState>(CABLE_IDLE);
-  const last = useRef(0);
+  const levels = useRef({ micDb: micDb ?? null, cableDb: cableDb ?? null });
+  levels.current = { micDb: micDb ?? null, cableDb: cableDb ?? null };
   useEffect(() => {
-    const now = Date.now();
-    const dt = last.current ? now - last.current : 0;
-    last.current = now;
-    setState((prev) => stepCable(prev, { running, micDb: micDb ?? null, cableDb: cableDb ?? null, dt }));
-  }, [running, micDb, cableDb]);
+    if (!running) {
+      setState(CABLE_IDLE);
+      return;
+    }
+    let last = Date.now();
+    const tick = () => {
+      const now = Date.now();
+      const dt = now - last;
+      last = now;
+      setState((prev) => stepCable(prev, { running: true, ...levels.current, dt }));
+    };
+    tick();
+    const id = window.setInterval(tick, CABLE_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [running]);
   return state.verdict;
 }

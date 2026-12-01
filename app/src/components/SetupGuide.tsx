@@ -13,6 +13,7 @@ import { useConfig } from "../hooks/useConfig";
 import { setConfig } from "../lib/config";
 import { pickMonitorDevice } from "../lib/deviceSetup";
 import { useOneClickSetup } from "../lib/oneClickSetup";
+import { useCableCheck } from "../lib/cableCheck";
 import { buildRoutes, detectRoutes, deviceNames, useVbCable } from "../lib/routes";
 import { formatLocalizedList } from "../lib/voiceDisplay";
 import { issueLink, qqGroupLink } from "../lib/links";
@@ -54,6 +55,8 @@ type Props = {
   running: boolean;
   starting: boolean;
   micDb?: number;
+  /** 虚拟声卡录音端电平；输出不是虚拟声卡时为空。 */
+  cableDb?: number;
   onToggleRun: () => void;
   onNavigate: (page: PageId) => void;
 };
@@ -327,9 +330,11 @@ function DevicesStep({ status, workerAlive, devicesBusy, onReloadDevices }: Prop
 }
 
 /** 第四步：开一次变声，看电平、听监听。 */
-function TryStep({ status, running, starting, micDb, onToggleRun, onRestart }: Props) {
+function TryStep({ status, running, starting, micDb, cableDb, onToggleRun, onRestart }: Props) {
   const c = useConfig();
   const level = micDb === undefined ? 0 : Math.max(0, Math.min(1, (micDb + 60) / 60));
+  const cableLevel = cableDb === undefined ? 0 : Math.max(0, Math.min(1, (cableDb + 60) / 60));
+  const cable = useCableCheck(running, micDb ?? null, cableDb ?? null);
   // 输出走虚拟声卡时本人听不到变声，试听要靠监听。监听是冷参数，运行中切换就重启一次。
   const monitor = async (v: boolean) => {
     await setMonitor(c, status, v);
@@ -351,6 +356,19 @@ function TryStep({ status, running, starting, micDb, onToggleRun, onRestart }: P
           <div className="h-1.5 rounded-full overflow-hidden bg-[color-mix(in_srgb,var(--ink)_8%,transparent)]">
             <div className="h-full rounded-full bg-[var(--accent)] origin-left transition-transform duration-200" style={{ transform: `scaleX(${running ? level : 0})` }} />
           </div>
+          {cable !== "none" ? (
+            <>
+              <div className="text-[12.5px] text-[var(--meta)] mt-3 mb-1.5">{t("s.guide.try.cable")}</div>
+              <div className="h-1.5 rounded-full overflow-hidden bg-[color-mix(in_srgb,var(--ink)_8%,transparent)]">
+                <div className="h-full rounded-full bg-[var(--accent)] origin-left transition-transform duration-200" style={{ transform: `scaleX(${cableLevel})` }} />
+              </div>
+              {cable === "ok" || cable === "silent" ? (
+                <div className={`text-[12.5px] mt-1.5 ${cable === "ok" ? "text-[var(--accent-text)]" : "text-[var(--danger-text)]"}`}>
+                  {t(cable === "ok" ? "s.guide.try.cableOk" : "s.guide.try.cableSilent")}
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </div>
       </div>
     </div>

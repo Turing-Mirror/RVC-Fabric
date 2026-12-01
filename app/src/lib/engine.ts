@@ -30,6 +30,8 @@ export type EngineStatus = {
   sg_input_device?: string;
   sg_output_device?: string;
   last_input_db?: number;
+  /** 虚拟声卡录音端（对方收声那一头）的峰值电平，dBFS；输出不是虚拟声卡时为 null。 */
+  cable_db?: number | null;
   meter_level?: number;
   threshold_meter?: number;
   threhold?: number;

@@ -2150,7 +2150,10 @@
         "start": "Start",
         "stop": "Stop",
         "level": "Input level",
-        "running": "Running. Speak into the microphone"
+        "running": "Running. Speak into the microphone",
+        "cable": "Virtual sound card output",
+        "cableOk": "The virtual sound card is receiving the converted voice.",
+        "cableSilent": "The virtual sound card receives no sound while you speak. Make sure a voice is selected and the response threshold is not too high."
       },
       "share": {
         "title": "Let others hear you",

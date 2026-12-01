@@ -30,7 +30,10 @@ SOURCES = {
         license="Apache-2.0",
     ),
     "vctk": dict(
-        urls=["https://datashare.ed.ac.uk/server/api/core/bitstreams/535f4286-e54c-4038-838c-a02285e32cb2/content"],
+        urls=[[
+            "https://datashare.ed.ac.uk/server/api/core/bitstreams/535f4286-e54c-4038-838c-a02285e32cb2/content",
+            "https://huggingface.co/datasets/duanyu027/vctk_0.92/resolve/main/DS_10283_3443.zip",
+        ]],
         include=["wav48_silence_trimmed/"],
         only_suffix="_mic1.flac",
         kind="speech",
@@ -63,13 +66,23 @@ SOURCES = {
 AUDIO = (".wav", ".flac", ".WAV", ".FLAC")
 
 
-def download(url: str, dest: Path) -> Path:
+def download(url_or_mirrors, dest: Path) -> Path:
     if dest.exists() and dest.stat().st_size > 0:
         return dest
+    mirrors = [url_or_mirrors] if isinstance(url_or_mirrors, str) else list(url_or_mirrors)
     part = dest.with_suffix(dest.suffix + ".part")
-    subprocess.run(["aria2c", "-x8", "-s8", "-c", "-q", "-d", str(dest.parent), "-o", part.name, url], check=True)
-    part.rename(dest)
-    return dest
+    last_err = None
+    for url in mirrors:
+        try:
+            subprocess.run(["aria2c", "-x8", "-s8", "-c", "-q", "-d", str(dest.parent), "-o", part.name, url], check=True)
+            part.rename(dest)
+            return dest
+        except subprocess.CalledProcessError as e:
+            last_err = e
+            for stale in (part, Path(str(part) + ".aria2")):
+                stale.unlink(missing_ok=True)
+            print(f"[download] failed ({e.returncode}) for {url}, trying next mirror", flush=True)
+    raise last_err
 
 
 def wanted(name: str, spec: dict) -> bool:
@@ -82,12 +95,28 @@ def wanted(name: str, spec: dict) -> bool:
     return not suf or name.endswith(suf)
 
 
+def _extract_zip(z: zipfile.ZipFile, spec: dict, raw: Path) -> int:
+    count = 0
+    for n in z.namelist():
+        if wanted(n, spec):
+            z.extract(n, raw)
+            count += 1
+    if count == 0:
+        for n in z.namelist():
+            if n.lower().endswith(".zip"):
+                inner_path = Path(z.extract(n, raw))
+                try:
+                    with zipfile.ZipFile(inner_path) as inner_z:
+                        count += _extract_zip(inner_z, spec, raw)
+                finally:
+                    inner_path.unlink(missing_ok=True)
+    return count
+
+
 def extract(archive: Path, spec: dict, raw: Path) -> None:
     if spec.get("archive") == "zip" or zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as z:
-            for n in z.namelist():
-                if wanted(n, spec):
-                    z.extract(n, raw)
+            _extract_zip(z, spec, raw)
     else:
         with tarfile.open(archive) as t:
             for m in t:
@@ -111,25 +140,26 @@ def convert(src: Path, dst: Path) -> None:
 def prepare(name: str, spec: dict, out: Path, work: Path, archive_dir: Path, workers: int) -> None:
     done = out / name / ".done"
     if done.exists():
-        print(f"[{name}] already prepared")
+        print(f"[{name}] already prepared", flush=True)
         return
     stored = archive_dir / f"{name}.tar"
     if stored.exists():
-        print(f"[{name}] restoring from {stored}")
+        print(f"[{name}] restoring from {stored}", flush=True)
         with tarfile.open(stored) as t:
             t.extractall(out, filter="data")
         return
     raw = work / "raw" / name
     for i, url in enumerate(spec["urls"]):
         archive = download(url, work / "dl" / f"{name}_{i}")
-        print(f"[{name}] extracting {archive.name}")
+        print(f"[{name}] extracting {archive.name}", flush=True)
         extract(archive, spec, raw)
         archive.unlink()
     files = [p for p in raw.rglob("*") if p.suffix in AUDIO]
-    print(f"[{name}] converting {len(files)} files")
+    print(f"[{name}] converting {len(files)} files", flush=True)
     with cf.ThreadPoolExecutor(workers) as ex:
         list(ex.map(lambda p: convert(p, out / name / p.relative_to(raw).with_suffix(".flac")), files))
-    (out / name / "LICENSE.txt").write_text(f"{name}: {spec['license']}\nsource: {', '.join(spec['urls'])}\n")
+    flat_urls = [u if isinstance(u, str) else u[0] for u in spec["urls"]]
+    (out / name / "LICENSE.txt").write_text(f"{name}: {spec['license']}\nsource: {', '.join(flat_urls)}\n")
     shutil.rmtree(raw, ignore_errors=True)
     done.write_text("ok")
     archive_dir.mkdir(parents=True, exist_ok=True)
@@ -138,7 +168,7 @@ def prepare(name: str, spec: dict, out: Path, work: Path, archive_dir: Path, wor
         t.add(out / name, arcname=name)
     shutil.copyfile(tmp, stored)
     tmp.unlink()
-    print(f"[{name}] done, stored {stored}")
+    print(f"[{name}] done, stored {stored}", flush=True)
 
 
 def main() -> None:

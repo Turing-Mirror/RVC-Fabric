@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "app": {
-    "version": "1.8.8",
+    "version": "1.9.0",
     "channel": "stable",
     "gui": {
       "package_type": "full_package",
-      "version": "1.8.8",
+      "version": "1.9.0",
       "kind": "exe",
-      "url": "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.8.8.exe",
-      "sha256": "a69102e1684e91fb3deae1cddfc0f8d67081b4b33dea0283dc88374d72f12cbf",
-      "size_bytes": 25625310,
+      "url": "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.9.0.exe",
+      "sha256": "91f08e09ade189fee81cd1243ac4345f067a9098e4108e1ef9408518a89b12a4",
+      "size_bytes": 25646162,
       "min_app_version": "1.3.0",
-      "notes": "引擎资源、附加资源与角色包支持同时下载，且每项下载任务均可单独取消。\n下载期间切换至其他页面时，左下角悬浮球将展示全部下载任务及进度，并支持在其中逐项取消。\n未选择音色即开启变声时，会直接提示选择音色，并可一键打开音色列表。"
+      "notes": "修复一键配置在设置未保存成功时仍提示完成的问题。\n新手引导中的虚拟声卡输出检测支持新版 VoiceMeeter 与 VB-Cable A+B，并修复持续说话时不出结论、误判无输出的问题。"
     }
   },
   "community": {
@@ -16904,7 +16904,7 @@
       "group": "realtime",
       "recommended": false,
       "order": 10,
-      "size_bytes": 77584388,
+      "size_bytes": 105865553,
       "files": [
         {
           "name": "enroll.onnx",
@@ -16925,6 +16925,17 @@
           "urls": [
             "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/47597297ee6ddf258fafffa443d46760a2deb30a/fabric/extras/voice-isolation/chunk_int8.onnx",
             "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/chunk_int8.onnx"
+          ],
+          "release_tag": "voice-isolation"
+        },
+        {
+          "name": "speaker.onnx",
+          "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+          "size_bytes": 28281165,
+          "channel": "release",
+          "urls": [
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/f1426658dad12706f1be75dd6f15496fbc49ce00/fabric/extras/voice-isolation/speaker.onnx",
+            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/speaker.onnx"
           ],
           "release_tag": "voice-isolation"
         }

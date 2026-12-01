@@ -10,3 +10,20 @@ Changes: the encoder was fine-tuned in the REAL-TSE tfmap_context_causal_100 bas
 to ONNX by VoxLock. RVC Fabric uses the files unchanged.
 
 VoxCeleb dataset: https://mm.kaist.ac.kr/datasets/voxceleb/
+
+3D-Speaker CAM++ speaker verification
+
+Attribution: 3D-Speaker project and contributors (ModelScope).
+Project: https://github.com/modelscope/3D-Speaker
+License: Apache License 2.0; the license text is included in LICENSE in this directory.
+Upstream license: https://github.com/modelscope/3D-Speaker/blob/main/LICENSE
+
+Original model: iic/speech_campplus_sv_zh_en_16k-common_advanced
+Model page: https://www.modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced
+ONNX export and distribution: sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx)
+Export script: https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/3dspeaker/export-onnx.py
+Distributed filename: 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx
+Local filename: speaker.onnx
+SHA-256: 53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b
+
+Changes: RVC Fabric renames the ONNX file and uses its weights unchanged for speaker verification after VoxLock.

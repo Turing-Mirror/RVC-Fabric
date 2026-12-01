@@ -56,6 +56,168 @@ class IdentityStream:
         return self.stream.push(x)
 
 
+def _speaker_embedding(similarity):
+    """A non-unit ONNX embedding with a known cosine to the first axis."""
+    embedding = np.zeros((1, 192), dtype=np.float32)
+    embedding[0, :2] = (similarity, np.sqrt(1 - similarity ** 2))
+    return [embedding * 3]
+
+
+def _speaker_gate(scores):
+    session = Mock()
+    session.run.side_effect = [_speaker_embedding(1)] + [_speaker_embedding(s) for s in scores]
+    sample = np.sin(np.arange(4 * vi.SR, dtype=np.float32) * 0.1) * 0.1
+    with patch.object(vi, "_session", return_value=session):
+        gate = vi.SpeakerGate(sample)
+    return gate, session
+
+
+class SpeakerGateTests(unittest.TestCase):
+    def test_registration_uses_full_recording_and_normalized_fbank(self):
+        gate, session = _speaker_gate([])
+        features = session.run.call_args.args[1]["x"]
+        self.assertEqual(features.shape, (1, 398, 80))  # Full four seconds, not three.
+        self.assertEqual(features.dtype, np.float32)
+        np.testing.assert_allclose(features.mean(axis=1), 0, atol=1e-5)
+        self.assertAlmostEqual(float(np.linalg.norm(gate.reference)), 1)
+
+    def test_threshold_and_minimum_voiced_duration(self):
+        gate, session = _speaker_gate([0.49, 0.5])
+        self.assertFalse(gate.feed(np.full(29 * 160, 0.1, dtype=np.float32)))
+        self.assertEqual(session.run.call_count, 1)  # Registration only.
+        self.assertFalse(gate.feed(np.full(160, 0.1, dtype=np.float32)))
+        self.assertAlmostEqual(gate.similarity, 0.49, places=5)
+        self.assertTrue(gate.feed(np.full(160, 0.1, dtype=np.float32)))
+        self.assertAlmostEqual(gate.similarity, 0.5, places=5)
+
+    def test_energy_gate_counts_voiced_frames_not_elapsed_time(self):
+        gate, session = _speaker_gate([1])
+        quiet = np.full(vi.SR, 10 ** (-46 / 20), dtype=np.float32)
+        self.assertFalse(gate.feed(quiet))
+        self.assertEqual(session.run.call_count, 1)
+        voiced = np.full(30 * 160, 10 ** (-44 / 20), dtype=np.float32)
+        self.assertTrue(gate.feed(voiced))
+        self.assertEqual(session.run.call_args.args[1]["x"].shape, (1, 28, 80))
+
+    def test_hold_uses_sample_duration_and_includes_half_second(self):
+        gate, _ = _speaker_gate([1, 0, 0, 0, 0])
+        self.assertTrue(gate.feed(np.full(4800, 0.1, dtype=np.float32)))
+        for n in (1000, 1500, 5500):  # Exactly 0.5 s despite variable block sizes.
+            self.assertTrue(gate.feed(np.full(n, 0.1, dtype=np.float32)))
+        self.assertFalse(gate.feed(np.full(160, 0.1, dtype=np.float32)))
+
+    def test_silence_does_not_infer_or_extend_hold_from_old_speech(self):
+        gate, session = _speaker_gate([1])
+        self.assertTrue(gate.feed(np.full(4800, 0.1, dtype=np.float32)))
+        for expected in (True, True, False):
+            self.assertEqual(gate.feed(np.zeros(4000, dtype=np.float32)), expected)
+        self.assertEqual(session.run.call_count, 2)
+        self.assertIsNone(gate.similarity)
+
+    def test_window_expires_and_reset_does_not_reenroll(self):
+        gate, session = _speaker_gate([1])
+        self.assertTrue(gate.feed(np.full(4800, 0.1, dtype=np.float32)))
+        self.assertFalse(gate.feed(np.zeros(vi.SR, dtype=np.float32)))
+        self.assertFalse(gate.feed(np.full(4000, 0.1, dtype=np.float32)))
+        self.assertEqual(session.run.call_count, 2)
+        reference = gate.reference
+        gate.reset()
+        self.assertIs(gate.reference, reference)
+        self.assertFalse(gate.feed(np.full(4000, 0.1, dtype=np.float32)))
+        self.assertEqual(session.run.call_count, 2)
+
+    def test_input_match_opens_when_output_is_below_threshold(self):
+        gate, session = _speaker_gate([0.4, 0.6])
+        y = np.full(4800, 0.1, dtype=np.float32)
+        x = np.full(4800, 0.2, dtype=np.float32)
+        self.assertTrue(gate.feed(y, x))
+        self.assertAlmostEqual(gate.similarity, 0.6, places=5)
+        self.assertEqual(session.run.call_count, 3)  # Reference, output, input.
+
+    def test_matching_output_skips_input_inference_but_keeps_its_history(self):
+        gate, session = _speaker_gate([0.6, 0.7])
+        self.assertTrue(gate.feed(
+            np.full(4800, 0.1, dtype=np.float32), np.full(3200, 0.2, dtype=np.float32),
+        ))
+        self.assertAlmostEqual(gate.similarity, 0.6, places=5)
+        self.assertEqual(session.run.call_count, 2)  # Reference and output only.
+        # The previous input must still count toward the 0.3 s minimum.
+        self.assertTrue(gate.feed(
+            np.zeros(1600, dtype=np.float32), np.full(1600, 0.2, dtype=np.float32),
+        ))
+        self.assertAlmostEqual(gate.similarity, 0.7, places=5)
+        self.assertEqual(session.run.call_count, 3)
+
+    def test_similarity_keeps_the_larger_computed_score(self):
+        gate, session = _speaker_gate([0.4, 0.2])
+        voiced = np.full(4800, 0.1, dtype=np.float32)
+        self.assertFalse(gate.feed(voiced, voiced))
+        self.assertAlmostEqual(gate.similarity, 0.4, places=5)
+        self.assertEqual(session.run.call_count, 3)
+
+    def test_input_can_match_when_output_is_silent_or_too_short(self):
+        for y in (np.zeros(4800, dtype=np.float32), np.full(1600, 0.1, dtype=np.float32)):
+            with self.subTest(output_samples=len(y), output_voiced=bool(np.any(y))):
+                gate, session = _speaker_gate([0.5])
+                self.assertTrue(gate.feed(y, np.full(4800, 0.2, dtype=np.float32)))
+                self.assertAlmostEqual(gate.similarity, 0.5, places=5)
+                self.assertEqual(session.run.call_count, 2)
+
+    def test_input_has_the_same_energy_minimum_and_window_rules(self):
+        gate, session = _speaker_gate([1])
+        silence = np.zeros(vi.SR, dtype=np.float32)
+        self.assertFalse(gate.feed(silence, np.full(vi.SR, 10 ** (-46 / 20), dtype=np.float32)))
+        self.assertFalse(gate.feed(silence, np.full(29 * 160, 10 ** (-44 / 20), dtype=np.float32)))
+        self.assertEqual(session.run.call_count, 1)
+        self.assertTrue(gate.feed(silence, np.full(160, 10 ** (-44 / 20), dtype=np.float32)))
+        self.assertEqual(session.run.call_args.args[1]["x"].shape, (1, 28, 80))
+        self.assertFalse(gate.feed(silence, silence))
+        self.assertFalse(gate.feed(silence, np.full(4000, 0.1, dtype=np.float32)))
+        self.assertEqual(session.run.call_count, 2)
+
+    def test_none_input_preserves_output_only_decisions_and_inference_count(self):
+        blocks = [np.full(n, 0.1, dtype=np.float32) for n in (4000, 800, 160, 4000)]
+        blocks += [np.zeros(n, dtype=np.float32) for n in (4000, 160)]
+        for explicit_none in (False, True):
+            with self.subTest(explicit_none=explicit_none):
+                gate, session = _speaker_gate([0.49, 0.6, 0])
+                decisions = [gate.feed(y, None) if explicit_none else gate.feed(y) for y in blocks]
+                self.assertEqual(decisions, [False, False, True, True, True, False])
+                self.assertEqual(session.run.call_count, 4)
+                self.assertIsNone(gate.similarity)
+
+    def test_reset_clears_both_histories_and_hold_without_reenrolling(self):
+        gate, session = _speaker_gate([0.4, 0.6])
+        self.assertTrue(gate.feed(
+            np.full(4800, 0.1, dtype=np.float32), np.full(8000, 0.2, dtype=np.float32),
+        ))
+        reference = gate.reference
+        gate.reset()
+        self.assertIs(gate.reference, reference)
+        self.assertEqual(len(gate._buffer), 0)
+        self.assertEqual(len(gate._input_buffer), 0)
+        self.assertEqual(gate._samples, 0)
+        self.assertIsNone(gate._last_match)
+        self.assertIsNone(gate.similarity)
+        voiced = np.full(4000, 0.1, dtype=np.float32)
+        self.assertFalse(gate.feed(voiced, voiced))
+        self.assertEqual(session.run.call_count, 3)
+
+    def test_hold_uses_output_samples_when_input_lengths_differ(self):
+        gate, session = _speaker_gate([1])
+        self.assertTrue(gate.feed(
+            np.zeros(160, dtype=np.float32), np.full(4800, 0.1, dtype=np.float32),
+        ))
+        for output_n, input_n, expected in ((4000, 800, True), (4000, 32000, True), (160, 0, False)):
+            self.assertEqual(gate.feed(
+                np.zeros(output_n, dtype=np.float32), np.zeros(input_n, dtype=np.float32),
+            ), expected)
+        self.assertEqual(session.run.call_count, 2)  # Silent input cannot renew a match.
+        self.assertEqual(gate._samples, 8320)
+        self.assertEqual(len(gate._buffer), 8320)
+        self.assertEqual(len(gate._input_buffer), vi.SR)
+
+
 class FeederTests(unittest.TestCase):
     def test_fixed_blocks_have_exactly_512_samples_of_delay(self):
         # Cover whole frames, nonaligned blocks, and blocks smaller than PAD.
@@ -115,8 +277,41 @@ class FeederTests(unittest.TestCase):
         self.assertEqual(stream.n_in, 0)
         np.testing.assert_array_equal(stream.ola, np.zeros(vi.NFFT))
 
+    def test_open_gate_preserves_output_and_reset_clears_gate_state(self):
+        gate = Mock()
+        gate.feed.return_value = True
+        plain, gated = vi.BlockFeeder(IdentityStream()), vi.BlockFeeder(IdentityStream(), gate)
+        for _ in range(4):
+            x = np.full(4000, 0.1, dtype=np.float32)
+            expected = plain.feed(x)
+            np.testing.assert_array_equal(expected, gated.feed(x))
+            y16, x16 = gate.feed.call_args.args
+            np.testing.assert_array_equal(y16, expected)
+            self.assertIs(x16, x)
+        gated.reset()
+        gate.reset.assert_called_once_with()
+
+    def test_gate_failure_mutes_without_escaping_to_audio_thread(self):
+        gate = Mock()
+        gate.feed.side_effect = RuntimeError("speaker model failed")
+        feeder = vi.BlockFeeder(IdentityStream(), gate)
+        with self.assertLogs(vi._LOG, level="ERROR") as logs:
+            for _ in range(2):
+                self.assertFalse(np.any(feeder.feed(np.full(4000, 0.1, dtype=np.float32))))
+        self.assertEqual(len(logs.output), 1)
+        self.assertEqual(gate.feed.call_count, 1)
+        self.assertTrue(feeder.failed)
+
 
 class SampleTests(unittest.TestCase):
+    def test_models_require_the_speaker_model_too(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(vi, "MODEL_DIR", Path(tmp)):
+            for name in ("enroll.onnx", "chunk_int8.onnx"):
+                (Path(tmp) / name).touch()
+            self.assertFalse(vi.models_ready())
+            (Path(tmp) / "speaker.onnx").touch()
+            self.assertTrue(vi.models_ready())
+
     def test_current_and_legacy_user_data_paths(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(vi, "ROOT", Path(tmp)):
             self.assertEqual(vi.sample_path(), Path(tmp) / "User_Data/voice_isolation/sample.wav")
@@ -135,9 +330,14 @@ class SampleTests(unittest.TestCase):
             self.assertEqual(sample.shape, (vi.SAMPLE,))
             self.assertEqual(sample.dtype, np.float32)
             self.assertAlmostEqual(float(np.mean(sample)), 0.2, places=3)
+            complete = vi.load_sample(path, full=True)
+            self.assertEqual(complete.shape, (4 * vi.SR,))
+            self.assertEqual(complete.dtype, np.float32)
             sf.write(str(path), np.zeros(2 * vi.SR), vi.SR)
             with self.assertRaises(ValueError):
                 vi.load_sample(path)
+            with self.assertRaises(ValueError):
+                vi.load_sample(path, full=True)
 
     def test_loudest_three_seconds_are_selected(self):
         sample = np.concatenate([np.zeros(vi.SAMPLE), np.ones(vi.SAMPLE)]).astype(np.float32)
@@ -165,9 +365,11 @@ class WorkerTests(unittest.TestCase):
         apply = _handler("_worker_apply_hot")
         path = Mock()
         path.is_file.return_value = True
+        complete_sample = np.zeros(5 * vi.SR, dtype=np.float32)
         with patch.object(vi, "sample_path", return_value=path), \
                 patch.object(vi, "models_ready", return_value=True) as ready, \
-                patch.object(vi, "load_sample", return_value=np.zeros(vi.SAMPLE)) as load, \
+                patch.object(vi, "load_sample", return_value=complete_sample) as load, \
+                patch.object(vi, "SpeakerGate", side_effect=lambda _: Mock()) as gate, \
                 patch.object(vi, "Isolator", side_effect=lambda _: IdentityStream()) as make:
             apply(engine, {"voice_iso": True})
             first = engine.iso
@@ -179,6 +381,10 @@ class WorkerTests(unittest.TestCase):
             self.assertIsNot(engine.iso, first)
             self.assertEqual(make.call_count, 2)
             self.assertEqual(load.call_count, 2)
+            self.assertEqual(gate.call_count, 2)
+            self.assertIs(gate.call_args.args[0], complete_sample)
+            self.assertIsNot(engine.iso.gate, first.gate)
+            load.assert_called_with(path, full=True)
             apply(engine, {"voice_iso": False})
             self.assertIsNone(engine.iso)
             path.is_file.return_value = False
@@ -190,6 +396,23 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(engine.voice_iso_error, "model_missing")
             apply(engine, {"voice_iso": False})
             engine._worker_write_status.assert_called_with(voice_iso_error=None)
+
+    def test_speaker_registration_failure_reports_model_missing(self):
+        engine = types.SimpleNamespace(
+            gui_config=types.SimpleNamespace(voice_iso=True), iso=None,
+            _worker_write_status=Mock(),
+        )
+        path = Mock()
+        path.is_file.return_value = True
+        with patch.object(vi, "sample_path", return_value=path), \
+                patch.object(vi, "models_ready", return_value=True), \
+                patch.object(vi, "load_sample", return_value=np.zeros(4 * vi.SR)), \
+                patch.object(vi, "Isolator", return_value=IdentityStream()), \
+                patch.object(vi, "SpeakerGate", side_effect=RuntimeError("bad model")), \
+                patch.object(traceback, "print_exc"):
+            _handler("_worker_prepare_voice_iso")(engine)
+        self.assertIsNone(engine.iso)
+        engine._worker_write_status.assert_called_with(voice_iso_error="model_missing")
 
 
 class RealtimeIsolationTests(unittest.TestCase):
@@ -232,6 +455,28 @@ class RealtimeIsolationTests(unittest.TestCase):
                 np.testing.assert_allclose(feeder.feed.call_args.args[0], 0.1)
                 self.assertEqual(stream.iso_dev.shape, stream.input_wav.shape)
                 self.assertTrue(self.torch.isfinite(stream.iso_dev).all())
+
+    def test_offline_stream_shares_the_input_with_isolator_and_gate(self):
+        gate = Mock()
+        gate.feed.return_value = True
+        isolator = Mock()
+        isolator.push.side_effect = lambda x: np.full_like(x, 0.02)
+        sample = np.full(4 * vi.SR, 0.1, dtype=np.float32)
+        with patch.object(vi, "models_ready", return_value=True), \
+             patch.object(vi, "sample_path", return_value=Path(__file__)), \
+             patch.object(vi, "load_sample", return_value=sample), \
+             patch.object(vi, "Isolator", return_value=isolator), \
+             patch.object(vi, "SpeakerGate", return_value=gate):
+            stream = self.stream(voice_iso=True)
+        self.assertIsInstance(stream.iso, vi.BlockFeeder)
+        stream.feed(np.full(stream.block_frame, 0.2, dtype=np.float32))
+        self.assertEqual(gate.feed.call_count, 1)
+        y16, x16 = gate.feed.call_args.args
+        self.assertIs(x16, isolator.push.call_args.args[0])
+        self.assertEqual(len(x16), stream.block_frame_16k)
+        self.assertGreater(float(np.max(x16)), 0.1)
+        np.testing.assert_array_equal(y16[:vi.DELAY], 0)
+        np.testing.assert_allclose(y16[vi.DELAY:], 0.02)
 
     def test_gate_history_and_minimum_threshold(self):
         stream = self.stream()
@@ -281,6 +526,25 @@ class RealtimeIsolationTests(unittest.TestCase):
         self.assertEqual(feeder.feed.call_count, 3)
         self.assertEqual(stream.rvc.calls, 0)
         self.assertEqual(stream._pitch_skip_blocks, 3)
+
+    def test_closed_speaker_gate_uses_the_existing_silent_vc_path(self):
+        stream = self.stream()
+        gate, session = _speaker_gate([0] * 4)
+        isolator = Mock()
+        isolator.push.side_effect = lambda x: np.full_like(x, 0.1)
+        feeder = vi.BlockFeeder(isolator, gate)
+        self.attach(stream, feeder)
+        stream._iso_active = feeder
+        stream.sola_buffer.fill_(1)
+        for _ in range(4):
+            self.assertIsNone(self.rb.process_block(
+                stream, np.full(stream.block_frame, 0.2, dtype=np.float32),
+            ))
+        self.assertEqual(isolator.push.call_count, 4)
+        self.assertGreater(session.run.call_count, 1)
+        self.assertEqual(stream.rvc.calls, 0)
+        self.assertEqual(stream._pitch_skip_blocks, 4)
+        np.testing.assert_allclose(stream.sola_buffer.numpy(), 0.88 ** 4)
 
     def test_vc_features_and_envelope_use_the_isolated_rings(self):
         import librosa
@@ -414,6 +678,7 @@ class LocalModelTests(unittest.TestCase):
         with patch.object(vi, "sample_path", return_value=self.sample_file):
             stream = rb.OfflineStream(fake_rvc, settings, types.SimpleNamespace(device=torch.device("cpu")))
         self.assertIsInstance(stream.iso, vi.BlockFeeder)
+        self.assertIsInstance(stream.iso.gate, vi.SpeakerGate)
         x = self.target[:vi.SR]
         import librosa
 

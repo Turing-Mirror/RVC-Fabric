@@ -194,5 +194,8 @@ export function useConfig() {
   );
   const bool = useCallback((k: string) => cfg[k] === true, [cfg]);
 
-  return { cfg, loaded, error, set, num, str, bool, restartKeys, clearRestartNotice };
+  /** 把所有待写项（含上次写失败放回的）立即写盘。 */
+  const save = flush;
+
+  return { cfg, loaded, error, set, save, num, str, bool, restartKeys, clearRestartNotice };
 }

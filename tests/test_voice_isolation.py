@@ -12,7 +12,6 @@ import ast
 import os
 import sys
 import tempfile
-import threading
 import time
 import traceback
 import types
@@ -601,14 +600,15 @@ class RealtimeIsolationTests(unittest.TestCase):
             return True
 
         stream.in_evt.wait.side_effect = enable
-        stream._write_monitor = Mock()
-        stream._pcm_bridge_lock = threading.Lock()
-        stream._pcm_bridge_writer = Mock()
+        stream._output_distribution = Mock()
+        stream._commit_output = types.MethodType(_handler("_commit_output", flag_vc=True), stream)
+        stream._finish_block_timing = Mock()
         stream._apply_out_gain = Mock(side_effect=AssertionError("gain must not run twice"))
         callback = _handler("audio_infer_dsp", flag_vc=True, process_block=self.rb.process_block)
         callback(stream, 2 * stream.block_frame)
         self.assertEqual(feeder.feed.call_count, 1)
-        emitted = stream._pcm_bridge_writer.publish.call_args.args[0]
+        stream._output_distribution.publish.assert_called_once()
+        emitted = stream._output_distribution.publish.call_args.args[0]
         self.assertEqual(emitted.shape, (stream.block_frame, 1))
         self.assertFalse(np.any(emitted))
 

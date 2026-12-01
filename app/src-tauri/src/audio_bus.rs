@@ -7,7 +7,7 @@ use fabric_audio::pcm_bridge::{Header, MicrophoneBuffering};
 use fabric_audio::{
     decode::{DecodedStream, Decoder},
     format::PcmFormat,
-    output::{self, MusicControl, OutputStream, Track, TrackControl},
+    output::{self, MusicControl, Track, TrackControl},
     resample::Converter,
 };
 use rtrb::{Producer, RingBuffer};
@@ -194,7 +194,7 @@ pub struct NewMusic {
 pub struct VoiceBus {
     device_id: String,
     format: PcmFormat,
-    output: OutputStream,
+    output: crate::audio_distribution::SoftwareOutput,
     music_control: MusicControl,
     music: Vec<Option<Music>>,
     mic_producer: Option<Producer<f32>>,
@@ -207,7 +207,10 @@ pub struct VoiceBus {
 
 impl VoiceBus {
     pub fn open(device_id: String) -> Result<Self, String> {
-        let format = output::device_format(&device_id)?;
+        let format = output::device_format(&device_id).unwrap_or(PcmFormat {
+            sample_rate: 48_000,
+            channels: 1,
+        });
         let capacity = format.samples_for(MIC_BUFFER_SECONDS)?;
         let (mic_producer, mic_pcm) = RingBuffer::new(capacity);
         let (mic_track, mic_control) = Track::new(mic_pcm, None);
@@ -216,7 +219,7 @@ impl VoiceBus {
             .map(|_| Self::idle_track(format))
             .collect();
         let (mixer, music_control) = output::Mixer::with_music_tracks(format, mic_track, tracks)?;
-        let output = output::open(&device_id, mixer)?;
+        let output = crate::audio_distribution::SoftwareOutput::start(mixer,&device_id)?;
         Ok(Self {
             device_id,
             format,
@@ -231,6 +234,8 @@ impl VoiceBus {
         })
     }
 
+    pub fn enable_lan(&self) {self.output.enable_lan();}
+
     pub fn device_id(&self) -> &str {
         &self.device_id
     }
@@ -241,6 +246,9 @@ impl VoiceBus {
 
     pub fn failed(&self) -> bool {
         self.output.failed.load(Ordering::Acquire)
+    }
+    pub fn output_available(&self) -> bool {
+        self.output.available.load(Ordering::Acquire)
     }
 
     fn idle_track(format: PcmFormat) -> Track {

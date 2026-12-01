@@ -5,6 +5,7 @@
 mod diagnostics;
 mod asset_scope;
 mod audio_bus;
+mod audio_distribution;
 mod audio_edit;
 mod audio_library;
 mod audio_mix;
@@ -484,6 +485,16 @@ async fn config_set(
     state: State<'_, Mutex<AppState>>,
     patch: Map<String, Value>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
+    config_set_impl(app, state, patch, || {}).await
+}
+
+async fn config_set_impl(
+    app: AppHandle,
+    state: State<'_, Mutex<AppState>>,
+    patch: Map<String, Value>,
+    on_hot_error: impl FnOnce() + Send + 'static,
+) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     // set_hot 派发要等上一条命令被认领（上限 CMD_ACK_TIMEOUT_MS），同步命令
@@ -541,8 +552,10 @@ async fn config_set(
             if !hot.is_empty() && worker::is_worker_alive(&root) {
                 // 派发被有界拒绝 ≠ 已应用：配置已经落盘，如实报「存了没生效」，
                 // 前端走既有的错误提示路径；worker 不在跑时是纯持久化，不算错。
-                worker::set_hot(&root, hot.clone())
-                    .map_err(|e| format!("{} ({})", crate::i18n::t("s.9249d39bac"), e))?;
+                worker::set_hot(&root, hot.clone()).map_err(|e| {
+                    on_hot_error();
+                    format!("{} ({})", crate::i18n::t("s.9249d39bac"), e)
+                })?;
             }
         }
         let _ = app.emit("config-changed", &out);
@@ -1569,6 +1582,11 @@ async fn engine_start_worker(state: State<'_, Mutex<AppState>>) -> Result<Value,
 
 #[tauri::command]
 async fn engine_start_vc(state: State<'_, Mutex<AppState>>) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
+    engine_start_vc_impl(state).await
+}
+
+async fn engine_start_vc_impl(state: State<'_, Mutex<AppState>>) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     if !paths::runtime_ready(&root) {
@@ -1632,6 +1650,14 @@ async fn engine_start_vc(state: State<'_, Mutex<AppState>>) -> Result<Value, cra
 
 #[tauri::command]
 async fn engine_stop_vc(
+    state: State<'_, Mutex<AppState>>,
+    force: Option<bool>,
+) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_stop_operation();
+    engine_stop_vc_impl(state, force).await
+}
+
+async fn engine_stop_vc_impl(
     state: State<'_, Mutex<AppState>>,
     force: Option<bool>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
@@ -1784,6 +1810,7 @@ async fn dsp_activate(
     state: State<'_, Mutex<AppState>>,
     id: String,
 ) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     // activate 里可能换 worker、派发 set 命令（带认领等待）—— 移出 IPC 线程。
@@ -1815,6 +1842,7 @@ async fn dsp_deactivate(
     app: AppHandle,
     state: State<'_, Mutex<AppState>>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -2651,6 +2679,7 @@ async fn engine_set_hot(
     dsp_preset: Option<String>,
     dsp_params: Option<Value>,
 ) -> Result<u64, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     // 落盘 + set_hot 派发等待都要离开 IPC 线程（R01）。
@@ -2776,6 +2805,11 @@ fn engine_set_hot_inner(
 /// 变声中换音色。不重开流，只把新模型推给引擎。
 #[tauri::command]
 async fn engine_swap_model(state: State<'_, Mutex<AppState>>) -> Result<u64, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
+    engine_swap_model_impl(state).await
+}
+
+async fn engine_swap_model_impl(state: State<'_, Mutex<AppState>>) -> Result<u64, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     // swap_model 走 set_hot，派发等待同样要离开 IPC 线程。
@@ -2978,6 +3012,17 @@ async fn voices_select(
     dir: Option<String>,
     name: Option<String>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
+    voices_select_impl(app, state, path, dir, name).await
+}
+
+async fn voices_select_impl(
+    app: AppHandle,
+    state: State<'_, Mutex<AppState>>,
+    path: Option<String>,
+    dir: Option<String>,
+    name: Option<String>,
+) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     // 目录扫描 + 配置落盘，移出 IPC 线程。
@@ -3004,6 +3049,7 @@ async fn voices_select(
 
 #[tauri::command]
 async fn voices_clear(app: AppHandle, state: State<'_, Mutex<AppState>>) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
     let result: Result<_, String> = async {
     let root = root_clone(&state)?;
     // clear_voice 会给在跑的 worker 发 drop_model（派发等待），移出 IPC 线程。
@@ -3047,11 +3093,12 @@ fn voices_index_list(
 }
 
 #[tauri::command]
-fn voices_index_use(
+async fn voices_index_use(
     state: State<'_, Mutex<AppState>>,
     model_dir: String,
     index_path: String,
 ) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation = mobile::local_operation().await;
     let result: Result<_, String> = (|| {
     let root = root_clone(&state)?;
     voices::set_active_index(&root, &model_dir, &index_path)
@@ -3109,7 +3156,16 @@ fn voices_profiles_list(
 }
 
 #[tauri::command]
-fn voices_profile_use(
+async fn voices_profile_use(
+    state: State<'_, Mutex<AppState>>,
+    model_dir: String,
+    profile_id: String,
+) -> Result<Value, crate::diagnostics::CommandError> {
+    let _operation=mobile::local_operation().await;
+    voices_profile_use_impl(state,model_dir,profile_id)
+}
+
+fn voices_profile_use_impl(
     state: State<'_, Mutex<AppState>>,
     model_dir: String,
     profile_id: String,

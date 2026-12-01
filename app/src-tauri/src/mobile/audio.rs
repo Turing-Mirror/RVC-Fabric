@@ -1,10 +1,4 @@
 use super::pairing::secret;
-use fabric_audio::{
-    format::PcmFormat,
-    output::{self, Mixer, OutputStream, Track},
-    resample::Converter,
-};
-use rtrb::{Producer, RingBuffer};
 use serde_json::{json, Value};
 use std::{
     io::{Read, Write},
@@ -119,7 +113,7 @@ fn read_output(
             break;
         }
         let size = u32::from_be_bytes(size) as usize;
-        if size == 0 || size > RATE as usize * 4 || size % 2 != 0 {
+        if size == 0 || size > RATE as usize * 4 || !size.is_multiple_of(2) {
             break;
         }
         let mut pcm = vec![0; size];
@@ -131,38 +125,23 @@ fn read_output(
         }
     }
 }
-pub struct Monitor {
-    _stream: OutputStream,
-    producer: Producer<f32>,
-    converter: Converter,
-}
+pub struct Monitor(crate::audio_distribution::Sink);
 impl Monitor {
     pub fn open(id: &str) -> Result<Self, String> {
-        let format = output::device_format(id)?;
-        let (producer, consumer) = RingBuffer::new(format.samples_for(2.0)?);
-        let (track, _) = Track::new(consumer, None);
-        let stream = output::open(id, Mixer::new(format, vec![track])?)?;
-        let converter = Converter::new(
-            PcmFormat {
+        crate::audio_distribution::Sink::open(
+            id,
+            fabric_audio::format::PcmFormat {
                 sample_rate: RATE,
                 channels: 1,
             },
-            format,
-        )?;
-        Ok(Self {
-            _stream: stream,
-            producer,
-            converter,
-        })
+        )
+        .map(Self)
     }
     pub fn write(&mut self, pcm: &[f32]) {
-        self.converter.process(pcm, |frame| {
-            if self.producer.slots() >= frame.len() {
-                for sample in frame {
-                    let _ = self.producer.push(*sample);
-                }
-            }
-        });
+        self.0.write(pcm);
+    }
+    pub fn failed(&self) -> bool {
+        self.0.failed()
     }
 }
 

@@ -61,7 +61,7 @@ describe("引导开头的反馈须知", () => {
     vi.useRealTimers();
   });
 
-  it("没看过：先显示须知，五秒后才能点「我知道了」，点完记下并进入第一步", async () => {
+  it("没看过：先显示须知，「我知道了」立即可点，点完记下并进入第一步", async () => {
     const m = mount(guide());
     mounts.push(m);
     await tick();
@@ -69,12 +69,6 @@ describe("引导开头的反馈须知", () => {
     const doc = m.container.ownerDocument;
     expect(doc.body.textContent).toContain(t("s.guide.notice.title"));
     expect(doc.body.textContent).not.toContain(t("s.guide.cable.title"));
-    expect(okButton(m)?.disabled).toBe(true);
-    for (let i = 0; i < 5; i++) {
-      await act(async () => {
-        vi.advanceTimersByTime(1000);
-      });
-    }
     const ok = okButton(m);
     expect(ok?.disabled).toBe(false);
     act(() => ok!.click());

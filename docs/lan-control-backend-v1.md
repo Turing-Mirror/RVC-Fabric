@@ -38,7 +38,22 @@
 | `rvc.preset.select` | 当前音色的预设 `id` |
 | `rvc.settings.update` | `patch` |
 | `rvc.route.set` | `input`、完整 `outputs` 数组 |
-| `rvc.catalog` | 无；返回音色及其预设、输入与输出端点的编号和展示名称 |
+| `rvc.catalog` | 无；返回 `voices`（音色及预设）、`inputs`、`outputs`（端点编号和展示名称）、`clips`（音频库条目） |
+| `rvc.clip.play` | `id`，来自 `clips`；从条目裁剪起点播放，再次播放同一条目会重新开始 |
+| `rvc.clip.control` | `id`、`action`、`value`；见下表 |
+
+插播操作复用旧 `play`／`clip` 的实现，必须在持有租约的 `/v1/rpc` 连接发送，携带与其他写操作相同的四个校验字段。成功返回完整快照，顶层 `tracks` 为当前播放状态数组。`clips` 只包含条目元数据，不包含本机文件路径；条目字段为 `id`、`asset_id`、`name`、`number`、`start`、`end`、`volume`、`looped`。`tracks` 包含 `id`、`name`、`paused`、`pos`（48 kHz 样本位置）、`position` 和 `duration`（秒）、`gain`、`loop`。
+
+| `rvc.clip.control` 的 `action` | 参数 |
+| --- | --- |
+| `pause` | `id`、布尔 `value`；`false` 恢复播放 |
+| `stop` | `id`；停止该条目，已停止时保持停止 |
+| `stop_all` | 无需 `id` 或 `value`；停止全部插播 |
+| `loop` | `id`、布尔 `value` |
+| `gain` | `id`、数值 `value`，范围 0 至 2 |
+| `seek` | `id`、非负数值 `value`，单位为 48 kHz 样本；沿用旧协议，并保留暂停、增益和循环状态 |
+
+目录与快照无需控制权。未知条目返回 `unknown_clip`，操作不存在的播放轨道返回 `unknown_track`（`stop` 除外），超过十六路返回 `clip_limit`，非法动作或参数返回 `invalid_setting`。状态变更仍通过 `rvc.session.changed` 推送。
 
 支持的参数白名单：
 

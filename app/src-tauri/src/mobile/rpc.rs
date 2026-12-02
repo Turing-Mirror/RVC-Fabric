@@ -77,7 +77,8 @@ impl Service {
                 "voice":status["voice"],"preset":status["profile"],"settings":status["settings"],
                 "operation":if self.converting(){"conversion"}else if self.switching.load(Ordering::Acquire){"input_switching"}else{""},
                 "error":if engine["state"]=="error"{"engine_failed"}else{""}},
-            "route":route,"devices":devices,"control":self.authority.snapshot(holder)})
+            "route":route,"devices":devices,"control":self.authority.snapshot(holder),
+            "tracks":status["tracks"]})
     }
     pub(super) async fn close_device(&self, id: &str) {
         let (nonces, stop) = {
@@ -387,7 +388,7 @@ impl Service {
                 .map_err(|_| "catalog_failed")?;
             self.authorize_session(holder)?;
             return Ok(
-                json!({"voices":catalog["voices"],"inputs":self.engine()["input_devices"].as_array().map(|a|a.iter().filter_map(Value::as_str).map(|s|json!({"id":catalog::id(s),"name":s})).collect::<Vec<_>>()),"outputs":Service::outputs()}),
+                json!({"voices":catalog["voices"],"clips":catalog["clips"],"inputs":self.engine()["input_devices"].as_array().map(|a|a.iter().filter_map(Value::as_str).map(|s|json!({"id":catalog::id(s),"name":s})).collect::<Vec<_>>()),"outputs":Service::outputs()}),
             );
         }
         // Renewal does not change ownership or generation and must stay available
@@ -432,6 +433,16 @@ impl Service {
             "rvc.settings.update" => json!({"type":"settings","patch":params["patch"]}),
             "rvc.route.set" => {
                 json!({"type":"route","route":{"input":params["input"],"outputs":params["outputs"]}})
+            }
+            "rvc.clip.play" => json!({"type":"play","id":params["id"]}),
+            "rvc.clip.control" => {
+                if !matches!(
+                    string(&params, "action"),
+                    "pause" | "stop" | "stop_all" | "loop" | "gain" | "seek"
+                ) {
+                    return Err("invalid_setting".into());
+                }
+                json!({"type":"clip","id":params["id"],"action":params["action"],"value":params["value"]})
             }
             _ => return Err("method_not_found".into()),
         };

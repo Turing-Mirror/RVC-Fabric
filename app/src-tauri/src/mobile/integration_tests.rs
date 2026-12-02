@@ -381,6 +381,166 @@ async fn wait_until(ready: impl Fn() -> bool) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn clip_rpc_preserves_library_controls_and_write_authority() {
+    let (service, client, ca) = listen_simulated().await;
+    let root = service.root.clone();
+    let port = service.port.load(Ordering::Acquire);
+    let base = format!("https://127.0.0.1:{port}");
+    let token = pair(&service, &client, &base, "clips-phone").await;
+    let url = format!("wss://127.0.0.1:{port}/v1/rpc");
+    let mut controller = socket(&url, &token, ca.clone()).await;
+    value(&mut controller).await;
+    let mut viewer = socket(&url, &token, ca).await;
+    value(&mut viewer).await;
+
+    // The catalog and authority checks run without a media installation. Where
+    // FFmpeg is installed, exercise the real legacy decoder/mixer as well.
+    let source = root.join("tone.wav");
+    let samples = 48_000u32;
+    let mut wav = Vec::new();
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + samples * 2).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&48_000u32.to_le_bytes());
+    wav.extend_from_slice(&96_000u32.to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&(samples * 2).to_le_bytes());
+    for sample in 0..samples {
+        wav.extend_from_slice(&(if sample % 100 < 50 { 1000i16 } else { -1000i16 }).to_le_bytes());
+    }
+    std::fs::write(&source, wav).unwrap();
+    let clip_id = "clip-1";
+    let mut library = serde_json::to_value(crate::audio_library::Library::default()).unwrap();
+    library["assets"] = json!([{"id":"asset-1","path":source,"origin":source,"source_ids":[],"size":samples*2+44,"modified_ms":null,"duration":1.0,"available":true}]);
+    library["entries"] = json!([{"id":clip_id,"asset_id":"asset-1","name":"Tone","number":null,"start":0.0,"end":null,"volume":1.0,"looped":false}]);
+    std::fs::create_dir_all(root.join("User_Data/audio")).unwrap();
+    std::fs::write(
+        root.join("User_Data/audio/library.json"),
+        library.to_string(),
+    )
+    .unwrap();
+    let catalog = call(&mut viewer, 1, "rvc.catalog", json!({})).await;
+    assert_eq!(catalog["result"]["clips"][0]["id"], clip_id);
+    assert!(!catalog["result"]["clips"].to_string().contains("tone.wav"));
+    assert_eq!(
+        call(&mut viewer, 2, "rvc.clip.play", json!({"id":clip_id})).await["error"]["message"],
+        "control_required"
+    );
+    let lease = call(&mut controller, 1, "control.acquire", json!({})).await["result"].clone();
+    let mut play = write_params(&lease, 0, "play");
+    play["id"] = json!(clip_id);
+    assert_eq!(
+        call(&mut viewer, 3, "rvc.clip.play", play.clone()).await["error"]["message"],
+        "control_lost"
+    );
+    let mut unknown = play.clone();
+    unknown["id"] = json!("missing-clip");
+    unknown["requestId"] = json!("unknown-clip");
+    assert_eq!(
+        call(&mut controller, 2, "rvc.clip.play", unknown).await["error"]["message"],
+        "unknown_clip"
+    );
+
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let tools = fabric_audio::decode::AudioTools::at(&repo);
+    let mut revision = 0;
+    if tools.ready() {
+        for tool in [&tools.ffmpeg, &tools.ffprobe] {
+            let destination = root.join(tool.file_name().unwrap());
+            if std::fs::hard_link(tool, &destination).is_err() {
+                std::fs::copy(tool, destination).unwrap();
+            }
+        }
+        let played = call(&mut controller, 3, "rvc.clip.play", play.clone()).await;
+        assert_eq!(played["result"]["tracks"][0]["id"], clip_id, "{played}");
+        assert_eq!(played["result"]["revision"], 1);
+        assert_eq!(
+            call(&mut controller, 4, "rvc.clip.play", play.clone()).await["result"],
+            played["result"]
+        );
+        let mut different = play.clone();
+        different["requestId"] = json!("stale-play");
+        assert_eq!(
+            call(&mut controller, 5, "rvc.clip.play", different).await["error"]["message"],
+            "revision_conflict"
+        );
+        different = play;
+        different["id"] = json!("different-clip");
+        assert_eq!(
+            call(&mut controller, 6, "rvc.clip.play", different).await["error"]["message"],
+            "request_id_conflict"
+        );
+        revision = 1;
+        for (action, setting, field) in [
+            ("pause", json!(true), "paused"),
+            ("loop", json!(true), "loop"),
+            ("gain", json!(0.4), "gain"),
+            ("pause", json!(false), "paused"),
+        ] {
+            let mut params = write_params(&lease, revision, &format!("control-{revision}"));
+            params["id"] = json!(clip_id);
+            params["action"] = json!(action);
+            params["value"] = setting.clone();
+            let reply = call(&mut controller, 10 + revision, "rvc.clip.control", params).await;
+            if field == "gain" {
+                assert!(
+                    (reply["result"]["tracks"][0][field].as_f64().unwrap() - 0.4).abs() < 0.0001
+                );
+            } else {
+                assert_eq!(reply["result"]["tracks"][0][field], setting, "{reply}");
+            }
+            revision += 1;
+            assert_eq!(reply["result"]["revision"], revision);
+        }
+        let mut invalid = write_params(&lease, revision, "invalid-gain");
+        invalid["id"] = json!(clip_id);
+        invalid["action"] = json!("gain");
+        invalid["value"] = json!(3);
+        assert_eq!(
+            call(&mut controller, 20, "rvc.clip.control", invalid).await["error"]["message"],
+            "invalid_setting"
+        );
+        let mut stop = write_params(&lease, revision, "stop-clip");
+        stop["id"] = json!(clip_id);
+        stop["action"] = json!("stop");
+        let stopped = call(&mut controller, 21, "rvc.clip.control", stop).await;
+        revision += 1;
+        assert_eq!(stopped["result"]["tracks"], json!([]));
+        assert_eq!(stopped["result"]["revision"], revision);
+        let mut replay = write_params(&lease, revision, "play-again");
+        replay["id"] = json!(clip_id);
+        let replayed = call(&mut controller, 22, "rvc.clip.play", replay).await;
+        revision += 1;
+        assert_eq!(replayed["result"]["tracks"][0]["id"], clip_id);
+        assert_eq!(replayed["result"]["revision"], revision);
+    } else {
+        eprintln!("FFmpeg absent: real clip decoder checks were not run");
+    }
+    let mut stop_all = write_params(&lease, revision, "stop-all");
+    stop_all["action"] = json!("stop_all");
+    let stopped = call(&mut controller, 30, "rvc.clip.control", stop_all.clone()).await;
+    assert_eq!(stopped["result"]["tracks"], json!([]));
+    assert_eq!(stopped["result"]["revision"], revision + 1);
+    let observed = call(&mut viewer, 4, "rvc.session.get", json!({})).await;
+    assert_eq!(observed["result"]["tracks"], json!([]));
+    assert_eq!(observed["result"]["revision"], revision + 1);
+    service.authority.local();
+    assert_eq!(
+        call(&mut controller, 31, "rvc.clip.control", stop_all).await["error"]["message"],
+        "control_lost"
+    );
+    service.close_listener();
+    drop((controller, viewer, service));
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn revoked_and_disconnected_sockets_discard_queued_writes() {
     let (service, client, ca) = listen_simulated().await;
     let port = service.port.load(Ordering::Acquire);

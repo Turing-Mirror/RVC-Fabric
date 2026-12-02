@@ -69,7 +69,7 @@ def test_params_survive_json_even_when_they_are_not_json_types():
 
 
 def test_fallback_message_fills_placeholders():
-    assert mc.fallback_message(mc.TRAIN_EPOCH, {"epoch": 3, "total": 20}) == "第 3 / 20 轮"
+    assert mc.fallback_message(mc.TRAIN_EPOCH, {"epoch": 3, "total": 20}) == "第 3 轮，共 20 轮"
 
 
 # ---------------------------------------------------------------------------

@@ -256,7 +256,7 @@ class ModelApplyContractTest(unittest.TestCase):
         st = self._status()
         self.assertEqual(st["model_apply"]["phase"], "failed")
         self.assertEqual(st["model_apply"]["seq"], 7)
-        self.assertIn("换模型失败", st["model_apply"]["error"])
+        self.assertIn("切换音色失败", st["model_apply"]["error"])
         self.assertIsNone(st.get("model_active"))
         self.assertIs(s.rvc, old, "失败的加载绝不能动推理链上的旧模型")
 

@@ -57,6 +57,8 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
   const devices = status.devices || [];
   const pages = Math.max(1, Math.ceil(devices.length / 5));
   const currentPage = Math.min(page, pages - 1);
+  const holderId = status.control?.holder?.device_id;
+  const holder = holderId ? { id: holderId, name: devices.find(d => d.id === holderId)?.name || t("mobile.connectedPhone") } : null;
   const route = (kind: "monitor" | "output") => {
     const current = kind === "monitor" ? status.pc_monitor : status.voice_output;
     const device = routeDevice[kind] || current?.device || "";
@@ -105,8 +107,11 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
         <GainControl label={t("mobile.gain")} value={status.settings?.out_gain_db ?? 0} min={-30} max={12}
           onChange={value => action({ type: "settings", patch: { out_gain_db: value } })} />
       </>}
+      {holder && <ListItem title={t("mobile.control")} desc={t("mobile.controlHeld", { name: holder.name })}
+        right={<Btn disabled={busy} onClick={() => void action({ type: "reclaim" })}>{t("mobile.reclaim")}</Btn>} />}
+      {status.enabled && status.firewallWarning && <ErrorNote text={status.firewallWarning} feature="other" />}
       {devices.slice(currentPage * 5, (currentPage + 1) * 5).map(device => <ListItem key={device.id} title={device.name}
-        desc={t(device.id === status.device?.id ? "mobile.paired" : "mobile.remembered")}
+        desc={t(device.id === holder?.id ? "mobile.controlling" : device.online ? "mobile.online" : "mobile.offline")}
         right={<Btn disabled={busy} onClick={() => void action({ type: "revoke", id: device.id })}>{t("mobile.forget")}</Btn>} />)}
       {pages > 1 && <div className="flex justify-end gap-2 p-3" aria-label={t("mobile.devices")}>
         {Array.from({ length: pages }, (_, i) => <Btn key={i} disabled={i === currentPage} onClick={() => setPage(i)}>{i + 1}</Btn>)}

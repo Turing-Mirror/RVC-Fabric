@@ -5,7 +5,11 @@ import { listen } from "../lib/listen";
 export type MobileStatus = {
   enabled: boolean; connected: boolean; selected: boolean; running: boolean;
   device?: { id: string; name: string; phone: { microphone_ready?: boolean; monitor?: boolean; route?: string } };
-  devices: { id: string; name: string; paired_at: number }[];
+  devices: { id: string; name: string; paired_at: number; online?: boolean }[];
+  /** 控制权：持有人是某台手机的某个控制会话；null 表示没人占用，电脑本机可直接操作。 */
+  control?: { holder: { device_id: string; session_id: string } | null };
+  /** 没有找到允许本端口的专用网络入站规则时的提示；null 表示正常。 */
+  firewallWarning?: string | null;
   output_devices?: { id: string; name: string }[];
   pc_monitor?: { enabled: boolean; device: string };
   voice_output?: { enabled: boolean; device: string };

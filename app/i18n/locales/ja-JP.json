@@ -2663,9 +2663,9 @@
     "license": "ライセンス"
   },
   "publication": {
-    "overview": "总览",
-    "todo": "待办",
-    "todoEmpty": "没有需要处理的发布。",
+    "overview": "概要",
+    "todo": "やること",
+    "todoEmpty": "対応が必要な公開はありません。",
     "exportedCount": "{v1} 個中 {v0} 個のモデルパッケージを書き出しました。",
     "retryExport": "失敗した項目を再試行",
     "editListing": "公開情報を編集",

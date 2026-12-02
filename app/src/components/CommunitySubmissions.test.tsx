@@ -127,7 +127,7 @@ it("reuses Pending after Pending to Needs changes to Pending", async () => {
 it("loads Overview by default and shares all first pages with the tabs", async () => {
   await openPage();
   expect([...mounted!.container.querySelectorAll('.seg button')].map(node => node.textContent?.trim())).toEqual([
-    "总览", "Drafts", "Under review", "Needs changes", "Published", "Withdrawn",
+    "Overview", "Drafts", "Under review", "Needs changes", "Published", "Withdrawn",
   ]);
   for (const label of ["Under review", "Needs changes", "Withdrawn", "Under review"]) await click(label);
   expect(requests()).toEqual([{ action: "overview", limit: PUBLICATION_PAGE_SIZE, batch: undefined }]);
@@ -368,6 +368,6 @@ it("uses the existing empty-state pattern when there are no to-do items", async 
   const send = invoke.getMockImplementation()!;
   invoke.mockImplementation((command, args) => args?.request?.action === "overview" ? Promise.resolve(result) : send(command, args));
   await openPage();
-  expect(mounted!.container.textContent).toContain("没有需要处理的发布。");
+  expect(mounted!.container.textContent).toContain("No submissions need your attention.");
   expect(mounted!.container.querySelectorAll("article")).toHaveLength(0);
 });

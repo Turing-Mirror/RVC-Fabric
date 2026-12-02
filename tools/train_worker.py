@@ -1041,11 +1041,11 @@ def main():
         fail_code(mc.TRAIN_NO_WEIGHT, {"name": weights, "exp": req["exp"]})
     published = publish_voice(root, req, weights, index_path)
     snap = emit_checkpoint("done", exp_dir, root, req)
-    msg = "训练完成" if index_path else "训练完成（索引没建成，音色仍可用）"
+    code = mc.TRAIN_DONE if index_path else mc.TRAIN_DONE_WITHOUT_INDEX
     emit(phase="done", weights=str(published or weights),
          index=str(index_path) if index_path else "",
          usable=snap["usable"],
-         message=msg)
+         **mc.msg_fields(code))
 
 
 if __name__ == "__main__":

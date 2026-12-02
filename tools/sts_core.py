@@ -26,6 +26,8 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
+from tools import msg_codes as mc
+
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus"}
 
 # 单文件内各阶段在该文件进度份额中的起止（0..1）。
@@ -92,6 +94,51 @@ def friendly_error(exc: BaseException | str) -> str:
         if last and last != text:
             return f"{last}\n{text}"
     return text
+
+
+def error_message_fields(exc: BaseException | str) -> dict:
+    """Keep known worker errors coded; third-party exception text stays verbatim."""
+    code = getattr(exc, "message_code", "")
+    if code:
+        return mc.msg_fields(code, getattr(exc, "message_params", None))
+    text = str(exc)
+    if is_oom(text):
+        return mc.msg_fields(mc.STS_OUT_OF_MEMORY)
+    if is_dml_backend_error(text):
+        return mc.msg_fields(mc.STS_UNSUPPORTED_BACKEND,
+                             {"error": last_error_line(text)})
+    if text == mc.fallback_message(mc.STS_UNKNOWN_ERROR):
+        return mc.msg_fields(mc.STS_UNKNOWN_ERROR)
+    return {}
+
+
+def model_load_error(path: str, exc: BaseException) -> BaseException:
+    fields = error_message_fields(exc)
+    code = {
+        mc.STS_OUT_OF_MEMORY: mc.STS_MODEL_LOAD_OOM,
+        mc.STS_UNSUPPORTED_BACKEND: mc.STS_MODEL_LOAD_BACKEND,
+    }.get(fields.get("message_code"), mc.STS_MODEL_LOAD_FAILED)
+    params = {"path": path, "error": friendly_error(exc)}
+    if code == mc.STS_MODEL_LOAD_BACKEND:
+        params["error"] = fields["message_params"]["error"]
+    return mc.message_error(code, params)
+
+
+def skip_message_fields(name: str, exc: BaseException) -> dict:
+    fields = error_message_fields(exc)
+    codes = {
+        mc.STS_SOURCE_MISSING: mc.STS_SKIP_SOURCE_MISSING,
+        mc.STS_UNKNOWN_ERROR: mc.STS_SKIP_UNKNOWN_ERROR,
+        mc.STS_OUT_OF_MEMORY: mc.STS_SKIP_OUT_OF_MEMORY,
+        mc.STS_UNSUPPORTED_BACKEND: mc.STS_SKIP_UNSUPPORTED_BACKEND,
+        mc.STS_MODEL_LOAD_FAILED: mc.STS_SKIP_MODEL_LOAD_FAILED,
+        mc.STS_MODEL_LOAD_OOM: mc.STS_SKIP_MODEL_LOAD_OOM,
+        mc.STS_MODEL_LOAD_BACKEND: mc.STS_SKIP_MODEL_LOAD_BACKEND,
+    }
+    code = codes.get(fields.get("message_code"))
+    if code:
+        return mc.msg_fields(code, {**fields.get("message_params", {}), "name": name})
+    return mc.msg_fields(mc.STS_SKIP_DETAIL, {"name": name, "reason": friendly_error(exc)})
 
 
 def is_oom(text: str) -> bool:
@@ -261,6 +308,20 @@ def normalize_f0method(name: str) -> tuple[str, str | None]:
     if m not in ("rmvpe", "harvest", "pm", "crepe"):
         return "rmvpe", f"未知音高算法 {name!r}，已改用 rmvpe"
     return m, None
+
+
+def start_message_fields(total: int, requested_f0: str) -> dict:
+    """Shared startup wording for cold and resident conversions."""
+    requested = (requested_f0 or "rmvpe").strip().lower() or "rmvpe"
+    variant = 1 if requested == "fcpe" else (
+        0 if requested in ("rmvpe", "harvest", "pm", "crepe") else 2
+    )
+    codes = (
+        (mc.STS_START_SINGLE, mc.STS_START_SINGLE_FCPE, mc.STS_START_SINGLE_UNKNOWN_PITCH),
+        (mc.STS_START_BATCH, mc.STS_START_BATCH_FCPE, mc.STS_START_BATCH_UNKNOWN_PITCH),
+    )
+    return mc.msg_fields(codes[0 if total == 1 else 1][variant],
+                         {"total": total, "method": repr(requested_f0)})
 
 
 def cuda_empty_cache() -> None:
@@ -516,16 +577,17 @@ class StsProgress:
         self,
         done_files: int,
         pct: float,
-        message: str,
+        message: dict,
         step: str = "",
         *,
         force: bool = False,
         phase: str = "run",
     ) -> None:
+        text = message["message"]
         pct_i = int(max(0, min(100, round(pct))))
         now = time.monotonic()
         if not force:
-            if pct_i == self._last_pct and message == self._last_msg:
+            if pct_i == self._last_pct and text == self._last_msg:
                 return
             boundary = step in _BOUNDARY_STEPS or step.startswith("load_")
             # 同一步骤内节流，批量长任务时少打爆管道；pct 涨了仍放行。
@@ -538,7 +600,7 @@ class StsProgress:
                 return
 
         self._last_pct = pct_i
-        self._last_msg = message
+        self._last_msg = text
         self._last_step = step
         self._last_emit_t = now
         current = self._file_i + 1 if self._file_name else 0
@@ -552,7 +614,7 @@ class StsProgress:
             ok=self.ok_count,
             skip=self.skip_count,
             file=self._file_name or "",
-            message=message,
+            **message,
         )
 
     def _file_bounds(self, file_i: int) -> tuple[float, float]:
@@ -565,80 +627,78 @@ class StsProgress:
     # -- 对外 ---------------------------------------------------------------
 
     def load(self, phase: str, frac: float = 0.0) -> None:
-        """phase: config | model | hubert | rmvpe；frac 0..1。"""
+        """phase: config | model | hubert | rmvpe; frac 0..1."""
         if self.LOAD_END <= 0:
             return
         frac = max(0.0, min(1.0, float(frac)))
-        # 预热段：config 20% / model 35% / hubert 23% / rmvpe 22% of LOAD_END
         bands = {
-            "config": (0.00, 0.20, "正在初始化引擎…"),
-            "model": (0.20, 0.55, "正在加载音色模型…"),
-            "hubert": (0.55, 0.78, "正在预热特征模型（hubert）…"),
-            "rmvpe": (0.78, 1.00, f"正在预热音高模型（{self.f0method}）…"),
+            "config": (0.00, 0.20, mc.STS_INITIALIZE_ENGINE),
+            "model": (0.20, 0.55, mc.STS_LOAD_VOICE_MODEL),
+            "hubert": (0.55, 0.78, mc.STS_PREWARM_FEATURES),
+            "rmvpe": (0.78, 1.00, mc.STS_PREWARM_PITCH),
         }
-        a, b, msg = bands.get(phase, (0.0, 1.0, "准备中…"))
+        a, b, code = bands.get(phase, (0.0, 1.0, mc.STS_PREPARING))
         pct = self.LOAD_END * (a + (b - a) * frac)
         done = self.ok_count + self.skip_count
-        self._push(done, max(self._last_pct, pct), msg, step=f"load_{phase}", force=True)
+        self._push(done, max(self._last_pct, pct),
+                   mc.msg_fields(code, {"method": self.f0method}),
+                   step=f"load_{phase}", force=True)
 
     def begin_file(self, index: int, name: str) -> None:
-        """index 为 1-based 序号。"""
+        """index is one-based."""
         self._file_i = max(0, int(index) - 1)
         self._file_name = name
         start, _ = self._file_bounds(self._file_i)
-        if self.total == 1:
-            msg = f"开始转换 {name}"
-        else:
-            msg = (
-                f"[{index}/{self.total}] {name}：开始"
-                f"（已完成 {self.ok_count}，跳过 {self.skip_count}）"
-            )
-        self._push(self._file_i, start, msg, step="file_start", force=True)
+        code = mc.STS_FILE_START if self.total == 1 else mc.STS_BATCH_FILE_START
+        fields = mc.msg_fields(code, {"index": index, "total": self.total,
+                                     "name": name, "ok": self.ok_count,
+                                     "skipped": self.skip_count})
+        self._push(self._file_i, start, fields, step="file_start", force=True)
 
     def stage(self, stage: str, frac: float = 0.0) -> None:
-        """文件内子步骤。stage: read/hubert/f0/infer/write；frac 0..1。"""
+        """Report a per-file stage without changing the weighted progress."""
         frac = max(0.0, min(1.0, float(frac)))
         a, b = self.STAGE_SPAN.get(stage, (0.0, 1.0))
         start, end = self._file_bounds(self._file_i)
         pct = start + (end - start) * (a + (b - a) * frac)
-        name = self._file_name or "音频"
-        prefix = f"[{self._file_i + 1}/{self.total}] {name}：" if self.total > 1 else ""
-        if stage == "read":
-            msg = f"{prefix}读取音频…"
-        elif stage == "hubert":
-            msg = f"{prefix}提取特征（hubert）…"
-        elif stage == "f0":
-            if frac <= 0.02:
-                msg = f"{prefix}提取音高（{self.f0method}）…"
-            else:
-                msg = f"{prefix}提取音高（{self.f0method}）… {int(frac * 100)}%"
-        elif stage == "infer":
-            if frac <= 0.0:
-                msg = f"{prefix}音色转换中…"
-            else:
-                msg = f"{prefix}音色转换中… {int(frac * 100)}%"
-        elif stage == "write":
-            msg = f"{prefix}写入输出文件…"
-        else:
-            msg = f"{prefix}处理中…"
-        self._push(self._file_i, pct, msg, step=stage)
+        codes = {
+            "read": (mc.STS_READ_AUDIO, mc.STS_BATCH_READ_AUDIO, mc.STS_BATCH_READ_AUDIO_UNNAMED),
+            "hubert": (mc.STS_EXTRACT_FEATURES, mc.STS_BATCH_EXTRACT_FEATURES, mc.STS_BATCH_EXTRACT_FEATURES_UNNAMED),
+            "f0": (mc.STS_EXTRACT_PITCH, mc.STS_BATCH_EXTRACT_PITCH, mc.STS_BATCH_EXTRACT_PITCH_UNNAMED),
+            "f0_progress": (mc.STS_EXTRACT_PITCH_PROGRESS, mc.STS_BATCH_EXTRACT_PITCH_PROGRESS, mc.STS_BATCH_EXTRACT_PITCH_PROGRESS_UNNAMED),
+            "infer": (mc.STS_CONVERT_AUDIO, mc.STS_BATCH_CONVERT_AUDIO, mc.STS_BATCH_CONVERT_AUDIO_UNNAMED),
+            "infer_progress": (mc.STS_CONVERT_AUDIO_PROGRESS, mc.STS_BATCH_CONVERT_AUDIO_PROGRESS, mc.STS_BATCH_CONVERT_AUDIO_PROGRESS_UNNAMED),
+            "write": (mc.STS_WRITE_OUTPUT, mc.STS_BATCH_WRITE_OUTPUT, mc.STS_BATCH_WRITE_OUTPUT_UNNAMED),
+            "other": (mc.STS_PROCESS_AUDIO, mc.STS_BATCH_PROCESS_AUDIO, mc.STS_BATCH_PROCESS_AUDIO_UNNAMED),
+        }
+        message_stage = stage
+        if stage == "f0" and frac > 0.02:
+            message_stage = "f0_progress"
+        elif stage == "infer" and frac > 0.0:
+            message_stage = "infer_progress"
+        variant = 0 if self.total == 1 else (1 if self._file_name else 2)
+        code = codes.get(message_stage, codes["other"])[variant]
+        fields = mc.msg_fields(code, {
+            "index": self._file_i + 1, "total": self.total,
+            "name": self._file_name, "method": self.f0method,
+            "percent": int(frac * 100),
+        })
+        self._push(self._file_i, pct, fields, step=stage)
 
     def file_done(self, index: int, name: str, ok: bool = True) -> None:
         _, end = self._file_bounds(max(0, int(index) - 1))
         if ok:
             self.ok_count += 1
-            head, step = "完成", "file_done"
+            code = mc.STS_FILE_DONE if self.total == 1 else mc.STS_BATCH_FILE_DONE
+            step = "file_done"
         else:
             self.skip_count += 1
-            head, step = "跳过", "file_skip"
-        if self.total == 1:
-            msg = f"{head} {name}"
-        else:
-            msg = (
-                f"[{index}/{self.total}] {head} {name}"
-                f"（成功 {self.ok_count}，跳过 {self.skip_count}）"
-            )
-        self._push(index, end, msg, step=step, force=True)
+            code = mc.STS_FILE_SKIPPED if self.total == 1 else mc.STS_BATCH_FILE_SKIPPED
+            step = "file_skip"
+        fields = mc.msg_fields(code, {"index": index, "total": self.total,
+                                     "name": name, "ok": self.ok_count,
+                                     "skipped": self.skip_count})
+        self._push(index, end, fields, step=step, force=True)
 
     @property
     def last_pct(self) -> int:
@@ -695,7 +755,7 @@ def convert_one(
                 progress_cb=on_stage,
             )
             if wav_opt is None or wav_opt[0] is None:
-                raise RuntimeError(friendly_error(info or "未知错误"))
+                raise RuntimeError(friendly_error(info or mc.fallback_message(mc.STS_UNKNOWN_ERROR)))
             on_stage("write", 0.0)
             write_audio(wavfile, dest, wav_opt[0], wav_opt[1], fmt)
             on_stage("write", 1.0)
@@ -945,7 +1005,7 @@ def run_batch(
                         vc = prepare_model(entry.model or params["model"])
                     prog.begin_file(i, src.name)
                     if not src.is_file():
-                        raise FileNotFoundError("源文件不存在（可能在任务开始前被移动或删除）")
+                        raise mc.message_error(mc.STS_SOURCE_MISSING, error_type=FileNotFoundError)
                     if entry.index is not None:
                         item_index = entry.index if entry.index and Path(entry.index).is_file() else None
                     elif entry.model:
@@ -1027,7 +1087,8 @@ def run_batch(
                     import uuid
                     evidence = {"error_id": uuid.uuid4().hex, "detail": traceback.format_exc(),
                                 "os_error": getattr(e, "winerror", None)}
-                    skipped.append({"file": str(src), "name": src.name, "reason": reason, "tag": entry.tag, **evidence})
+                    skipped.append({"file": str(src), "name": src.name, "reason": reason, "tag": entry.tag,
+                                    **evidence, **error_message_fields(e)})
                     prog.file_done(i, src.name, ok=False)
                     # reason 单独字段，界面列表不要再叠一层「跳过 name：」。
                     emit(
@@ -1043,7 +1104,7 @@ def run_batch(
                         path=str(src),
                         tag=entry.tag,
                         reason=reason,
-                        message=f"跳过 {src.name}：{reason}",
+                        **skip_message_fields(src.name, e),
                     )
                 finally:
                     if hit_oom:

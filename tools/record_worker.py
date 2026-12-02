@@ -44,6 +44,8 @@ import wave
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from tools import msg_codes as mc
+
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".wma", ".opus"}
 DEFAULT_MAX_SEC = 30 * 60
 BLOCK = 1024
@@ -292,7 +294,7 @@ def record(req: dict) -> int:
     dest = None
     if not probe:
         if not out:
-            emit(phase="error", message="缺少输出路径", code="nopath")
+            emit(phase="error", code="nopath", **mc.msg_fields(mc.RECORD_NO_OUTPUT))
             return 2
         dest = Path(out)
         _CONTEXT["operation"] = "file_write"
@@ -303,18 +305,18 @@ def record(req: dict) -> int:
         from tools.audio_backend import load_sounddevice
         sd = load_sounddevice()
     except Exception as e:
-        emit(phase="error", message=f"录音组件不可用：{e}", code="nolib")
+        emit(phase="error", code="nolib", **mc.msg_fields(mc.RECORD_COMPONENT_UNAVAILABLE, {"error": e}))
         return 1
 
     _CONTEXT["operation"] = "device_open"
     try:
         idx, resolved = pick_device(device_name, hostapi)
     except Exception as e:
-        emit(phase="error", message=f"枚举输入设备失败：{e}", code="enum")
+        emit(phase="error", code="enum", **mc.msg_fields(mc.RECORD_ENUM_FAILED, {"error": e}))
         return 1
 
     if device_name and not resolved:
-        emit(phase="error", message=f"找不到输入设备：{device_name}", code="notfound")
+        emit(phase="error", code="notfound", **mc.msg_fields(mc.RECORD_DEVICE_MISSING, {"device": device_name}))
         return 1
 
     # 始终按单声道开；多声道设备由 PortAudio 自己降混。
@@ -334,12 +336,15 @@ def record(req: dict) -> int:
         print(f"[record] opened {resolved} through {used_host} instead of {hostapi or 'default'}", file=sys.stderr)
         _CONTEXT["fallback_hostapi"] = used_host
     _CONTEXT.update(device_names=[resolved or device_name], sample_rate=int(kwargs["samplerate"]))
-    label = resolved or device_name or "系统默认"
+    label = resolved or device_name or ""
+    code = (mc.RECORD_TESTING if probe else mc.RECORD_RECORDING) if label else (
+        mc.RECORD_TESTING_DEFAULT if probe else mc.RECORD_RECORDING_DEFAULT
+    )
     emit(
         phase="start",
         device=label,
         sr=int(kwargs["samplerate"]),
-        message=f"正在测试（{label}）" if probe else f"正在录音（{label}）",
+        **mc.msg_fields(code, {"device": label}),
     )
 
     frames = 0
@@ -397,7 +402,7 @@ def record(req: dict) -> int:
         # 测试没有「失败」这一说：一个字节都没读到才算打不开，读到了但全是
         # 静音是**结果**，得让壳照实说「没听到声音」，而不是报错。
         if frames <= 0:
-            emit(phase="error", message="没有读到任何输入", code="silent")
+            emit(phase="error", code="silent", **mc.msg_fields(mc.RECORD_NO_INPUT))
             return 1
         emit(phase="done", peak=round(top, 1), sec=round(sec, 2), device=label)
         return 0
@@ -408,7 +413,7 @@ def record(req: dict) -> int:
                 dest.unlink(missing_ok=True)
         except OSError:
             pass
-        emit(phase="error", message="没有录到声音", code="silent")
+        emit(phase="error", code="silent", **mc.msg_fields(mc.RECORD_EMPTY))
         return 1
 
     emit(phase="done", file=str(dest), sec=round(sec, 2), device=label)
@@ -418,12 +423,12 @@ def record(req: dict) -> int:
 def main(argv: list[str]) -> int:
     _ensure_stdio_utf8()
     if len(argv) < 2:
-        emit(phase="error", message="缺请求文件参数")
+        emit(phase="error", **mc.msg_fields(mc.RECORD_NO_REQUEST))
         return 2
     try:
         req = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
     except Exception as e:
-        emit(phase="error", message=f"请求文件读不了：{e}")
+        emit(phase="error", **mc.msg_fields(mc.RECORD_BAD_REQUEST, {"error": e}))
         return 2
     return record(req)
 

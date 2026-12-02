@@ -139,21 +139,19 @@ def _ensure_rvc_env() -> None:
             os.environ[key] = str((ROOT / p).resolve())
 
 
-def _preflight_engine(f0method: str) -> str | None:
+def _preflight_engine(f0method: str) -> dict | None:
     """引擎资源缺了就直接说清楚，别进 torch 后再炸一长串 traceback。"""
     hubert = ROOT / "assets" / "hubert" / "hubert_base.pt"
     if not hubert.is_file() or hubert.stat().st_size < 1_000_000:
-        return (
-            f"缺少 hubert_base.pt（引擎资源未补全）。期望路径：{hubert}\n"
-            "请回到主界面完成「引擎资源」下载后再试。"
-        )
+        return mc.msg_fields(mc.STS_MISSING_ENGINE_ASSET, {
+            "asset": "hubert_base.pt", "path": hubert,
+        })
     if f0method.lower() == "rmvpe":
         rmvpe = ROOT / "assets" / "rmvpe" / "rmvpe.pt"
         if not rmvpe.is_file() or rmvpe.stat().st_size < 1_000_000:
-            return (
-                f"缺少 rmvpe.pt（引擎资源未补全）。期望路径：{rmvpe}\n"
-                "请回到主界面完成「引擎资源」下载后再试。"
-            )
+            return mc.msg_fields(mc.STS_MISSING_ENGINE_ASSET, {
+                "asset": "rmvpe.pt", "path": rmvpe,
+            })
     return None
 
 
@@ -342,7 +340,7 @@ def run_request(engine: "_Engine", req: dict) -> int:
     index = str(req.get("index") or "").strip()
     pitch = int(req.get("pitch") or 0)
     f0method_raw = str(req.get("f0method") or "rmvpe").strip() or "rmvpe"
-    f0method, f0_note = normalize_f0method(f0method_raw)
+    f0method, _f0_note = normalize_f0method(f0method_raw)
     index_rate = float(req.get("index_rate") if req.get("index_rate") is not None else 0.75)
     filter_radius = int(req.get("filter_radius") if req.get("filter_radius") is not None else 3)
     resample_sr = int(req.get("resample_sr") or 0)
@@ -384,16 +382,11 @@ def run_request(engine: "_Engine", req: dict) -> int:
     _ensure_rvc_env()
     miss = _preflight_engine(f0method)
     if miss:
-        emit(phase="error", message=miss)
+        emit(phase="error", **miss)
         return 1
 
-    if total == 1:
-        start_msg = "共 1 个文件，准备开始"
-    else:
-        start_msg = f"共 {total} 个文件（按体积加权进度），准备开始"
-    if f0_note:
-        start_msg = f"{start_msg}（{f0_note}）"
-    emit(phase="start", total=total, pct=0, current=0, ok=0, skip=0, message=start_msg)
+    emit(phase="start", total=total, pct=0, current=0, ok=0, skip=0,
+         **sts_core.start_message_fields(total, f0method_raw))
 
     est_seconds = _estimate_seconds(srcs)
     _tune_torch(total_seconds=est_seconds, total_files=total)
@@ -405,14 +398,15 @@ def run_request(engine: "_Engine", req: dict) -> int:
     reused = engine.vc is not None
     timer = _new_timer(hot=False)
 
-    failed_models: dict[str, str] = {}
+    failed_models: dict[str, dict] = {}
     prepared_model: str | None = None
     load_seconds = 0.0
 
     def prepare_model(path: str):
         nonlocal prepared_model, load_seconds
         if path in failed_models:
-            raise RuntimeError(failed_models[path])
+            cached = failed_models[path]
+            raise mc.message_error(cached["message_code"], cached.get("message_params"))
         if prepared_model != path:
             started = time.monotonic()
             try:
@@ -421,9 +415,9 @@ def run_request(engine: "_Engine", req: dict) -> int:
                 # 失败仅属于这个音色；保留 hubert / rmvpe，后续音色继续复用。
                 prepared_model = None
                 engine.model = ""
-                reason = f"音色模型加载失败（{path}）：{friendly_error(e)}"
-                failed_models[path] = reason
-                raise RuntimeError(reason) from e
+                reason = sts_core.model_load_error(path, e)
+                failed_models[path] = sts_core.error_message_fields(reason)
+                raise reason from e
             finally:
                 load_seconds += time.monotonic() - started
             prepared_model = path

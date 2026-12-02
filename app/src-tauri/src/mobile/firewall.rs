@@ -13,8 +13,8 @@ pub fn warning(port: u16) -> Option<String> {
         .output();
     match output {
         Ok(output) if output.status.success() && String::from_utf8_lossy(&output.stdout).trim()=="allowed"=>None,
-        Ok(output) if output.status.success()=>Some(format!("Windows 防火墙未找到允许 TCP {port} 的专用网络入站规则。请为 RVC Fabric 允许专用网络访问。")),
-        _=>Some("无法读取 Windows 防火墙规则。请检查 RVC Fabric 的专用网络访问权限。".into())
+        Ok(output) if output.status.success()=>Some(crate::i18n::te("s.mobileFirewallRuleMissing", &port)),
+        _=>Some(crate::i18n::t("s.mobileFirewallRulesUnavailable"))
     }
 }
 #[cfg(not(windows))]

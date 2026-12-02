@@ -78,7 +78,7 @@ pub fn describe(code: i32) -> String {
     }
     let hex = format!("0x{:08X}", code as u32);
     match status_key(code) {
-        Some(k) => format!("{hex}（{}）", crate::i18n::t(k)),
+        Some(k) => crate::i18n::t2("s.exitCodeDescription", &hex, &crate::i18n::t(k)),
         None => hex,
     }
 }

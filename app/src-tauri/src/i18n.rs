@@ -442,6 +442,13 @@ pub fn t_worker_msg(line: &Value) -> String {
             vars.insert(k.clone(), worker_parameter(&code, k, s));
         }
     }
+    if matches!(code.as_str(), "sts.all_failed" | "msg.sts.all_failed") {
+        if let Some(first) = line.get("skipped").and_then(|v| v.as_array()).and_then(|v| v.first()) {
+            if first.get("message_code").and_then(|v| v.as_str()).is_some() {
+                vars.insert("first".into(), t_worker_msg(first));
+            }
+        }
+    }
     let key = if code.starts_with("msg.") {
         code
     } else {
@@ -456,6 +463,13 @@ pub fn t_worker_msg(line: &Value) -> String {
 
 /// If status has message_code, replace message with localized string.
 pub fn localize_status(status: &mut Value) {
+    if let Some(model_apply) = status.get_mut("model_apply") {
+        if model_apply.get("message_code").and_then(|v| v.as_str()).is_some() {
+            let text = t_worker_msg(model_apply);
+            model_apply["message"] = Value::String(text.clone());
+            model_apply["error"] = Value::String(text);
+        }
+    }
     let code = status
         .get("message_code")
         .and_then(|v| v.as_str())
@@ -601,6 +615,30 @@ mod tests {
             "message_code": "train.not_a_real_code_yet",
         });
         assert_eq!(t_worker_msg(&line), "自带兜底");
+    }
+
+    #[test]
+    fn model_apply_is_localized_without_a_top_level_code() {
+        let _g = testing::pin("en-US");
+        let mut status = json!({"model_apply": {
+            "phase": "failed", "error": "raw", "message": "raw",
+            "message_code": "vc.modelApplyMissing"
+        }});
+        localize_status(&mut status);
+        assert_eq!(status["model_apply"]["error"], t("msg.vc.modelApplyMissing"));
+        assert_eq!(status["model_apply"]["message"], status["model_apply"]["error"]);
+    }
+
+    #[test]
+    fn batch_failure_localizes_the_first_coded_reason() {
+        let _g = testing::pin("en-US");
+        let line = json!({
+            "message_code": "sts.all_failed", "message_params": {"total": 2, "first": "raw"},
+            "skipped": [{"message_code": "sts.sourceMissing", "message": "raw"}]
+        });
+        let message = t_worker_msg(&line);
+        assert!(message.contains(&t("msg.sts.sourceMissing")));
+        assert!(!message.contains("raw"));
     }
 
     #[test]

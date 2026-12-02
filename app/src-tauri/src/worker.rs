@@ -913,7 +913,7 @@ pub fn start_worker_kind(root: &Path, kind: WorkerKind) -> Result<(), String> {
         fields.insert("dsp_only".into(), json!(true));
         fields.insert("function".into(), json!("fx"));
         fields.insert("message_code".into(), json!("engine.dsp_starting"));
-        fields.insert("message".into(), json!("正在启动 DSP 变声…"));
+        fields.insert("message".into(), json!(crate::i18n::t("msg.engine.dsp_starting")));
     }
     let _ = protocol::write_status_merge(root, fields);
 

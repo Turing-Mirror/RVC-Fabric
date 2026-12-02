@@ -177,8 +177,171 @@ TRAIN_RESUME_F0_PARTIAL = "train.resume_f0_partial"
 TRAIN_RESUME_FEATURE_PARTIAL = "train.resume_feature_partial"
 
 
+# Additional engine UI messages.
+STS_INITIALIZE_ENGINE = "sts.initializeEngine"
+STS_LOAD_VOICE_MODEL = "sts.loadVoiceModel"
+STS_PREWARM_FEATURES = "sts.prewarmFeatures"
+STS_PREWARM_PITCH = "sts.prewarmPitch"
+STS_PREPARING = "sts.preparing"
+STS_FILE_START = "sts.fileStart"
+STS_BATCH_FILE_START = "sts.batchFileStart"
+STS_READ_AUDIO = "sts.readAudio"
+STS_BATCH_READ_AUDIO = "sts.batchReadAudio"
+STS_BATCH_READ_AUDIO_UNNAMED = "sts.batchReadAudioUnnamed"
+STS_EXTRACT_FEATURES = "sts.extractFeatures"
+STS_BATCH_EXTRACT_FEATURES = "sts.batchExtractFeatures"
+STS_BATCH_EXTRACT_FEATURES_UNNAMED = "sts.batchExtractFeaturesUnnamed"
+STS_EXTRACT_PITCH = "sts.extractPitch"
+STS_BATCH_EXTRACT_PITCH = "sts.batchExtractPitch"
+STS_BATCH_EXTRACT_PITCH_UNNAMED = "sts.batchExtractPitchUnnamed"
+STS_EXTRACT_PITCH_PROGRESS = "sts.extractPitchProgress"
+STS_BATCH_EXTRACT_PITCH_PROGRESS = "sts.batchExtractPitchProgress"
+STS_BATCH_EXTRACT_PITCH_PROGRESS_UNNAMED = "sts.batchExtractPitchProgressUnnamed"
+STS_CONVERT_AUDIO = "sts.convertAudio"
+STS_BATCH_CONVERT_AUDIO = "sts.batchConvertAudio"
+STS_BATCH_CONVERT_AUDIO_UNNAMED = "sts.batchConvertAudioUnnamed"
+STS_CONVERT_AUDIO_PROGRESS = "sts.convertAudioProgress"
+STS_BATCH_CONVERT_AUDIO_PROGRESS = "sts.batchConvertAudioProgress"
+STS_BATCH_CONVERT_AUDIO_PROGRESS_UNNAMED = "sts.batchConvertAudioProgressUnnamed"
+STS_WRITE_OUTPUT = "sts.writeOutput"
+STS_BATCH_WRITE_OUTPUT = "sts.batchWriteOutput"
+STS_BATCH_WRITE_OUTPUT_UNNAMED = "sts.batchWriteOutputUnnamed"
+STS_PROCESS_AUDIO = "sts.processAudio"
+STS_BATCH_PROCESS_AUDIO = "sts.batchProcessAudio"
+STS_BATCH_PROCESS_AUDIO_UNNAMED = "sts.batchProcessAudioUnnamed"
+STS_FILE_DONE = "sts.fileDone"
+STS_FILE_SKIPPED = "sts.fileSkipped"
+STS_BATCH_FILE_DONE = "sts.batchFileDone"
+STS_BATCH_FILE_SKIPPED = "sts.batchFileSkipped"
+STS_START_SINGLE = "sts.startSingle"
+STS_START_SINGLE_FCPE = "sts.startSingleFcpe"
+STS_START_SINGLE_UNKNOWN_PITCH = "sts.startSingleUnknownPitch"
+STS_START_BATCH = "sts.startBatch"
+STS_START_BATCH_FCPE = "sts.startBatchFcpe"
+STS_START_BATCH_UNKNOWN_PITCH = "sts.startBatchUnknownPitch"
+RECORD_NO_OUTPUT = "record.noOutput"
+RECORD_COMPONENT_UNAVAILABLE = "record.componentUnavailable"
+RECORD_ENUM_FAILED = "record.enumFailed"
+RECORD_DEVICE_MISSING = "record.deviceMissing"
+RECORD_NO_INPUT = "record.noInput"
+RECORD_EMPTY = "record.empty"
+RECORD_NO_REQUEST = "record.noRequest"
+RECORD_BAD_REQUEST = "record.badRequest"
+RECORD_TESTING = "record.testing"
+RECORD_RECORDING = "record.recording"
+RECORD_TESTING_DEFAULT = "record.testingDefault"
+RECORD_RECORDING_DEFAULT = "record.recordingDefault"
+TRAIN_DONE = "train.done"
+TRAIN_DONE_WITHOUT_INDEX = "train.doneWithoutIndex"
+STS_MISSING_ENGINE_ASSET = "sts.missingEngineAsset"
+STS_SOURCE_MISSING = "sts.sourceMissing"
+STS_SKIP_SOURCE_MISSING = "sts.skipSourceMissing"
+STS_UNKNOWN_ERROR = "sts.unknownError"
+STS_SKIP_UNKNOWN_ERROR = "sts.skipUnknownError"
+STS_OUT_OF_MEMORY = "sts.outOfMemory"
+STS_SKIP_OUT_OF_MEMORY = "sts.skipOutOfMemory"
+STS_UNSUPPORTED_BACKEND = "sts.unsupportedBackend"
+STS_SKIP_UNSUPPORTED_BACKEND = "sts.skipUnsupportedBackend"
+STS_MODEL_LOAD_FAILED = "sts.modelLoadFailed"
+STS_SKIP_MODEL_LOAD_FAILED = "sts.skipModelLoadFailed"
+STS_MODEL_LOAD_OOM = "sts.modelLoadOom"
+STS_SKIP_MODEL_LOAD_OOM = "sts.skipModelLoadOom"
+STS_MODEL_LOAD_BACKEND = "sts.modelLoadBackend"
+STS_SKIP_MODEL_LOAD_BACKEND = "sts.skipModelLoadBackend"
+STS_SKIP_DETAIL = "sts.skipDetail"
+STS_HOT_EMPTY_FIELDS = "sts.hotEmptyFields"
+STS_OUTPUT_DIR_FAILED = "sts.outputDirFailed"
+STS_REUSE_MODEL_FAILED = "sts.reuseModelFailed"
+STS_NO_RESIDENT_MODEL = "sts.noResidentModel"
+STS_CANCELLED = "sts.cancelled"
+VC_MODEL_APPLY_MISSING = "vc.modelApplyMissing"
+VC_MODEL_APPLY_FAILED = "vc.modelApplyFailed"
+STS_REUSE_MODEL_OOM = "sts.reuseModelOom"
+STS_REUSE_MODEL_BACKEND = "sts.reuseModelBackend"
+
+
 # Chinese fallbacks (zh-CN). Must match app/i18n/locales/zh-CN.json msg.*
 _FALLBACK_ZH: dict[str, str] = {
+    STS_INITIALIZE_ENGINE: "正在初始化引擎…",
+    STS_LOAD_VOICE_MODEL: "正在加载音色模型…",
+    STS_PREWARM_FEATURES: "正在预热特征模型（hubert）…",
+    STS_PREWARM_PITCH: "正在预热音高模型（{method}）…",
+    STS_PREPARING: "准备中…",
+    STS_FILE_START: "开始转换 {name}",
+    STS_BATCH_FILE_START: "[{index}/{total}] {name}：开始（已完成 {ok}，跳过 {skipped}）",
+    STS_READ_AUDIO: "读取音频…",
+    STS_BATCH_READ_AUDIO: "[{index}/{total}] {name}：读取音频…",
+    STS_BATCH_READ_AUDIO_UNNAMED: "[{index}/{total}] 音频：读取音频…",
+    STS_EXTRACT_FEATURES: "提取特征（hubert）…",
+    STS_BATCH_EXTRACT_FEATURES: "[{index}/{total}] {name}：提取特征（hubert）…",
+    STS_BATCH_EXTRACT_FEATURES_UNNAMED: "[{index}/{total}] 音频：提取特征（hubert）…",
+    STS_EXTRACT_PITCH: "提取音高（{method}）…",
+    STS_BATCH_EXTRACT_PITCH: "[{index}/{total}] {name}：提取音高（{method}）…",
+    STS_BATCH_EXTRACT_PITCH_UNNAMED: "[{index}/{total}] 音频：提取音高（{method}）…",
+    STS_EXTRACT_PITCH_PROGRESS: "提取音高（{method}）… {percent}%",
+    STS_BATCH_EXTRACT_PITCH_PROGRESS: "[{index}/{total}] {name}：提取音高（{method}）… {percent}%",
+    STS_BATCH_EXTRACT_PITCH_PROGRESS_UNNAMED: "[{index}/{total}] 音频：提取音高（{method}）… {percent}%",
+    STS_CONVERT_AUDIO: "音色转换中…",
+    STS_BATCH_CONVERT_AUDIO: "[{index}/{total}] {name}：音色转换中…",
+    STS_BATCH_CONVERT_AUDIO_UNNAMED: "[{index}/{total}] 音频：音色转换中…",
+    STS_CONVERT_AUDIO_PROGRESS: "音色转换中… {percent}%",
+    STS_BATCH_CONVERT_AUDIO_PROGRESS: "[{index}/{total}] {name}：音色转换中… {percent}%",
+    STS_BATCH_CONVERT_AUDIO_PROGRESS_UNNAMED: "[{index}/{total}] 音频：音色转换中… {percent}%",
+    STS_WRITE_OUTPUT: "写入输出文件…",
+    STS_BATCH_WRITE_OUTPUT: "[{index}/{total}] {name}：写入输出文件…",
+    STS_BATCH_WRITE_OUTPUT_UNNAMED: "[{index}/{total}] 音频：写入输出文件…",
+    STS_PROCESS_AUDIO: "处理中…",
+    STS_BATCH_PROCESS_AUDIO: "[{index}/{total}] {name}：处理中…",
+    STS_BATCH_PROCESS_AUDIO_UNNAMED: "[{index}/{total}] 音频：处理中…",
+    STS_FILE_DONE: "完成 {name}",
+    STS_FILE_SKIPPED: "跳过 {name}",
+    STS_BATCH_FILE_DONE: "[{index}/{total}] 完成 {name}（成功 {ok}，跳过 {skipped}）",
+    STS_BATCH_FILE_SKIPPED: "[{index}/{total}] 跳过 {name}（成功 {ok}，跳过 {skipped}）",
+    STS_START_SINGLE: "共 1 个文件，准备开始",
+    STS_START_SINGLE_FCPE: "共 1 个文件，准备开始（离线转换不支持 fcpe，已改用 rmvpe）",
+    STS_START_SINGLE_UNKNOWN_PITCH: "共 1 个文件，准备开始（未知音高算法 {method}，已改用 rmvpe）",
+    STS_START_BATCH: "共 {total} 个文件（按体积加权进度），准备开始",
+    STS_START_BATCH_FCPE: "共 {total} 个文件（按体积加权进度），准备开始（离线转换不支持 fcpe，已改用 rmvpe）",
+    STS_START_BATCH_UNKNOWN_PITCH: "共 {total} 个文件（按体积加权进度），准备开始（未知音高算法 {method}，已改用 rmvpe）",
+    RECORD_NO_OUTPUT: "缺少输出路径",
+    RECORD_COMPONENT_UNAVAILABLE: "录音组件不可用：{error}",
+    RECORD_ENUM_FAILED: "枚举输入设备失败：{error}",
+    RECORD_DEVICE_MISSING: "找不到输入设备：{device}",
+    RECORD_NO_INPUT: "没有读到任何输入",
+    RECORD_EMPTY: "没有录到声音",
+    RECORD_NO_REQUEST: "缺请求文件参数",
+    RECORD_BAD_REQUEST: "请求文件读不了：{error}",
+    RECORD_TESTING: "正在测试（{device}）",
+    RECORD_RECORDING: "正在录音（{device}）",
+    RECORD_TESTING_DEFAULT: "正在测试（系统默认）",
+    RECORD_RECORDING_DEFAULT: "正在录音（系统默认）",
+    TRAIN_DONE: "训练完成",
+    TRAIN_DONE_WITHOUT_INDEX: "训练完成（索引没建成，音色仍可用）",
+    STS_MISSING_ENGINE_ASSET: "缺少 {asset}（引擎资源未补全）。期望路径：{path}\n请回到主界面完成「引擎资源」下载后再试。",
+    STS_SOURCE_MISSING: "源文件不存在（可能在任务开始前被移动或删除）",
+    STS_SKIP_SOURCE_MISSING: "跳过 {name}：源文件不存在（可能在任务开始前被移动或删除）",
+    STS_UNKNOWN_ERROR: "未知错误",
+    STS_SKIP_UNKNOWN_ERROR: "跳过 {name}：未知错误",
+    STS_OUT_OF_MEMORY: "显存不够（CUDA OOM）。常见原因：实时变声还在跑、音频太长、或显卡显存较小（如 3GB）。\n请先在主界面停止变声，关闭其他占 GPU 的程序后重试；仍失败可把音高算法改成 harvest 或 pm（更省显存），或把长音频切短再转。",
+    STS_SKIP_OUT_OF_MEMORY: "跳过 {name}：显存不够（CUDA OOM）。常见原因：实时变声还在跑、音频太长、或显卡显存较小（如 3GB）。\n请先在主界面停止变声，关闭其他占 GPU 的程序后重试；仍失败可把音高算法改成 harvest 或 pm（更省显存），或把长音频切短再转。",
+    STS_UNSUPPORTED_BACKEND: "显卡后端（DirectML）不支持这一步用到的算子，没法在显卡上完成转换。\n可以在系统环境变量里设 TM_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n原始报错：{error}",
+    STS_SKIP_UNSUPPORTED_BACKEND: "跳过 {name}：显卡后端（DirectML）不支持这一步用到的算子，没法在显卡上完成转换。\n可以在系统环境变量里设 TM_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n原始报错：{error}",
+    STS_MODEL_LOAD_FAILED: "音色模型加载失败（{path}）：{error}",
+    STS_SKIP_MODEL_LOAD_FAILED: "跳过 {name}：音色模型加载失败（{path}）：{error}",
+    STS_MODEL_LOAD_OOM: "音色模型加载失败（{path}）：显存不够（CUDA OOM）。常见原因：实时变声还在跑、音频太长、或显卡显存较小（如 3GB）。\n请先在主界面停止变声，关闭其他占 GPU 的程序后重试；仍失败可把音高算法改成 harvest 或 pm（更省显存），或把长音频切短再转。",
+    STS_SKIP_MODEL_LOAD_OOM: "跳过 {name}：音色模型加载失败（{path}）：显存不够（CUDA OOM）。常见原因：实时变声还在跑、音频太长、或显卡显存较小（如 3GB）。\n请先在主界面停止变声，关闭其他占 GPU 的程序后重试；仍失败可把音高算法改成 harvest 或 pm（更省显存），或把长音频切短再转。",
+    STS_MODEL_LOAD_BACKEND: "音色模型加载失败（{path}）：显卡后端（DirectML）不支持这一步用到的算子，没法在显卡上完成转换。\n可以在系统环境变量里设 TM_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n原始报错：{error}",
+    STS_SKIP_MODEL_LOAD_BACKEND: "跳过 {name}：音色模型加载失败（{path}）：显卡后端（DirectML）不支持这一步用到的算子，没法在显卡上完成转换。\n可以在系统环境变量里设 TM_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n原始报错：{error}",
+    STS_SKIP_DETAIL: "跳过 {name}：{reason}",
+    STS_HOT_EMPTY_FIELDS: "输入 / 输出目录不能为空",
+    STS_OUTPUT_DIR_FAILED: "输出目录建不了：{error}",
+    STS_REUSE_MODEL_FAILED: "复用实时模型失败：{error}",
+    STS_NO_RESIDENT_MODEL: "实时引擎里没有可用的模型",
+    STS_CANCELLED: "已取消",
+    VC_MODEL_APPLY_MISSING: "音色文件不在了，仍在用上一个音色",
+    VC_MODEL_APPLY_FAILED: "换模型失败，仍在用上一个音色",
+    STS_REUSE_MODEL_OOM: "复用实时模型失败：显存不够（CUDA OOM）。常见原因：实时变声还在跑、音频太长、或显卡显存较小（如 3GB）。\n请先在主界面停止变声，关闭其他占 GPU 的程序后重试；仍失败可把音高算法改成 harvest 或 pm（更省显存），或把长音频切短再转。",
+    STS_REUSE_MODEL_BACKEND: "复用实时模型失败：显卡后端（DirectML）不支持这一步用到的算子，没法在显卡上完成转换。\n可以在系统环境变量里设 TM_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n原始报错：{error}",
     SEP_NO_REQUEST: "缺少请求文件参数",
     SEP_BAD_REQUEST: "无法读取请求文件：{error}",
     SEP_EMPTY_FIELDS: "模型、输入路径与输出路径不能为空",
@@ -356,3 +519,12 @@ def msg_fields(code: str, params: dict | None = None) -> dict:
     生成的中文 `message` 兜底，所以新增消息忘了翻译只是显示中文，不会开天窗。
     """
     return status_fields(code, params)
+
+
+def message_error(code: str, params: dict | None = None, error_type=RuntimeError):
+    """Keep a stable UI message on an exception passed through batch conversion."""
+    fields = msg_fields(code, params)
+    error = error_type(fields["message"])
+    error.message_code = code
+    error.message_params = fields.get("message_params", {})
+    return error

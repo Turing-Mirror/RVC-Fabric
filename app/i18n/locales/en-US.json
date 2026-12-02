@@ -2663,9 +2663,9 @@
     "license": "License"
   },
   "publication": {
-    "overview": "总览",
-    "todo": "待办",
-    "todoEmpty": "没有需要处理的发布。",
+    "overview": "Overview",
+    "todo": "To do",
+    "todoEmpty": "No submissions need your attention.",
     "exportedCount": "Exported {v0} of {v1} model packages.",
     "retryExport": "Retry failed exports",
     "editListing": "Edit listing",

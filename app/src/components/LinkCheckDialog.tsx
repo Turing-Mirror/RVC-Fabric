@@ -273,17 +273,14 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
       /* 摘要拿不到就只发自检结果 */
     }
     const line = (r: Row) =>
-      `  ${r.title}：${r.level === "ok" ? t("s.lcOk") : r.level === "bad" ? t("s.lcBad") : t("s.lcInfo")}`;
+      `  ${t("s.kv", { v0: r.title, v1: r.level === "ok" ? t("s.lcOk") : r.level === "bad" ? t("s.lcBad") : t("s.lcInfo") })}`;
     const micLine =
       micState === "idle" || micState === "running"
         ? ""
-        : `  ${t("s.lcMic")}：${
-            micState === "ok"
-              ? t("s.lcOk")
-              : micState === "bad"
-                ? t("s.lcBad")
-                : t("s.lcInfo")
-          }\n`;
+        : `  ${t("s.kv", {
+            v0: t("s.lcMic"),
+            v1: micState === "ok" ? t("s.lcOk") : micState === "bad" ? t("s.lcBad") : t("s.lcInfo"),
+          })}\n`;
     const text = [
       t("s.lcHelpTitle"),
       summary,

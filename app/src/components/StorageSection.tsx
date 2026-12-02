@@ -154,7 +154,7 @@ export function StorageSection() {
     if (!pickedCount || busy) return;
     const names = [
       ...DIRECT_KINDS.filter((k) => direct.has(k.id)).map((k) => t(k.labelKey)),
-      ...pickedTrain.map(([exp, kinds]) => `${exp}（${formatLocalizedList([...kinds].map((k) => t(TRAIN_KINDS.find((x) => x.id === k)?.labelKey ?? k)))}）`),
+      ...pickedTrain.map(([exp, kinds]) => t("s.labelWithDetail", { v0: exp, v1: formatLocalizedList([...kinds].map((k) => t(TRAIN_KINDS.find((x) => x.id === k)?.labelKey ?? k))) })),
     ];
     if (!(await askConfirm(t("s.cleanConfirm", { list: formatLocalizedList(names) })))) return;
     setBusy(true);

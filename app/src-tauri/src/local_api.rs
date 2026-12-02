@@ -30,19 +30,19 @@ fn capability(
     required: Vec<&str>,
 ) -> Capability {
     let title = match id {
-        "rvc.convert" => "转换音色",
-        "audio.separate" => "人声分离",
-        "audio.mix" => "混音",
-        "rvc.voices" => "本机音色",
-        _ => id,
+        "rvc.convert" => crate::i18n::t("s.localApiConvertTitle"),
+        "audio.separate" => crate::i18n::t("s.localApiSeparateTitle"),
+        "audio.mix" => crate::i18n::t("s.localApiMixTitle"),
+        "rvc.voices" => crate::i18n::t("s.localApiVoicesTitle"),
+        _ => id.to_string(),
     };
     let mut schema = json!({"type":"object","title":title,"properties":properties.take(),"required":required,"additionalProperties":false});
     schema["description"] = json!(match id {
-        "rvc.convert" => "将人声转换为所选音色。",
-        "audio.separate" => "从歌曲中分离人声与伴奏。",
-        "audio.mix" => "调整音轨音量与时间，混合并导出音频。",
-        "rvc.voices" => "查看已安装的音色。",
-        _ => description,
+        "rvc.convert" => crate::i18n::t("s.localApiConvertDescription"),
+        "audio.separate" => crate::i18n::t("s.localApiSeparateDescription"),
+        "audio.mix" => crate::i18n::t("s.localApiMixDescription"),
+        "rvc.voices" => crate::i18n::t("s.localApiVoicesDescription"),
+        _ => description.to_string(),
     });
     label_schema(&mut schema);
     serde_json::from_value(json!({"id":id,"description":description,"kind":kind,"contractVersion":1,"inputSchema":schema,"resultSchema":if kind=="job" {audio_result_schema(match id {"audio.separate"=>&["vocal","accompaniment"],"rvc.convert"=>&["converted_vocal"],_=>&["mix"]})}else{json!({"type":"object"})},"cancelable":kind=="job","effects":if kind=="job"{vec!["write_output"]}else{vec![]}})).expect("capability")
@@ -392,47 +392,47 @@ fn label_schema(schema: &mut Value) {
     if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
         for (key, child) in properties {
             let title = [
-                ("input", "输入音频"),
-                ("modelPath", "音色模型"),
-                ("indexPath", "索引文件"),
-                ("pitch", "音高"),
-                ("f0method", "音高提取方法"),
-                ("indexRate", "索引比例"),
-                ("protect", "清辅音保护"),
-                ("rmsMixRate", "响度包络比例"),
-                ("format", "输出格式"),
-                ("outputDirectory", "输出目录"),
-                ("model", "分离模型"),
-                ("aggression", "分离强度"),
-                ("tracks", "音轨"),
-                ("path", "音频文件"),
-                ("gainDb", "增益（dB）"),
-                ("offsetMs", "偏移（毫秒）"),
-                ("sampleRate", "采样率"),
-                ("channels", "声道"),
-                ("limiter", "限制峰值"),
-                ("roleId", "角色"),
-                ("text", "合成文本"),
-                ("referenceAudio", "参考音频"),
-                ("referenceText", "参考文本"),
-                ("referenceLanguage", "参考语言"),
-                ("parameters", "合成参数"),
-                ("text_lang", "文本语言"),
-                ("speed", "语速"),
-                ("top_k", "候选数量"),
-                ("top_p", "采样范围"),
-                ("temperature", "采样温度"),
-                ("repetition_penalty", "重复惩罚"),
-                ("text_split_method", "切句方式"),
-                ("fragment_interval", "句间间隔"),
-                ("seed", "随机种子"),
-                ("sample_steps", "采样步数"),
+                ("input", "s.localApiParamInput"),
+                ("modelPath", "s.localApiParamModelPath"),
+                ("indexPath", "s.localApiParamIndexPath"),
+                ("pitch", "s.localApiParamPitch"),
+                ("f0method", "s.localApiParamF0Method"),
+                ("indexRate", "s.localApiParamIndexRate"),
+                ("protect", "s.localApiParamProtect"),
+                ("rmsMixRate", "s.localApiParamRmsMixRate"),
+                ("format", "s.localApiParamFormat"),
+                ("outputDirectory", "s.localApiParamOutputDirectory"),
+                ("model", "s.localApiParamModel"),
+                ("aggression", "s.localApiParamAggression"),
+                ("tracks", "s.localApiParamTracks"),
+                ("path", "s.localApiParamPath"),
+                ("gainDb", "s.localApiParamGainDb"),
+                ("offsetMs", "s.localApiParamOffsetMs"),
+                ("sampleRate", "s.localApiParamSampleRate"),
+                ("channels", "s.localApiParamChannels"),
+                ("limiter", "s.localApiParamLimiter"),
+                ("roleId", "s.localApiParamRoleId"),
+                ("text", "s.localApiParamText"),
+                ("referenceAudio", "s.localApiParamReferenceAudio"),
+                ("referenceText", "s.localApiParamReferenceText"),
+                ("referenceLanguage", "s.localApiParamReferenceLanguage"),
+                ("parameters", "s.localApiParamParameters"),
+                ("text_lang", "s.localApiParamTextLanguage"),
+                ("speed", "s.localApiParamSpeed"),
+                ("top_k", "s.localApiParamTopK"),
+                ("top_p", "s.localApiParamTopP"),
+                ("temperature", "s.localApiParamTemperature"),
+                ("repetition_penalty", "s.localApiParamRepetitionPenalty"),
+                ("text_split_method", "s.localApiParamTextSplitMethod"),
+                ("fragment_interval", "s.localApiParamFragmentInterval"),
+                ("seed", "s.localApiParamSeed"),
+                ("sample_steps", "s.localApiParamSampleSteps"),
             ]
             .into_iter()
             .find(|(name, _)| *name == key.as_str())
             .map(|(_, label)| label);
             if let Some(title) = title {
-                child["title"] = json!(title);
+                child["title"] = json!(crate::i18n::t(title));
             }
             label_schema(child);
         }

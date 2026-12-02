@@ -231,7 +231,11 @@ pub fn event(mut value: Value, feature: Feature) -> Value {
 
 pub fn failed_item(mut value: Value, feature: Feature) -> Value {
     let raw = value["reason"].as_str().or_else(|| value["error"].as_str()).unwrap_or("");
-    let error = decode(raw).unwrap_or_else(|| failure(worker_evidence(feature, &value), raw.into()));
+    let message = if value["message_code"].as_str().is_some() {
+        crate::i18n::t_worker_msg(&value)
+    } else { raw.to_owned() };
+    let error = decode(raw).unwrap_or_else(|| failure(worker_evidence(feature, &value), message.clone()));
+    if value["message_code"].as_str().is_some() { value["reason"] = json!(message); }
     value["diagnostic"] = json!(error.diagnostic);
     value
 }
@@ -239,6 +243,30 @@ pub fn failed_item(mut value: Value, feature: Feature) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_item_keeps_raw_evidence_while_localizing_the_reason() {
+        let _g = crate::i18n::testing::pin("en-US");
+        let item = failed_item(json!({
+            "reason": "raw model failure", "message": "raw model failure",
+            "message_code": "sts.sourceMissing"
+        }), Feature::VoiceChange);
+        assert_eq!(item["reason"], crate::i18n::t("msg.sts.sourceMissing"));
+        assert!(item["diagnostic"]["detail"]["text"].as_str().unwrap().contains("raw model failure"));
+    }
+    #[test]
+    fn failed_model_apply_uses_its_own_code_in_command_errors() {
+        let _g = crate::i18n::testing::pin("en-US");
+        let encoded = status_error(Path::new("."), json!({
+            "state": "running", "error": "", "message_code": "vc.running",
+            "model_apply": {"phase": "failed", "message_code": "vc.modelApplyFailed",
+                "message": "raw swap failure", "error": "raw swap failure"}
+        }), Feature::RealtimeVoiceChange);
+        let error = decode(&encoded).unwrap();
+        assert_eq!(error.message, crate::i18n::t("msg.vc.modelApplyFailed"));
+        assert_eq!(error.message_code.as_deref(), Some("vc.modelApplyFailed"));
+        assert_eq!(error.diagnostic.cause.as_ref().map(|cause| cause.key.as_str()), Some("msg.vc.modelApplyFailed"));
+        assert!(error.diagnostic.detail.text.contains("raw swap failure"));
+    }
     #[test]
     fn ipc_and_event_share_identity_and_raw_detail() {
         let error = worker_error(Feature::Recording, &json!({
@@ -294,6 +322,12 @@ pub fn status(mut value: Value, feature: Feature) -> Value {
         return value;
     }
     let mut evidence = worker_evidence(feature, &value);
+    if value["model_apply"]["phase"] == "failed" {
+        if let Some(code) = value["model_apply"]["message_code"].as_str() {
+            evidence.source_code = Some(code.to_owned());
+            evidence.source_params = value["model_apply"]["message_params"].as_object().cloned().unwrap_or_default();
+        }
+    }
     evidence.error_id = key.clone();
     evidence.text = if raw.is_empty() { evidence.text } else { format!("{raw}\n{}", evidence.text) };
     let diagnostic = failure(evidence, raw.into()).diagnostic;
@@ -340,10 +374,14 @@ pub fn worker_status(root: &Path, mut value: Value, feature: Feature) -> Value {
 
 pub fn status_error(root: &Path, value: Value, feature: Feature) -> String {
     let value = worker_status(root, value, feature);
-    let message = value["error"].as_str().or_else(|| value["model_apply"]["error"].as_str()).unwrap_or("").to_owned();
+    let coded_apply = value["model_apply"]["phase"] == "failed"
+        && value["model_apply"]["message_code"].as_str().is_some();
+    let source = if coded_apply { &value["model_apply"] } else { &value };
+    let message = if coded_apply { crate::i18n::t_worker_msg(source) }
+        else { value["error"].as_str().or_else(|| value["model_apply"]["error"].as_str()).unwrap_or("").to_owned() };
     match serde_json::from_value(value["diagnostic"].clone()) {
-        Ok(diagnostic) => CommandError { message, message_code: value["message_code"].as_str().map(str::to_owned),
-            params: value["message_params"].clone(), diagnostic }.encoded(),
+        Ok(diagnostic) => CommandError { message, message_code: source["message_code"].as_str().map(str::to_owned),
+            params: source["message_params"].clone(), diagnostic }.encoded(),
         Err(_) => command_error("engine_start", message).encoded(),
     }
 }

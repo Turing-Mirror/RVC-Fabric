@@ -202,6 +202,9 @@ fn test_inner(app: &AppHandle, root: &Path, log: &Path) -> Result<Value, String>
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string();
+                if label.is_empty() {
+                    label = crate::i18n::t("s.recordDefaultDevice");
+                }
                 emit(
                     app,
                     "start",

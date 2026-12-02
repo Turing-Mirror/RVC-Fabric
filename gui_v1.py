@@ -2545,7 +2545,7 @@ if __name__ == "__main__":
             except Exception:
                 traceback.print_exc()
 
-        def _emit_model_apply(self, *, seq=0, pth_path="", index_path="", phase, error=""):
+        def _emit_model_apply(self, *, seq=0, pth_path="", index_path="", phase, error="", message_code=""):
             """记录一次模型应用事件。
 
             任何线程都只是把事件塞进队列，主命令循环每条循环统一写盘——音频
@@ -2559,6 +2559,9 @@ if __name__ == "__main__":
                 "phase": str(phase or ""),
                 "error": str(error or ""),
             }
+            if message_code:
+                from tools.msg_codes import msg_fields
+                ev.update(msg_fields(message_code))
             try:
                 with self._pending_model_lock:
                     self._model_events.append(ev)
@@ -2600,6 +2603,8 @@ if __name__ == "__main__":
                         "phase": phase or "",
                         "error": ev.get("error") or "",
                     }
+                    if ev.get("message_code"):
+                        rec.update({key: ev[key] for key in ("message_code", "message", "message_params") if key in ev})
                     self._model_apply = rec
                     fields["model_apply"] = rec
                     if phase == "committed":
@@ -3170,11 +3175,12 @@ if __name__ == "__main__":
             唯一换不了的情况是采样率真的会变 —— 只有「跟随模型」那档才可能，
             这时候整条流水线的几何尺寸都变了，老老实实重开。
             """
+            from tools.msg_codes import fallback_message
             global flag_vc
             seq = int(seq or 0)
             pth = str(pth or "").strip()
             if not pth or not os.path.isfile(pth):
-                self._model_swap_error = "音色文件不在了，仍在用上一个音色"
+                self._model_swap_error = fallback_message("vc.modelApplyMissing")
                 printt("换模型：文件不存在 %s", pth)
                 self._emit_model_apply(
                     seq=seq,
@@ -3182,6 +3188,7 @@ if __name__ == "__main__":
                     index_path=str(index_path or ""),
                     phase="failed",
                     error=self._model_swap_error,
+                    message_code="vc.modelApplyMissing",
                 )
                 return
             idx = (
@@ -3351,6 +3358,7 @@ if __name__ == "__main__":
 
         def _preload_pending_model(self, job):
             """在命令线程之外读新权重，音频线程只做指针替换。"""
+            from tools.msg_codes import fallback_message
             pth, idx, rate, seq = job
             try:
                 self._swap_progress = 45
@@ -3399,7 +3407,7 @@ if __name__ == "__main__":
                         self._swap_ready = None
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = "换模型失败，仍在用上一个音色"
+                self._model_swap_error = fallback_message("vc.modelApplyFailed")
                 # 加载失败=这条应用请求失败；旧音色仍在推理链上，active 不动。
                 self._emit_model_apply(
                     seq=seq,
@@ -3407,6 +3415,7 @@ if __name__ == "__main__":
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
+                    message_code="vc.modelApplyFailed",
                 )
                 self._worker_write_status(
                     state="running",
@@ -3433,6 +3442,7 @@ if __name__ == "__main__":
 
         def _install_ready_model(self):
             """把预加载好的模型接到流上。**只在音频线程里调用。**"""
+            from tools.msg_codes import fallback_message
             with self._pending_model_lock:
                 pack = self._swap_ready
                 # 装上的前提是它仍是「最新请求」：_pending_model 里排的 job 若
@@ -3459,13 +3469,14 @@ if __name__ == "__main__":
                 printt("换模型失败(attach)：%s", traceback.format_exc())
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = "换模型失败，仍在用上一个音色"
+                self._model_swap_error = fallback_message("vc.modelApplyFailed")
                 self._emit_model_apply(
                     seq=seq,
                     pth_path=pth,
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
+                    message_code="vc.modelApplyFailed",
                 )
                 self._queue_status_hint(
                     state="running",
@@ -3522,6 +3533,7 @@ if __name__ == "__main__":
 
         def _apply_pending_model(self):
             """装上排队中的新模型。**只在音频线程里调用。**（DML 走这条）"""
+            from tools.msg_codes import fallback_message
             with self._pending_model_lock:
                 job = self._pending_model
                 self._pending_model = None
@@ -3557,13 +3569,14 @@ if __name__ == "__main__":
                 printt("换模型失败：%s", traceback.format_exc())
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = "换模型失败，仍在用上一个音色"
+                self._model_swap_error = fallback_message("vc.modelApplyFailed")
                 self._emit_model_apply(
                     seq=seq,
                     pth_path=pth,
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
+                    message_code="vc.modelApplyFailed",
                 )
                 self._queue_status_hint(
                     state="running",
@@ -3579,13 +3592,14 @@ if __name__ == "__main__":
                 printt("换模型失败：新模型没建起来，保持原样")
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = "换模型失败，仍在用上一个音色"
+                self._model_swap_error = fallback_message("vc.modelApplyFailed")
                 self._emit_model_apply(
                     seq=seq,
                     pth_path=pth,
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
+                    message_code="vc.modelApplyFailed",
                 )
                 self._queue_status_hint(
                     state="running",
@@ -3602,13 +3616,14 @@ if __name__ == "__main__":
                 printt("换模型失败(attach)：%s", traceback.format_exc())
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = "换模型失败，仍在用上一个音色"
+                self._model_swap_error = fallback_message("vc.modelApplyFailed")
                 self._emit_model_apply(
                     seq=seq,
                     pth_path=pth,
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
+                    message_code="vc.modelApplyFailed",
                 )
                 self._queue_status_hint(
                     state="running",
@@ -4041,7 +4056,7 @@ if __name__ == "__main__":
                 vc.pipeline = Pipeline(rvc.tgt_sr, config)
             else:
                 if not os.path.isfile(want):
-                    return None, f"找不到音色模型：{want}"
+                    return None, _msg("sts.model_missing", model=want)
                 # get_vc 自己会建 net_g 和 Pipeline，且跟冷路径完全同一段代码。
                 vc = VC(config)
                 vc.get_vc(want)
@@ -4059,24 +4074,24 @@ if __name__ == "__main__":
 
         def _worker_convert(self, payload):
             """壳发来的 `convert`：用常驻模型跑离线转换，跳过全部冷启动。"""
-            from tools import sts_core
+            from tools import sts_core, msg_codes as mc
 
             self._sts_seq = int(payload.get("seq") or 0)
             inp = str(payload.get("input") or "").strip()
             out_dir = str(payload.get("output") or "").strip()
-            f0method, f0_note = sts_core.normalize_f0method(
+            f0method, _f0_note = sts_core.normalize_f0method(
                 str(payload.get("f0method") or "rmvpe")
             )
 
-            def fail(msg):
-                self._sts_emit(phase="error", message=msg, pct=0)
+            def fail(code, params=None, **extra):
+                self._sts_emit(phase="error", pct=0, **mc.msg_fields(code, params), **extra)
 
             manifest = payload.get("manifest")
             if not inp and not manifest:
-                fail("输入 / 输出目录不能为空")
+                fail(mc.STS_HOT_EMPTY_FIELDS)
                 return
             if not out_dir:
-                fail("输入 / 输出目录不能为空")
+                fail(mc.STS_HOT_EMPTY_FIELDS)
                 return
             # 壳冻结的清单优先：快照语义在壳侧定案，worker 照单执行不重扫。
             files = (
@@ -4085,7 +4100,7 @@ if __name__ == "__main__":
                 else sts_core.collect_inputs(inp)
             )
             if not files:
-                fail("没有找到可转换的音频（支持 wav/mp3/flac/ogg/m4a 等）")
+                fail(mc.STS_NO_AUDIO)
                 return
 
             total = len(files)
@@ -4098,19 +4113,16 @@ if __name__ == "__main__":
                 emit=self._sts_emit,
                 load_end=0.0,
             )
-            head = "共 1 个文件，准备开始" if total == 1 else f"共 {total} 个文件（按体积加权进度），准备开始"
-            if f0_note:
-                head = f"{head}（{f0_note}）"
             self._sts_emit(
                 phase="start", total=total, done=0, pct=0, current=0, ok=0, skip=0,
-                message=head,
+                **sts_core.start_message_fields(total, str(payload.get("f0method") or "rmvpe")),
             )
             printt("sts convert start files=%s out=%s f0=%s", total, out_dir, f0method)
 
             try:
                 os.makedirs(out_dir, exist_ok=True)
             except OSError as e:
-                fail(f"输出目录建不了：{e}")
+                fail(mc.STS_OUTPUT_DIR_FAILED, {"error": e})
                 return
 
             # 热路径也计时。跟冷路径同一份格式，两条路的数字才好对着看 ——
@@ -4124,7 +4136,12 @@ if __name__ == "__main__":
                     )
             except Exception as e:
                 traceback.print_exc()
-                fail(f"复用实时模型失败：{sts_core.friendly_error(e)}")
+                if sts_core.is_oom(str(e)):
+                    fail(mc.STS_REUSE_MODEL_OOM)
+                elif sts_core.is_dml_backend_error(str(e)):
+                    fail(mc.STS_REUSE_MODEL_BACKEND, {"error": sts_core.last_error_line(str(e))})
+                else:
+                    fail(mc.STS_REUSE_MODEL_FAILED, {"error": sts_core.friendly_error(e)})
                 return
             if vc is None:
                 if why == "__hot_unavailable__":
@@ -4141,7 +4158,10 @@ if __name__ == "__main__":
                         **_mf(STS_HOT_UNAVAILABLE),
                     )
                     return
-                fail(why or "实时引擎里没有可用的模型")
+                if isinstance(why, dict):
+                    self._sts_emit(phase="error", pct=0, **why)
+                else:
+                    fail(mc.STS_NO_RESIDENT_MODEL)
                 return
 
             # 实时流到这里才停。停完不自动重开——用户自己点，跟「关闭变声」的
@@ -4258,7 +4278,7 @@ if __name__ == "__main__":
                     skipped=skipped,
                     ok=len(out_files),
                     skip=len(skipped),
-                    message="已取消",
+                    **mc.msg_fields(mc.STS_CANCELLED),
                 )
                 return
             if not out_files:
@@ -4281,7 +4301,7 @@ if __name__ == "__main__":
                         **_mf(STS_HOT_DML_FALLBACK),
                     )
                     return
-                fail(f"{total} 个文件全部转换失败。第一个原因：{first}")
+                fail(mc.STS_ALL_FAILED, {"total": total, "first": first}, skipped=skipped)
                 return
             self._sts_emit(
                 phase="done",
@@ -4294,7 +4314,7 @@ if __name__ == "__main__":
                 current=total,
                 ok=len(out_files),
                 skip=len(skipped),
-                message=f"完成 {len(out_files)} 个，跳过 {len(skipped)} 个",
+                **mc.msg_fields(mc.STS_DONE, {"done": len(out_files), "skipped": len(skipped)}),
             )
 
         def worker_main(self):

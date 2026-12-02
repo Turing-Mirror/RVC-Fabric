@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "../lib/invoke";
+import { setSubmissionsAccount, submissionsAccount } from "../lib/submissionsCache";
 import { useMenu, useNotify, type MenuItem } from "trm-ui";
 import { useI18n } from "../i18n";
 import { openExternal } from "../lib/plaza";
@@ -32,7 +33,10 @@ export function useCommunityAccount() {
         if (!active || !next.enabled) return;
         setLinks(next);
         const status = await invoke<AccountStatus>("community_account_status");
-        if (active) setAccount(status);
+        if (active) {
+          setSubmissionsAccount(submissionsAccount(status));
+          setAccount(status);
+        }
       } catch {
         // A missing session still lets the user sign in.
       } finally {
@@ -47,6 +51,7 @@ export function useCommunityAccount() {
     setAction(next);
     try {
       const status = await invoke<AccountStatus>(next === "sign_in" ? "community_account_sign_in" : "community_account_sign_out");
+      setSubmissionsAccount(submissionsAccount(status));
       setAccount(status);
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "canceled") return;

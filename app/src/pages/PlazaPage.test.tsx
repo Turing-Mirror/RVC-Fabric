@@ -9,6 +9,7 @@ import type { StagedVoice, StoreVoice } from "../lib/voices";
 import { registerDialogHandler } from "trm-ui/fabric";
 import { mount, tick, type Mounted } from "../test/dom";
 import { PlazaPage } from "./PlazaPage";
+import { setSubmissionsAccount } from "../lib/submissionsCache";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -61,6 +62,7 @@ let thirdPartyInstalled: boolean;
 let submissionAttempts: number;
 
 beforeEach(async () => {
+  setSubmissionsAccount(null);
   Object.assign(window, { __TAURI_INTERNALS__: {} });
   const matchMedia = window.matchMedia.bind(window);
   vi.spyOn(window, "matchMedia").mockImplementation((query) => {
@@ -91,6 +93,10 @@ beforeEach(async () => {
             return { id: "submitted-voice" };
           }
           case "mine": return { items: [], page: 1, totalPages: 1 };
+          case "overview": return {
+            counts: { pending: 0, published: 0, rejected: 0, withdrawn: 0 },
+            states: Object.fromEntries(["pending", "published", "rejected", "withdrawn"].map(state => [state, { items: [], page: 1, totalPages: 1 }])),
+          };
         }
         break;
       }
@@ -276,7 +282,7 @@ it("saves, previews and retries an RVC voice submission with the publisher's edi
   expect(requests[0].body.asset).not.toHaveProperty("authorUrl");
   expect(requests[0].body.asset.metadata).toMatchObject({ family: "rvc", format: "voice_package" });
   expect(requests[0].body.version.files[0]).toMatchObject({ path: "voice.zip", role: "package", sourceFileId: "voice" });
-  expect(invoke).toHaveBeenCalledWith("community_publication", { request: { action: "mine", state: "pending", page: 1, limit: PUBLICATION_PAGE_SIZE } });
+  expect(invoke).toHaveBeenCalledWith("community_publication", { request: { action: "overview", limit: PUBLICATION_PAGE_SIZE } });
   expect(localStorage.getItem("fabric.community.voiceDrafts.v1")).toBe("[]");
 });
 

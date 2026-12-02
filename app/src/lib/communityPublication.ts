@@ -21,7 +21,8 @@ export type Source = {
   files: SourceFile[];
 };
 export type PublisherRole = "original_author" | "reposter" | "maintainer";
-export type ReviewState = "pending" | "published" | "rejected" | "withdrawn";
+export const REVIEW_STATES = ["pending", "published", "rejected", "withdrawn"] as const;
+export type ReviewState = typeof REVIEW_STATES[number];
 export const PUBLICATION_PAGE_SIZE = 16;
 export const AUTHOR_URL_LABEL_LIMIT = 80;
 export type Category = { id: string; name: string; names: Record<string, string>; aliases: string[] };
@@ -112,6 +113,9 @@ export type Submission = {
   updatedAt: string;
   reviews: Array<{ reason: string; action?: "publish" | "reject" | "withdraw"; createdAt?: string }>;
 };
+
+export type SubmissionPage = { items: Submission[]; page: number; totalPages: number };
+export type SubmissionsOverview = { counts: Record<ReviewState, number>; states: Record<ReviewState, SubmissionPage> };
 
 type Selection = Omit<Source, "files" | "detectedLicense"> & { file: SourceFile; account: string };
 type SubmissionBody = {
@@ -277,6 +281,7 @@ type PublicationRequest =
   | { action: "cover_preview"; id: string }
   | { action: "categories"; parent?: string }
   | { action: "mine"; state: ReviewState; page: number; limit: number; batch?: string }
+  | { action: "overview"; limit: number; batch?: string }
   | { action: "withdraw"; id: string };
 
 export function publication<T>(request: PublicationRequest) {

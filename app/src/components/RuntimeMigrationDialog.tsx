@@ -31,7 +31,7 @@ type Props = {
 const FALLBACK_OPTIONS: MigrationOption[] = [
   { id: "nvidia", label: "NVIDIA" },
   { id: "nvidia50", label: "NVIDIA 50" },
-  { id: "amd", label: "AMD 与 Intel" },
+  { id: "amd", label: "" },
 ];
 
 export function RuntimeMigrationDialog({ open, onDone }: Props) {

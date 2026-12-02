@@ -97,5 +97,5 @@ export function extraModelLabel(basename: string): string {
   }
   const label = t(`extras.items.${info.pack}.label`);
   if (label.startsWith("extras.items.")) return basename;
-  return info.tag ? `${label}（${tagText(info.tag)}）` : label;
+  return info.tag ? t("s.labelWithDetail", { v0: label, v1: tagText(info.tag) }) : label;
 }

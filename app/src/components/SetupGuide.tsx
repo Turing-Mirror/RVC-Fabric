@@ -30,8 +30,6 @@ import type { PageId } from "../lib/nav";
  */
 
 export type GuideStep = "cable" | "voice" | "devices" | "try" | "share";
-/** 引导开头的反馈须知至少停留几秒，读完才能继续。 */
-const NOTICE_SECONDS = 5;
 export const GUIDE_STEPS: GuideStep[] = ["cable", "voice", "devices", "try", "share"];
 
 /** 各步是否已完成。取自 onboarding_status 与引擎状态。 */
@@ -179,15 +177,9 @@ export function SetupGuide(props: Props) {
  * 引导最前面的反馈须知：出了问题去哪说、说之前准备什么。
  *
  * 引导的几步管不到用户遇到的各种问题，评论区也不是客服。所以第一次打开引导时先把
- * 反馈的去处和要点摆出来，停够几秒才能点「我知道了」，之后不再出现。
+ * 反馈的去处和要点摆出来，点「我知道了」后不再出现。
  */
 function FeedbackNotice({ onDone }: { onDone: () => void }) {
-  const [left, setLeft] = useState(NOTICE_SECONDS);
-  useEffect(() => {
-    if (left <= 0) return;
-    const id = window.setTimeout(() => setLeft((n) => n - 1), 1000);
-    return () => window.clearTimeout(id);
-  }, [left]);
   const qq = qqGroupLink();
   const issues = issueLink();
   return (
@@ -206,9 +198,7 @@ function FeedbackNotice({ onDone }: { onDone: () => void }) {
       <div className="mt-7 flex items-center gap-2">
         <Btn onClick={() => void openExternal(issues.url)}>{issues.short}</Btn>
         <span className="flex-1" />
-        <Btn primary disabled={left > 0} onClick={onDone}>
-          {left > 0 ? t("s.guide.notice.wait", { v0: left }) : t("s.guide.notice.ok")}
-        </Btn>
+        <Btn primary onClick={onDone}>{t("s.guide.notice.ok")}</Btn>
       </div>
     </div>
   );
@@ -416,7 +406,7 @@ async function setMonitor(c: ReturnType<typeof useConfig>, status: Record<string
  * 反馈须知的独立入口。
  *
  * 跳过运行时补全的人不进完整引导（五步大半做不了），但「出了问题去哪说」这
- * 一页对谁都成立 —— 单独弹一次，照样停够几秒才能关。装完运行时走
+ * 一页对谁都成立，所以单独弹一次。装完运行时走
  * SetupGuide，那里面自带同一页，已看过的这里直接交还，不闪空弹窗。
  */
 export function FeedbackNoticeGate({ open, onDone }: { open: boolean; onDone: () => void }) {

@@ -60,6 +60,10 @@ pub enum PublicationRequest {
         limit: Option<u32>,
         batch: Option<String>,
     },
+    Overview {
+        limit: Option<u32>,
+        batch: Option<String>,
+    },
     Withdraw {
         id: String,
     },
@@ -90,6 +94,34 @@ fn attach_cover(value: &mut Value, base: &reqwest::Url) {
         let mut url = community_catalog::endpoint(base, &["assets", id, "cover"]);
         url.query_pairs_mut().append_pair("v", cover);
         value["coverUrl"] = json!(url.as_str());
+    }
+}
+
+fn overview_url(base: &reqwest::Url, limit: Option<u32>, batch: Option<String>) -> reqwest::Url {
+    let mut url = community_catalog::endpoint(base, &["me", "submissions", "overview"]);
+    url.query_pairs_mut().append_pair("family", community_catalog::FAMILY);
+    if let Some(limit) = limit {
+        url.query_pairs_mut().append_pair("limit", &limit.to_string());
+    }
+    if let Some(batch) = batch {
+        url.query_pairs_mut().append_pair("batch", &batch);
+    }
+    url
+}
+
+fn attach_list_covers(value: &mut Value, base: &reqwest::Url) {
+    if let Some(items) = value.get_mut("items").and_then(Value::as_array_mut) {
+        for item in items {
+            if item.get("asset").is_none() {
+                attach_cover(item, base);
+            } else if item["state"] == "published" {
+                if let (Some(id), Some(cover)) = (item["assetId"].as_str(), item["coverUploadId"].as_str()) {
+                    let mut url = community_catalog::endpoint(base, &["assets", id, "cover"]);
+                    url.query_pairs_mut().append_pair("v", cover);
+                    item["coverUrl"] = json!(url.as_str());
+                }
+            }
+        }
     }
 }
 
@@ -200,6 +232,7 @@ pub async fn community_publication(request: PublicationRequest) -> Result<Value,
             }
             client.get(url)
         }
+        PublicationRequest::Overview { limit, batch } => client.get(overview_url(&base, limit, batch)),
         PublicationRequest::Withdraw { id } => {
             client.post(endpoint(&["submissions", &id, "withdraw"]))
         }
@@ -223,17 +256,10 @@ pub async fn community_publication(request: PublicationRequest) -> Result<Value,
     let body = response.text().await.map_err(|_| unavailable())?;
     let mut value: Value = serde_json::from_str(&body).map_err(|_| unavailable())?;
     if status.is_success() {
-        if let Some(items) = value["items"].as_array_mut() {
-            for item in items {
-                if item.get("asset").is_none() {
-                    attach_cover(item, &base);
-                } else if item["state"] == "published" {
-                    if let (Some(id), Some(cover)) = (item["assetId"].as_str(), item["coverUploadId"].as_str()) {
-                        let mut url = endpoint(&["assets", id, "cover"]);
-                        url.query_pairs_mut().append_pair("v", cover);
-                        item["coverUrl"] = json!(url.as_str());
-                    }
-                }
+        attach_list_covers(&mut value, &base);
+        if let Some(states) = value.get_mut("states").and_then(Value::as_object_mut) {
+            for page in states.values_mut() {
+                attach_list_covers(page, &base);
             }
         }
         if let Some(asset) = value.get_mut("asset") {
@@ -255,4 +281,40 @@ pub async fn community_publication(request: PublicationRequest) -> Result<Value,
     Err(failure)
     }.await;
     result.map_err(|error| crate::diagnostics::api_error("community_publication", error))
+}
+
+#[cfg(test)]
+mod overview_tests {
+    use super::*;
+
+    #[test]
+    fn overview_action_preserves_family_limit_and_encoded_batch() {
+        let request: PublicationRequest = serde_json::from_value(json!({
+            "action": "overview", "limit": 16, "batch": "batch / & value"
+        })).unwrap();
+        let PublicationRequest::Overview { limit, batch } = request else { panic!("Wrong action"); };
+        let base = reqwest::Url::parse("https://community.test/v1/community").unwrap();
+        let url = overview_url(&base, limit, batch);
+        assert_eq!(url.path(), "/v1/community/me/submissions/overview");
+        let query: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert_eq!(query.get("family").map(String::as_str), Some(community_catalog::FAMILY));
+        assert_eq!(query.get("limit").map(String::as_str), Some("16"));
+        assert_eq!(query.get("batch").map(String::as_str), Some("batch / & value"));
+        let default: PublicationRequest = serde_json::from_value(json!({ "action": "overview" })).unwrap();
+        assert!(matches!(default, PublicationRequest::Overview { limit: None, batch: None }));
+    }
+
+    #[test]
+    fn overview_pages_keep_the_existing_published_cover_behavior() {
+        let base = reqwest::Url::parse("https://community.test/v1/community").unwrap();
+        let mut page = json!({ "items": [
+            { "asset": {}, "assetId": "published-model", "state": "published", "coverUploadId": "cover-id" },
+            { "asset": {}, "assetId": "pending-model", "state": "pending", "coverUploadId": "private-cover" }
+        ], "page": 1, "totalPages": 1 });
+        attach_list_covers(&mut page, &base);
+        assert_eq!(page["items"][0]["coverUrl"], "https://community.test/v1/community/assets/published-model/cover?v=cover-id");
+        assert!(page["items"][1].get("coverUrl").is_none());
+        assert_eq!(page["page"], 1);
+        assert_eq!(page["totalPages"], 1);
+    }
 }

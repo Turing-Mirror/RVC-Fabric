@@ -2663,6 +2663,9 @@
     "license": "授權條款"
   },
   "publication": {
+    "overview": "总览",
+    "todo": "待办",
+    "todoEmpty": "没有需要处理的发布。",
     "exportedCount": "已匯出 {v0} 個模型包，共 {v1} 個。",
     "retryExport": "重試失敗項目",
     "editListing": "編輯發布資訊",

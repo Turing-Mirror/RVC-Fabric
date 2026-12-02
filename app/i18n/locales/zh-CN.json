@@ -2669,6 +2669,9 @@
     "license": "许可证"
   },
   "publication": {
+    "overview": "总览",
+    "todo": "待办",
+    "todoEmpty": "没有需要处理的发布。",
     "exportedCount": "已导出 {v0} 个模型包，共 {v1} 个。",
     "retryExport": "重试失败项",
     "editListing": "编辑发布信息",

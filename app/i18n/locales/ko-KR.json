@@ -2663,6 +2663,9 @@
     "license": "라이선스"
   },
   "publication": {
+    "overview": "总览",
+    "todo": "待办",
+    "todoEmpty": "没有需要处理的发布。",
     "exportedCount": "총 {v1}개 중 {v0}개의 모델 패키지를 내보냈습니다.",
     "retryExport": "실패한 항목 다시 시도",
     "editListing": "게시 정보 편집",

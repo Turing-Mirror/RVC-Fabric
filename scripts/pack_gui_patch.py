@@ -112,6 +112,7 @@ def main() -> int:
         default=[],
         help="Extra relative path to include (repeatable)",
     )
+    ap.add_argument("--defer-signing", action="store_true", help="CI build only; release job must sign before publication")
     args = ap.parse_args()
 
     try:
@@ -163,6 +164,12 @@ def main() -> int:
             count += 1
         for p in paths:
             count += _add_path(zf, ROOT, Path(p))
+
+    if not args.defer_signing:
+        import subprocess
+        minimum = args.min_app_version or json.loads((ROOT / "app/package.json").read_text(encoding="utf-8"))["version"]
+        subprocess.run(["node", str(ROOT / "scripts/sign_release.mjs"), "sign", str(out.resolve()),
+                        version, PKG_GUI_PATCH, minimum], check=True)
 
     # sha256 for catalog (required for in-app apply)
     import hashlib

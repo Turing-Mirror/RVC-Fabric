@@ -714,6 +714,9 @@
       "recording": "Grabando ({device})",
       "testingDefault": "Probando (Predeterminado del sistema)",
       "recordingDefault": "Grabando (Predeterminado del sistema)"
+    },
+    "model": {
+      "safeLoadRejected": "无法安全加载模型“{name}”。该文件可能使用不安全的旧格式、不完整或已损坏。请从可信来源重新下载，或使用安全格式重新导出；本次未加载。\n原始错误：{error}"
     }
   },
   "s": {
@@ -2469,7 +2472,12 @@
     "localApiParamFragmentInterval": "Pausa entre frases",
     "localApiParamSeed": "Semilla aleatoria",
     "localApiParamSampleSteps": "Pasos de muestreo",
-    "recordDefaultDevice": "Predeterminado del sistema"
+    "recordDefaultDevice": "Predeterminado del sistema",
+    "archiveEntryCountLimit": "压缩包条目数量超过允许上限，已停止解压。",
+    "archiveEntrySizeLimit": "压缩包单个文件的解压大小超过允许上限，已停止解压。",
+    "archiveTotalSizeLimit": "压缩包总解压大小超过允许上限，已停止解压。",
+    "updateSignatureInvalid": "更新包的发布者签名或发布信息无效，无法安装。请下载正式安装包。",
+    "updateVersionRejected": "此更新不满足本机版本要求，或会使版本降级，无法安装。"
   },
   "extras": {
     "engineTitle": "Recursos del motor",

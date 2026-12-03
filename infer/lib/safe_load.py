@@ -1,7 +1,7 @@
 """Safe model/checkpoint loading helpers for RVC.
 
 Untrusted .pth files can execute arbitrary code via pickle when loaded with
-plain torch.load. Prefer weights_only when supported; always validate paths
+plain torch.load. Require weights_only and fail closed; always validate paths
 against an allowed root directory.
 """
 
@@ -59,63 +59,67 @@ def safe_model_path(weight_root: Optional[str], sid: str) -> str:
     return str(path)
 
 
-def safe_torch_load(
-    path: PathLike,
-    map_location: Any = "cpu",
-    *,
-    weights_only: Optional[bool] = None,
-) -> Any:
-    """Load a torch checkpoint with the safest available API.
+class UnsafeCheckpointError(RuntimeError):
+    message_code = "model.safeLoadRejected"
 
-    On PyTorch >= 2.0, tries weights_only=True first (safe for pure tensor
-    state dicts). RVC full checkpoints often contain non-tensor metadata
-    (lists, strings), so we fall back to weights_only=False with a warning
-    when that fails. Never use this on untrusted files without review.
+    def __init__(self, path, error):
+        from tools.msg_codes import fallback_message
+        self.message_params = {"name": os.path.basename(str(path)), "error": str(error)}
+        super().__init__(fallback_message(self.message_code, self.message_params))
+
+
+def safe_torch_load(path: PathLike, map_location: Any = "cpu", *,
+                    weights_only: Optional[bool] = None, mmap: bool = False,
+                    safe_globals: tuple = ()) -> Any:
+    """Fail closed; no caller may opt into executable pickle deserialization.
+
+    Dictionary is the only additional class required by the inspected official
+    HuBERT checkpoint; only the HuBERT loader supplies it. Voice checkpoints and
+    RMVPE require no extra globals. Never derive an allowlist from file content.
     """
-    import torch  # lazy: path helpers must work without torch installed
+    import torch
+    import tarfile
+    import zipfile
 
     path = str(path)
     if not os.path.isfile(path):
         raise FileNotFoundError(f"checkpoint not found: {path}")
-
-    # Explicit override
-    if weights_only is True:
-        return torch.load(path, map_location=map_location, weights_only=True)
-    if weights_only is False:
-        logger.warning(
-            "Loading %s with weights_only=False (pickle). Only use trusted files.",
-            path,
-        )
-        return torch.load(path, map_location=map_location, weights_only=False)
-
-    # Auto: try safe path, then legacy RVC checkpoints
     try:
-        return torch.load(path, map_location=map_location, weights_only=True)
-    except TypeError:
-        # Older torch without weights_only kwarg
-        return torch.load(path, map_location=map_location)
-    except Exception as e:
-        # 回退到 pickle 反序列化：只有可信来源的 .pth 才该走到这里。
-        logger.warning(
-            "Loading %s with weights_only=False (pickle) after safe load failed (%s). "
-            "Only use trusted files.",
-            path,
-            e,
-        )
-        try:
-            return torch.load(path, map_location=map_location, weights_only=False)
-        except TypeError:
-            return torch.load(path, map_location=map_location)
-        except Exception as e:
-            # 两条路都读不出来，说明文件本身坏了 —— 最常见的是下载只下了一半
-            # （diag 26.8.19/3：unpickling stack underflow 反复出现，用户看到
-            # 的只是「模型加载失败」四个字）。把「文件坏了、该怎么办」说出来。
-            raise RuntimeError(
-                f"{os.path.basename(str(path))} 读取失败，文件可能不完整或已损坏"
-                f"（{type(e).__name__}: {e}）。\n"
-                "下载来的音色：删除后重新下载；自己训练的：检查当时的磁盘空间，"
-                "再用「进阶设置 → 模型提取」从训练存档恢复。"
-            ) from e
+        if weights_only is False:
+            raise ValueError("unrestricted checkpoint loading is disabled")
+        # Older PyTorch can route even a weights_only load into TorchScript or
+        # its unsafe legacy TAR reader. Neither format is accepted here.
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                if any("/code/" in name or name.endswith("/constants.pkl") for name in archive.namelist()):
+                    raise ValueError("TorchScript archives are not supported")
+        elif tarfile.is_tarfile(path):
+            raise ValueError("legacy TAR checkpoints are not supported")
+        if safe_globals:
+            add = getattr(torch.serialization, "add_safe_globals", None)
+            if add is None:
+                raise RuntimeError("this Runtime cannot safely load checkpoint metadata; update the Runtime")
+            add(list(safe_globals))
+        # Avoid mapped checkpoint handles surviving a refused pickle on Windows.
+        # Keep the argument for callers, but use the same restricted reader for
+        # ZIP and the supported legacy pickle-stream format.
+        loader = getattr(torch, "_rvc_restricted_original_load", torch.load)
+        return loader(path, map_location=map_location, weights_only=True)
+    except Exception as error:
+        raise UnsafeCheckpointError(path, error) from error
+
+
+def safe_hubert_load(filenames, **kwargs):
+    """Give fairseq an already restricted-loaded state; it must not reload it."""
+    install_checkpoint_policy()
+    from fairseq import checkpoint_utils
+    from fairseq.data.dictionary import Dictionary
+    state = safe_torch_load(filenames[0], safe_globals=(Dictionary,))
+    if state.get("cfg") is not None:
+        from omegaconf import OmegaConf
+        state["cfg"] = OmegaConf.create(state["cfg"], flags={"allow_objects": True})
+    state = checkpoint_utils._upgrade_state_dict(state)
+    return checkpoint_utils.load_model_ensemble_and_task(filenames, state=state, **kwargs)
 
 
 # 训练检查点（train.py 存进 logs/<实验>/ 的 G_*.pth / D_*.pth）里有这些键，
@@ -150,3 +154,19 @@ def check_voice_ckpt(cpt: Any, path: PathLike = "") -> None:
         )
     missing = "、".join(k for k in ("weight", "config") if k not in cpt)
     raise RuntimeError(f"{name} 不是 RVC 音色模型：缺少 {missing}。")
+
+
+def install_checkpoint_policy():
+    """Apply the same restriction to third-party loaders in this worker process."""
+    import torch
+    if hasattr(torch, "_rvc_restricted_original_load"):
+        return
+    original = torch.load
+
+    def restricted_load(path, map_location=None, pickle_module=None, *, weights_only=None, mmap=None, **kwargs):
+        if pickle_module is not None or kwargs:
+            raise UnsafeCheckpointError(path, "custom pickle deserializers are not supported")
+        return safe_torch_load(path, map_location, weights_only=weights_only, mmap=bool(mmap))
+
+    torch._rvc_restricted_original_load = original
+    torch.load = restricted_load

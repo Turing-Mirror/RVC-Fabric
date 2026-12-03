@@ -70,6 +70,8 @@ def arg_parse():
 
 
 def main():
+    from infer.lib.safe_load import install_checkpoint_policy
+    install_checkpoint_policy()
     from pathlib import Path
 
     from infer.lib.dml_compat import apply_for

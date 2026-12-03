@@ -114,6 +114,8 @@ def error_message_fields(exc: BaseException | str) -> dict:
 
 def model_load_error(path: str, exc: BaseException) -> BaseException:
     fields = error_message_fields(exc)
+    if fields.get("message_code") == mc.MODEL_SAFE_LOAD_REJECTED:
+        return exc
     code = {
         mc.STS_OUT_OF_MEMORY: mc.STS_MODEL_LOAD_OOM,
         mc.STS_UNSUPPORTED_BACKEND: mc.STS_MODEL_LOAD_BACKEND,

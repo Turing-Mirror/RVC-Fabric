@@ -1,7 +1,7 @@
 import math
 import random
 from typing import Optional, Tuple
-from fairseq.checkpoint_utils import load_model_ensemble_and_task
+from infer.lib.safe_load import safe_hubert_load
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -266,7 +266,7 @@ def apply_mask(self, x, padding_mask, target_list):
 def get_hubert_model(
     model_path="assets/hubert/hubert_base.pt", device=torch.device("cpu")
 ):
-    models, _, _ = load_model_ensemble_and_task(
+    models, _, _ = safe_hubert_load(
         [model_path],
         suffix="",
     )

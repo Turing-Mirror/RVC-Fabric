@@ -25,6 +25,9 @@ class ReleaseCatalogTests(unittest.TestCase):
             _y(paths.src / "changelog.yaml", {"entries": [{"version": "1.2.0", "date": "261124", "body": "Change"}]})
             self.assertEqual(bc.cmd_build(paths), 0)
             manifest = {"version": "1.2.0", "notes": "Change", "pub_date": "2026-11-24T00:00:00Z",
+                        "release": {"package_type": "full_package", "min_app_version": "1.2.0",
+                                    "signature": "signature", "signed_manifest": "signed manifest",
+                                    "manifest_signature": "manifest signature"},
                         "platforms": {"windows-x86_64": {"url": "old", "signature": "signature"}}}
             (paths.cnb / "updater.json").write_text(json.dumps(manifest))
             signed = {"sha256": "a" * 64, "size_bytes": 12, "signature": "signature"}
@@ -32,6 +35,8 @@ class ReleaseCatalogTests(unittest.TestCase):
                 release.prepare_catalog(paths.cnb, root, signed, deepcopy(manifest), manifest["pub_date"])
             app = release.read_json(paths.index_out)["app"]
             self.assertEqual(app["gui"]["url"], release.URL)
+            for field in ("signature", "signed_manifest", "manifest_signature", "min_app_version"):
+                self.assertEqual(app["gui"][field], manifest["release"][field])
             self.assertNotIn("cnb.cool", json.dumps(app))
             self.assertEqual(len(release.read_json(paths.cnb / "changelog.json")["entries"]), 1)
             with self.assertRaisesRegex(ValueError, "differs"):

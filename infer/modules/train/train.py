@@ -18,6 +18,8 @@ n_gpus = len(hps.gpus.split("-"))
 from random import randint, shuffle
 
 import torch
+from infer.lib.safe_load import install_checkpoint_policy
+install_checkpoint_policy()
 
 try:
     import intel_extension_for_pytorch as ipex  # pylint: disable=import-error, unused-import

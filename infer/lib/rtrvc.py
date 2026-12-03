@@ -1,3 +1,4 @@
+from infer.lib.safe_load import safe_hubert_load
 from io import BytesIO
 import os
 import sys
@@ -160,7 +161,7 @@ class RVC:
 
             if last_rvc is None:
                 _progress("vc.loading_hubert", 42)
-                models, _, _ = fairseq.checkpoint_utils.load_model_ensemble_and_task(
+                models, _, _ = safe_hubert_load(
                     ["assets/hubert/hubert_base.pt"],
                     suffix="",
                 )
@@ -262,6 +263,9 @@ class RVC:
                 self.device_fcpe = last_rvc.device_fcpe
                 self.model_fcpe = last_rvc.model_fcpe
         except Exception as e:
+            from infer.lib.safe_load import UnsafeCheckpointError
+            if isinstance(e, UnsafeCheckpointError):
+                raise
             printt(traceback.format_exc())
             text = (str(e) or "").strip()
             if not text:

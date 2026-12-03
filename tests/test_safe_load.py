@@ -87,7 +87,7 @@ class Str2BoolTests(unittest.TestCase):
 class SafeTorchLoadFallbackTests(unittest.TestCase):
     """nvidia50 Runtime is PyTorch 2.6: weights_only=True rejects legacy tar."""
 
-    def test_legacy_tar_error_falls_back(self):
+    def test_legacy_tar_error_fails_closed(self):
         import sys
         import types
 
@@ -111,14 +111,14 @@ class SafeTorchLoadFallbackTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 path = Path(td) / "rmvpe.pt"
                 path.write_bytes(b"not-a-real-checkpoint")
-                got = safe_torch_load(path, map_location="cpu")
+                with self.assertRaises(RuntimeError):
+                    safe_torch_load(path, map_location="cpu")
         finally:
             if prev is None:
                 sys.modules.pop("torch", None)
             else:
                 sys.modules["torch"] = prev
-        self.assertEqual(got, {"ok": True})
-        self.assertEqual(calls, [True, False])
+        self.assertEqual(calls, [True])
 
 
 class RmvpeLoadWiringTests(unittest.TestCase):
@@ -139,6 +139,26 @@ class RmvpeLoadWiringTests(unittest.TestCase):
         stream = start.index("self.start_stream()")
         between = start[warm:stream]
         self.assertNotIn("except Exception", between)
+
+
+class HubertRestrictedStateTests(unittest.TestCase):
+    def test_fairseq_receives_restricted_state_instead_of_reloading(self):
+        import types
+        from unittest.mock import Mock, patch
+        from infer.lib.safe_load import safe_hubert_load
+        state = {"model": {}, "cfg": {"model": {"kind": "hubert"}}}
+        dictionary = type("Dictionary", (), {})
+        checkpoints = types.SimpleNamespace(_upgrade_state_dict=lambda value: value,
+                                             load_model_ensemble_and_task=Mock(return_value="loaded"))
+        modules = {"fairseq": types.SimpleNamespace(checkpoint_utils=checkpoints),
+                   "fairseq.data.dictionary": types.SimpleNamespace(Dictionary=dictionary),
+                   "omegaconf": types.SimpleNamespace(OmegaConf=types.SimpleNamespace(create=lambda value, **kw: value))}
+        with patch.dict(sys.modules, modules), patch("infer.lib.safe_load.install_checkpoint_policy") as policy, \
+             patch("infer.lib.safe_load.safe_torch_load", return_value=state) as load:
+            self.assertEqual(safe_hubert_load(["hubert.pt"], suffix=""), "loaded")
+            policy.assert_called_once()
+            load.assert_called_once_with("hubert.pt", safe_globals=(dictionary,))
+            self.assertIs(checkpoints.load_model_ensemble_and_task.call_args.kwargs["state"], state)
 
 
 class GetIndexPathFromModelTests(unittest.TestCase):

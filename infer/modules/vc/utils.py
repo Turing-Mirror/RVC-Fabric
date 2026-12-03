@@ -1,3 +1,4 @@
+from infer.lib.safe_load import safe_hubert_load
 import os
 
 
@@ -72,7 +73,7 @@ def load_hubert(config):
             f"找不到 hubert 模型（引擎资源未补全）：{path}\n"
             "请回到主界面完成「引擎资源」下载（hubert / rmvpe / ffmpeg）。"
         )
-    models, _, _ = checkpoint_utils.load_model_ensemble_and_task(
+    models, _, _ = safe_hubert_load(
         [path],
         suffix="",
     )

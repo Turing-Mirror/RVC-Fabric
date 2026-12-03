@@ -208,33 +208,106 @@ pub fn extract_runtime_tar_into(
     Ok(())
 }
 
-/// Extract a zip into `dest_root`, reusing the same traversal guard as the tar
-/// path (equivalent of the Python shell's `safe_zip`).
-pub fn extract_zip(archive: &Path, dest_root: &Path) -> Result<(), String> {
-    let file = std::fs::File::open(archive).map_err(|e| crate::i18n::te("s.e32a4f9295", &(e)))?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| crate::i18n::te("s.c9aafa74d7", &(e)))?;
-    std::fs::create_dir_all(dest_root).map_err(|e| e.to_string())?;
+/// Limits apply to actual bytes read, independently of archive header declarations.
+#[derive(Clone, Copy, Debug)]
+pub struct ArchiveLimits {
+    pub total_bytes: u64,
+    pub entry_bytes: u64,
+    pub entries: usize,
+}
+impl Default for ArchiveLimits {
+    fn default() -> Self {
+        fn configured(name: &str, default: u64) -> u64 {
+            std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(default)
+        }
+        Self {
+            total_bytes: configured("TM_ARCHIVE_MAX_TOTAL_BYTES", 8 * 1024 * 1024 * 1024),
+            entry_bytes: configured("TM_ARCHIVE_MAX_ENTRY_BYTES", 4 * 1024 * 1024 * 1024),
+            entries: configured("TM_ARCHIVE_MAX_ENTRIES", 10_000).min(usize::MAX as u64) as usize,
+        }
+    }
+}
 
-    for i in 0..zip.len() {
-        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-        let name = entry.name().replace('\\', "/");
-        check_path_safety(&name).map_err(|e| crate::i18n::te("s.242a3a8640", &(e)))?;
-        // Second, independent check: the zip crate refuses anything it cannot
-        // prove stays inside the destination.
-        let rel = entry
-            .enclosed_name()
-            .ok_or_else(|| crate::i18n::te("s.4a02ebe151", &(name)))?;
-        let out = dest_root.join(&rel);
-        if entry.is_dir() || name.ends_with('/') {
-            std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-            continue;
+/// Voice import only consumes weights, indexes, config, covers and profiles.
+pub fn voice_member(path: &Path) -> bool {
+    let name = path.file_name().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+    matches!(ext.as_str(), "pth" | "index" | "tmvp")
+        || name == "config.json"
+        || matches!(name.as_str(), "cover.png" | "cover.jpg" | "cover.jpeg" | "cover.webp")
+}
+
+pub fn extract_zip(archive: &Path, dest_root: &Path) -> Result<(), String> {
+    extract_zip_selected(archive, dest_root, ArchiveLimits::default(), |_| true)
+}
+
+/// Always unpack to our own staging folder. Invalid archives never modify the
+/// live destination (engine-core may extract over an existing installation).
+pub fn extract_zip_selected(
+    archive: &Path, dest_root: &Path, limits: ArchiveLimits, keep: impl Fn(&Path) -> bool,
+) -> Result<(), String> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let parent = dest_root.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let stage = parent.join(format!(".extract-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    fs::create_dir(&stage).map_err(|e| e.to_string())?;
+    let result = (|| {
+        let file = fs::File::open(archive).map_err(|e| crate::i18n::te("s.e32a4f9295", &e))?;
+        let mut zip = zip::ZipArchive::new(file).map_err(|e| crate::i18n::te("s.c9aafa74d7", &e))?;
+        if zip.len() > limits.entries { return Err(crate::i18n::t("s.archiveEntryCountLimit")); }
+        let mut total = 0u64;
+        for i in 0..zip.len() {
+            let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+            let name = entry.name().replace('\\', "/");
+            check_path_safety(&name).map_err(|e| crate::i18n::te("s.242a3a8640", &e))?;
+            let rel = entry.enclosed_name().ok_or_else(|| crate::i18n::te("s.4a02ebe151", &name))?;
+            // No symlink is meaningful in a voice/UI package.
+            if entry.unix_mode().map_or(false, |mode| mode & 0o170000 == 0o120000) {
+                return Err(crate::i18n::te("s.4a02ebe151", &name));
+            }
+            if entry.is_dir() || name.ends_with('/') || !keep(&rel) { continue; }
+            if entry.size() > limits.entry_bytes { return Err(crate::i18n::t("s.archiveEntrySizeLimit")); }
+            if entry.size() > limits.total_bytes.saturating_sub(total) {
+                return Err(crate::i18n::t("s.archiveTotalSizeLimit"));
+            }
+            let out = stage.join(&rel);
+            if let Some(parent) = out.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+            let mut dst = fs::File::create(&out).map_err(|e| crate::i18n::t2("s.a4462e4266", &out.display(), &e))?;
+            copy_bounded(&mut entry, &mut dst, &mut total, limits)?;
         }
-        if let Some(parent) = out.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        merge_extracted(&stage, dest_root).map_err(|e| e.to_string())
+    })();
+    let cleanup = fs::remove_dir_all(&stage);
+    match result {
+        Err(error) => Err(error),
+        Ok(()) => cleanup.map_err(|e| e.to_string()),
+    }
+}
+
+fn copy_bounded(reader: &mut impl Read, writer: &mut impl std::io::Write, total: &mut u64, limits: ArchiveLimits) -> Result<(), String> {
+    let mut bytes = 0u64;
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buffer).map_err(|e| e.to_string())?;
+        if n == 0 { return Ok(()); }
+        bytes = bytes.checked_add(n as u64).ok_or_else(|| crate::i18n::t("s.archiveEntrySizeLimit"))?;
+        if bytes > limits.entry_bytes { return Err(crate::i18n::t("s.archiveEntrySizeLimit")); }
+        *total = total.checked_add(n as u64).ok_or_else(|| crate::i18n::t("s.archiveTotalSizeLimit"))?;
+        if *total > limits.total_bytes { return Err(crate::i18n::t("s.archiveTotalSizeLimit")); }
+        writer.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
+    }
+}
+
+fn merge_extracted(source: &Path, dest: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dest)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let target = dest.join(entry.file_name());
+        if entry.file_type()?.is_dir() { merge_extracted(&entry.path(), &target)?; }
+        else {
+            if target.exists() { fs::remove_file(&target)?; }
+            fs::rename(entry.path(), target)?;
         }
-        let mut dst = std::fs::File::create(&out)
-            .map_err(|e| crate::i18n::t2("s.a4462e4266", &out.display(), &e))?;
-        std::io::copy(&mut entry, &mut dst).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -304,4 +377,84 @@ mod tests {
         assert!(out.join("assets").join("app.js").is_file());
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn zip_budgets_reject_high_ratio_counts_and_preserve_destination() {
+        let dir = crate::testutil::scratch("zip-budgets");
+        fs::create_dir_all(&dir).unwrap();
+        let archive = dir.join("bomb.zip");
+        let file = fs::File::create(&archive).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for name in ["one.pth", "two.index"] {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(&vec![0; 8192]).unwrap();
+        }
+        zip.finish().unwrap();
+        assert!(fs::metadata(&archive).unwrap().len() < 1024);
+        let out = dir.join("out");
+        fs::create_dir_all(&out).unwrap();
+        fs::write(out.join("keep"), b"existing").unwrap();
+        for limits in [
+            ArchiveLimits { total_bytes: 16384, entry_bytes: 4096, entries: 10 },
+            ArchiveLimits { total_bytes: 10000, entry_bytes: 8192, entries: 10 },
+            ArchiveLimits { total_bytes: 16384, entry_bytes: 8192, entries: 1 },
+        ] {
+            assert!(extract_zip_selected(&archive, &out, limits, |_| true).is_err());
+            assert_eq!(fs::read(out.join("keep")).unwrap(), b"existing");
+            assert!(!out.join("one.pth").exists());
+            assert!(!fs::read_dir(&dir).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(".extract-")));
+        }
+        // Unsupported content consumes no expanded bytes and is not written.
+        extract_zip_selected(&archive, &out, ArchiveLimits { total_bytes: 1, entry_bytes: 1, entries: 10 }, |_| false).unwrap();
+        assert!(!out.join("one.pth").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn copy_counts_actual_bytes_and_cleans_failed_archives() {
+        let mut source = std::io::Cursor::new(vec![0; 2048]);
+        let mut output = Vec::new();
+        let mut total = 0;
+        assert!(copy_bounded(&mut source, &mut output, &mut total,
+            ArchiveLimits { total_bytes: 4096, entry_bytes: 1024, entries: 10 }).is_err());
+        assert!(output.is_empty());
+        let mut source = std::io::Cursor::new(vec![0; 2048]);
+        let mut total = 0;
+        assert!(copy_bounded(&mut source, &mut output, &mut total,
+            ArchiveLimits { total_bytes: 1024, entry_bytes: 4096, entries: 10 }).is_err());
+        assert!(output.is_empty());
+        assert!(voice_member(Path::new("voice/MODEL.PTH")));
+        assert!(voice_member(Path::new("voice/profiles/default.tmvp")));
+        assert!(!voice_member(Path::new("voice/unused.exe")));
+        let dir = crate::testutil::scratch("invalid-zip-cleanup");
+        fs::create_dir_all(&dir).unwrap();
+        let archive = dir.join("bad.zip");
+        fs::write(&archive, b"invalid").unwrap();
+        assert!(extract_zip(&archive, &dir.join("out")).is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_late_bad_path_removes_already_expanded_staging_files() {
+        let dir = crate::testutil::scratch("late-zip-failure");
+        fs::create_dir_all(&dir).unwrap();
+        let archive = dir.join("bad.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+        zip.start_file("good.pth", options).unwrap();
+        zip.write_all(b"valid first entry").unwrap();
+        zip.start_file("../escape.pth", options).unwrap();
+        zip.write_all(b"unsafe second entry").unwrap();
+        zip.finish().unwrap();
+        assert!(extract_zip(&archive, &dir.join("out")).is_err());
+        assert!(!dir.join("out").exists());
+        assert!(!dir.join("escape.pth").exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+
 }

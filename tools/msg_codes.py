@@ -260,8 +260,11 @@ STS_REUSE_MODEL_OOM = "sts.reuseModelOom"
 STS_REUSE_MODEL_BACKEND = "sts.reuseModelBackend"
 
 
+MODEL_SAFE_LOAD_REJECTED = "model.safeLoadRejected"
+
 # Chinese fallbacks (zh-CN). Must match app/i18n/locales/zh-CN.json msg.*
 _FALLBACK_ZH: dict[str, str] = {
+    MODEL_SAFE_LOAD_REJECTED: "无法安全加载模型“{name}”。该文件可能使用不安全的旧格式、不完整或已损坏。请从可信来源重新下载，或使用安全格式重新导出；本次未加载。\n原始错误：{error}",
     STS_INITIALIZE_ENGINE: "正在初始化引擎…",
     STS_LOAD_VOICE_MODEL: "正在加载音色模型…",
     STS_PREWARM_FEATURES: "正在预热特征模型（HuBERT）…",

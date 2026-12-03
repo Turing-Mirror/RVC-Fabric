@@ -720,6 +720,9 @@
       "recording": "正在录音（{device}）",
       "testingDefault": "正在测试（系统默认）",
       "recordingDefault": "正在录音（系统默认）"
+    },
+    "model": {
+      "safeLoadRejected": "无法安全加载模型“{name}”。该文件可能使用不安全的旧格式、不完整或已损坏。请从可信来源重新下载，或使用安全格式重新导出；本次未加载。\n原始错误：{error}"
     }
   },
   "s": {
@@ -2475,7 +2478,12 @@
     "localApiParamFragmentInterval": "句间间隔",
     "localApiParamSeed": "随机种子",
     "localApiParamSampleSteps": "采样步数",
-    "recordDefaultDevice": "系统默认"
+    "recordDefaultDevice": "系统默认",
+    "archiveEntryCountLimit": "压缩包条目数量超过允许上限，已停止解压。",
+    "archiveEntrySizeLimit": "压缩包单个文件的解压大小超过允许上限，已停止解压。",
+    "archiveTotalSizeLimit": "压缩包总解压大小超过允许上限，已停止解压。",
+    "updateSignatureInvalid": "更新包的发布者签名或发布信息无效，无法安装。请下载正式安装包。",
+    "updateVersionRejected": "此更新不满足本机版本要求，或会使版本降级，无法安装。"
   },
   "extras": {
     "engineTitle": "引擎资源",

@@ -5,6 +5,7 @@ import traceback
 # 跟 preprocess.py / train.py 一样：这几个脚本是按文件路径起的，sys.path[0] 是脚本所在目录而不是产品根，
 # 不补这一句就 import 不到 infer.。PYTHONPATH 被壳子擦掉了，指望不上。
 sys.path.append(os.getcwd())
+from infer.lib.safe_load import safe_hubert_load
 
 os.environ["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
 os.environ["PYTORCH_MPS_HIGH_WATERMARK_RATIO"] = "0.0"
@@ -26,6 +27,8 @@ import fairseq
 import numpy as np
 import soundfile as sf
 import torch
+from infer.lib.safe_load import install_checkpoint_policy
+install_checkpoint_policy()
 import torch.nn.functional as F
 
 if "privateuseone" not in device:
@@ -91,7 +94,7 @@ if os.access(model_path, os.F_OK) == False:
         % model_path
     )
     exit(0)
-models, saved_cfg, task = fairseq.checkpoint_utils.load_model_ensemble_and_task(
+models, saved_cfg, task = safe_hubert_load(
     [model_path],
     suffix="",
 )

@@ -272,6 +272,8 @@ def _prepare(engine: "_Engine", model: str, f0method: str, prog, timer,
     """把这条请求需要的模型准备好。已经在显存里的一概不重读。"""
     if engine.vc is None:
         with _stage(timer, "import"):
+            from infer.lib.safe_load import install_checkpoint_policy
+            install_checkpoint_policy()
             from configs.config import Config
             from infer.modules.vc.modules import VC
 

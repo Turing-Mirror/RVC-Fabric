@@ -260,6 +260,28 @@ class ModelApplyContractTest(unittest.TestCase):
         self.assertIsNone(st.get("model_active"))
         self.assertIs(s.rvc, old, "失败的加载绝不能动推理链上的旧模型")
 
+    def test_unsafe_checkpoint_refusal_keeps_its_code_and_old_model(self):
+        from infer.lib.safe_load import UnsafeCheckpointError
+        from unittest.mock import Mock
+        s = _make_self(self.tmp)
+        old = s.rvc
+        self.g.rvc_for_realtime.RVC = Mock(side_effect=UnsafeCheckpointError("legacy.pth", "unsupported pickle"))
+        for method in ("_preload_pending_model", "_apply_pending_model"):
+            self.fns[method].__globals__["rvc_for_realtime"] = self.g.rvc_for_realtime
+        for seq, inline in [(8, False), (9, True)]:
+            self._swap(s, str(self.tmp / "b.pth"), "", None, seq=seq)
+            if inline:
+                self._apply_dml(s)
+            else:
+                self._preload(s, s._pending_model)
+            self._drain(s)
+            record = self._status()["model_apply"]
+            self.assertEqual(record["phase"], "failed")
+            self.assertEqual(record["message_code"], "model.safeLoadRejected")
+            self.assertEqual(record["message_params"]["name"], "legacy.pth")
+            self.assertIn("unsupported pickle", record["error"])
+            self.assertIs(s.rvc, old)
+
     def test_stale_ready_pack_is_never_committed_over_a_newer_job(self):
         s = _make_self(self.tmp)
         # A 读好了等装；此刻 B 又排队进来。

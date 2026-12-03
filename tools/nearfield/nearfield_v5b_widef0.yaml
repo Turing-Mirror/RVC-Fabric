@@ -1,0 +1,122 @@
+# v5b 宽基频带（100-500 Hz 成对覆盖 + 高通/频响均衡）纯线性复数掩码近场模型
+# 针对 2x2 交叉验证发现的 250-500 Hz 双高基频重叠盲区（AM+S2 已达 +12.4 dB，仅 AM+TS 需补齐高基频带）
+model: "fastenhancer.linmask"
+model_kwargs:
+    channels: 128
+    kernel_size: [8, 3, 3, 3, 3]
+    stride: 4
+    rnnformer_kwargs:
+        num_blocks: 5
+        channels: 128
+        freq: 48
+        num_heads: 4
+        eps: 1.0e-5
+        positional_embedding: train
+        attn_bias: False
+        post_act: False
+        pre_norm: False
+        p_dropout: 0.0
+    pre_post_init: "linear_fixed"
+    n_fft: 512
+    hop_size: 256
+    win_size: 512
+    window: hann
+    stft_normalized: False
+    mask: null
+    activation: SiLU
+    activation_kwargs:
+        inplace: True
+    input_compression: 0.3
+    normalize_final_conv: True
+    weight_norm: True
+    resnet: False
+wrapper: ns
+data:
+    dataset: NearFieldV4
+    sampling_rate: 16000
+    nearfield:
+        high_f0_prob: 0.45
+        high_f0_range: [1.22, 1.75]
+        hpf_prob: 0.30
+        hpf_range_hz: [160.0, 320.0]
+        tilt_prob: 0.25
+        tilt_db_oct: [-3.0, 3.0]
+        hard_sir_prob: 0.70
+        hard_sir_db: [-2.0, 6.0]
+        easy_sir_db: [6.0, 15.0]
+        very_hard_sir_db: [-5.0, -2.0]
+    train:
+        speech_dirs: [/content/data/aishell3, /content/data/vctk, /content/data/librittsr]
+        noise_dirs: [/content/data/musan_noise, /content/data/dns_freesound]
+        rir_bank: /content/data/rir_train_v4.npz
+        length: 8192
+    valid:
+        speech_dirs: [/content/data/aishell3, /content/data/vctk, /content/data/librittsr]
+        noise_dirs: [/content/data/musan_noise, /content/data/dns_freesound]
+        rir_bank: /content/data/rir_valid_v4.npz
+        length: 384
+        seed: 7
+    infer:
+        speech_dirs: [/content/data/aishell3]
+        noise_dirs: [/content/data/musan_noise]
+        rir_bank: /content/data/rir_valid_v4.npz
+        length: 4
+        seed: 11
+train:
+    test: False
+    batch_size: 20
+    print_interval: 1
+    max_epochs: 12
+    save_interval: 1
+    fp16: True
+    num_workers: 6
+    persistent_workers: True
+    clip_grad: norm_global
+    clip_grad_kwargs:
+        max_norm: 2.0
+    seed: 2
+    plot_param_and_grad: False
+    losses:
+        v4_role_loss:
+            weight: 1.0
+    optimizer: "AdamP"
+    optimizer_kwargs:
+        lr: 4.0e-4
+        weight_decay: 0.01
+        wd_ratio: 1.0
+        betas: [0.95, 0.999]
+        projection: auto
+    optimizer_groups:
+        -
+            regex_list:
+                - "rf_block\\.\\d\\.rnn\\.parametrizations.+original0$"
+                - "dec_post\\.3\\.scale"
+            weight_decay: 0
+            projection: disabled
+        -
+            regex_list:
+                - ".+parametrizations.+original1$"
+                - "enc_pre\\.0\\.weight"
+                - "encoder\\.\\d\\.0\\.weight"
+                - "rf_(pre|post)\\.1\\.weight"
+                - "(rnn|attn)_fc\\.weight"
+                - "decoder\\.\\d\\.[03]\\.weight"
+                - "dec_post\\.0\\.weight"
+            projection: channelwise
+        -
+            regex_list:
+                - "rf_(pre|post)\\.0\\.weight"
+                - "dec_post\\.3\\.weight"
+            projection: layerwise
+    scheduler: CosineAnnealingWarmup
+    scheduler_kwargs:
+        warmup_iterations: 200
+        eta_min: 1.0e-6
+        warn: False
+valid:
+    batch_size: 20
+    num_workers: 4
+infer:
+    batch_size: 1
+    interval: 25
+    num_workers: 0

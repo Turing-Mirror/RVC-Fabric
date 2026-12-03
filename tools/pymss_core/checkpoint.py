@@ -54,40 +54,14 @@ def _restore_modules(previous: dict[str, ModuleType | None]) -> None:
 
 
 def _torch_load(path: str | Path, *, map_location="cpu", weights_only: bool | None = None, mmap: bool = True) -> Any:
-    kwargs: dict[str, Any] = {"map_location": map_location}
-    if weights_only is not None:
-        kwargs["weights_only"] = weights_only
-    if mmap:
-        kwargs["mmap"] = True
-    try:
-        return torch.load(path, **kwargs)
-    except TypeError:
-        kwargs.pop("mmap", None)
-        try:
-            return torch.load(path, **kwargs)
-        except TypeError:
-            kwargs.pop("weights_only", None)
-            return torch.load(path, **kwargs)
+    from infer.lib.safe_load import safe_torch_load
+    return safe_torch_load(path, map_location, weights_only=weights_only, mmap=mmap)
 
 
-def load_checkpoint(
-    path: str | Path,
-    *,
-    model_type: str | None = None,
-    map_location: str | torch.device = "cpu",
-    weights_only: bool | None = None,
-    mmap: bool = True,
-) -> Any:
-    """Load a checkpoint package with compatibility for common MSS formats."""
-    model_type = (model_type or "").lower()
-    if model_type in {"htdemucs", "demucs", "legacy_demucs", "legacy_tasnet"}:
-        previous = _install_demucs_pickle_stubs()
-        try:
-            return _torch_load(path, map_location=map_location, weights_only=False, mmap=mmap)
-        finally:
-            _restore_modules(previous)
-    if model_type == "apollo":
-        weights_only = False if weights_only is None else weights_only
+def load_checkpoint(path: str | Path, *, model_type: str | None = None,
+                    map_location: str | torch.device = "cpu",
+                    weights_only: bool | None = None, mmap: bool = True) -> Any:
+    """Legacy model objects are rejected; only restricted state dictionaries load."""
     return _torch_load(path, map_location=map_location, weights_only=weights_only, mmap=mmap)
 
 

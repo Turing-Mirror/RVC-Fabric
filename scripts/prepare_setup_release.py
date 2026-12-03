@@ -129,27 +129,25 @@ def download_candidate(commit: str, version: str, output: Path) -> tuple[Path, d
 def prepare(source: Path, output: Path, version: str, provenance: dict) -> dict:
     installer = output / f"RVC Fabric_{version}_x64-setup.exe"
     (output / "release-input.json").unlink(missing_ok=True)
-    Path(str(installer) + ".sig").unlink(missing_ok=True)
+    sidecars = (".sig", ".manifest.json", ".manifest.json.sig", ".release.json")
+    for suffix in sidecars:
+        Path(str(installer) + suffix).unlink(missing_ok=True)
     shutil.copyfile(source, installer)
-    source_signature = Path(str(source) + ".sig")
-    if source_signature.is_file():
-        shutil.copyfile(source_signature, str(installer) + ".sig")
+    if all(Path(str(source) + suffix).is_file() for suffix in sidecars):
+        for suffix in sidecars:
+            shutil.copyfile(str(source) + suffix, str(installer) + suffix)
+        command = [tool("node"), str(REPO / "scripts/sign_release.mjs"), "verify", str(installer)]
     else:
         if not (os.environ.get("TAURI_SIGNING_PRIVATE_KEY") or os.environ.get("TAURI_SIGNING_PRIVATE_KEY_PATH")):
             raise RuntimeError("Set the existing TAURI_SIGNING_PRIVATE_KEY_PATH or TAURI_SIGNING_PRIVATE_KEY locally")
-        password = os.environ.get("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
-        if password is None:
+        if os.environ.get("TAURI_SIGNING_PRIVATE_KEY_PASSWORD") is None:
             raise RuntimeError("Set TAURI_SIGNING_PRIVATE_KEY_PASSWORD locally before signing")
-        command = [tool("node"), str(REPO / "app/node_modules/@tauri-apps/cli/tauri.js"),
-                   "signer", "sign", str(installer)]
-        if password == "":
-            command += ["--password", ""]  # Explicit empty value avoids an interactive prompt.
-        result = subprocess.run(
-            command,
-            cwd=REPO / "app", capture_output=True, text=True, encoding="utf-8", timeout=120,
-        )
-        if result.returncode:
-            raise RuntimeError("Local updater signing failed; check local key and password settings")
+        minimum = os.environ.get("FULL_PACKAGE_MIN_APP_VERSION", "0.0.0")
+        command = [tool("node"), str(REPO / "scripts/sign_release.mjs"), "sign", str(installer),
+                   version, "full_package", minimum]
+    result = subprocess.run(command, cwd=REPO, capture_output=True, text=True, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError("Local release signing/verification failed; check the signing settings and sidecars")
     verification = run_json([
         tool("node"), str(REPO / "scripts/verify_setup_signature.mjs"), str(installer), str(CONFIG),
     ])

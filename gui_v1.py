@@ -214,6 +214,8 @@ if __name__ == "__main__":
         except Exception:
             pass
     import torch
+    from infer.lib.safe_load import install_checkpoint_policy
+    install_checkpoint_policy()
     import torch.nn.functional as F
     import torchaudio.transforms as tat
 
@@ -2545,7 +2547,7 @@ if __name__ == "__main__":
             except Exception:
                 traceback.print_exc()
 
-        def _emit_model_apply(self, *, seq=0, pth_path="", index_path="", phase, error="", message_code=""):
+        def _emit_model_apply(self, *, seq=0, pth_path="", index_path="", phase, error="", message_code="", message_params=None):
             """记录一次模型应用事件。
 
             任何线程都只是把事件塞进队列，主命令循环每条循环统一写盘——音频
@@ -2561,7 +2563,7 @@ if __name__ == "__main__":
             }
             if message_code:
                 from tools.msg_codes import msg_fields
-                ev.update(msg_fields(message_code))
+                ev.update(msg_fields(message_code, message_params))
             try:
                 with self._pending_model_lock:
                     self._model_events.append(ev)
@@ -3155,7 +3157,8 @@ if __name__ == "__main__":
             让任何一个从广场下下来的音色包在用户机器上跑任意程序。
             """
             try:
-                cpt = torch.load(pth, map_location="cpu", weights_only=True)
+                from infer.lib.safe_load import safe_torch_load
+                cpt = safe_torch_load(pth, map_location="cpu")
                 return int(cpt["config"][-1])
             except Exception:
                 printt("读不出 %s 的采样率：%s", pth, traceback.format_exc())
@@ -3399,7 +3402,7 @@ if __name__ == "__main__":
                     pid=os.getpid(),
                     **_msg(VC_SWAPPING),
                 )
-            except Exception:
+            except Exception as load_error:
                 printt("换模型失败：%s", traceback.format_exc())
                 with self._pending_model_lock:
                     if self._pending_model == job:
@@ -3407,7 +3410,9 @@ if __name__ == "__main__":
                         self._swap_ready = None
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = fallback_message("vc.modelApplyFailed")
+                failure_code = getattr(load_error, "message_code", "vc.modelApplyFailed")
+                failure_params = getattr(load_error, "message_params", None)
+                self._model_swap_error = fallback_message(failure_code, failure_params)
                 # 加载失败=这条应用请求失败；旧音色仍在推理链上，active 不动。
                 self._emit_model_apply(
                     seq=seq,
@@ -3415,7 +3420,8 @@ if __name__ == "__main__":
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
-                    message_code="vc.modelApplyFailed",
+                    message_code=failure_code,
+                    message_params=failure_params,
                 )
                 self._worker_write_status(
                     state="running",
@@ -3565,18 +3571,21 @@ if __name__ == "__main__":
                     old,
                     on_progress=self._on_swap_progress,
                 )
-            except Exception:
+            except Exception as load_error:
                 printt("换模型失败：%s", traceback.format_exc())
                 self._swap_busy = False
                 self._swap_progress = 100
-                self._model_swap_error = fallback_message("vc.modelApplyFailed")
+                failure_code = getattr(load_error, "message_code", "vc.modelApplyFailed")
+                failure_params = getattr(load_error, "message_params", None)
+                self._model_swap_error = fallback_message(failure_code, failure_params)
                 self._emit_model_apply(
                     seq=seq,
                     pth_path=pth,
                     index_path=idx,
                     phase="failed",
                     error=self._model_swap_error,
-                    message_code="vc.modelApplyFailed",
+                    message_code=failure_code,
+                    message_params=failure_params,
                 )
                 self._queue_status_hint(
                     state="running",
@@ -3913,7 +3922,9 @@ if __name__ == "__main__":
                 gpu_now = str(
                     getattr(getattr(self, "config", None), "gpu_name", "") or ""
                 )
-                if getattr(getattr(self, "config", None), "nvidia_cuda_missing", False):
+                if getattr(e, "message_code", ""):
+                    fields = _msg(e.message_code, **e.message_params)
+                elif getattr(getattr(self, "config", None), "nvidia_cuda_missing", False):
                     fields = _msg(
                         ENGINE_NVIDIA_CUDA_MISSING, gpu=gpu_nv or gpu_now or "NVIDIA"
                     )
@@ -4136,7 +4147,9 @@ if __name__ == "__main__":
                     )
             except Exception as e:
                 traceback.print_exc()
-                if sts_core.is_oom(str(e)):
+                if getattr(e, "message_code", ""):
+                    fail(e.message_code, e.message_params)
+                elif sts_core.is_oom(str(e)):
                     fail(mc.STS_REUSE_MODEL_OOM)
                 elif sts_core.is_dml_backend_error(str(e)):
                     fail(mc.STS_REUSE_MODEL_BACKEND, {"error": sts_core.last_error_line(str(e))})

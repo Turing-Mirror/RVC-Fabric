@@ -56,6 +56,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 DEFAULT_ENDPOINT = "https://hf-cdn.sufy.com"
 # 与客户端 hf::DEFAULT_MIRRORS 对齐；下载失败时按序换源。
 # sufy 优先：hf-mirror 对大文件常回 308，Python 3.9 urllib 不会跟。
@@ -293,7 +295,8 @@ def inspect_pth(pth: Path) -> dict[str, Any]:
     try:
         # weights_only=True 是硬要求：pth 是 pickle，反序列化等于执行任意代码。
         # 我们正是要保护用户不吃这一口，自己更不能为了「验证」去执行它。
-        cpt = torch.load(str(pth), map_location="cpu", weights_only=True)
+        from infer.lib.safe_load import safe_torch_load
+        cpt = safe_torch_load(str(pth), map_location="cpu")
     except Exception as e:  # noqa: BLE001 — 任何失败都是「验证不通过」
         out["errors"].append(
             f"安全模式下加载失败（不会改用不安全方式重试）: {type(e).__name__}: {e}"

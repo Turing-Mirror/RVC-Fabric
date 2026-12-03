@@ -289,20 +289,10 @@ def _load_state_dict(model_type, model_path, device):
     if model_type == "vr":
         return None
     map_location = "cpu"
-    if model_type == "htdemucs":
-        stubbed_modules = _install_demucs_pickle_stubs()
-        try:
-            state_dict = torch.load(model_path, map_location=map_location, weights_only=False)
-        finally:
-            _restore_modules(stubbed_modules)
-        return _unwrap_state_dict(state_dict)
+    from infer.lib.safe_load import safe_torch_load
     if model_type == "apollo":
         model_path = _apollo_state_dict_path(model_path)
-        return _unwrap_state_dict(torch.load(model_path, map_location=map_location, weights_only=False))
-    try:
-        return _unwrap_state_dict(torch.load(model_path, map_location=map_location, weights_only=True, mmap=True))
-    except (TypeError, ValueError, RuntimeError):
-        return _unwrap_state_dict(torch.load(model_path, map_location=map_location, weights_only=True))
+    return _unwrap_state_dict(safe_torch_load(model_path, map_location=map_location, mmap=True))
 
 
 @contextmanager

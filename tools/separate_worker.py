@@ -105,6 +105,8 @@ def main(argv: list[str]) -> int:
 
     emit(phase="start")
     try:
+        from infer.lib.safe_load import install_checkpoint_policy
+        install_checkpoint_policy()
         from pymss.model_registry import create_separator
 
         last = [-1]
@@ -149,7 +151,7 @@ def main(argv: list[str]) -> int:
         emit(
             phase="error",
             detail=f"{type(e).__name__}: {e}",
-            **mc.msg_fields(mc.SEP_FAILED),
+            **mc.msg_fields(getattr(e, "message_code", mc.SEP_FAILED), getattr(e, "message_params", None)),
         )
         return 1
 

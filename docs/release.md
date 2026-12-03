@@ -14,6 +14,31 @@
 
 签名用的 GitHub Secrets 在 RVC Fabric 仓库的 `release` 环境中。保管好私钥及其密码。
 
+安装包和 GUI 补丁现在都必须同时具有文件签名和发布清单签名。CI 使用同一组 `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，通过 `scripts/sign_release.mjs` 调用 `tauri signer sign` 两次。脚本会用 `tauri.conf.json` 内的 updater 公钥复验，不输出私钥。
+
+每个文件还会生成 `.manifest.json`、`.manifest.json.sig`、`.release.json`，与文件本身和 `.sig` 一起保留。清单固定绑定 `product=rvc-fabric`、`version`、`package_type`、`sha256`、`min_app_version`。`updater.json.release` 保留安装包的同一份发布信息；CNB 发布脚本会验证并传入 `app.gui`。新客户端拒绝没有这些签名的旧清单，因此必须同步更新官网和 CNB 清单，不能只替换下载文件。
+
+## GUI 补丁签名
+
+GUI 补丁只更新前端。Python、Rust、安全加载器或签名校验器的修改必须发布完整安装包。构建前端后，使用：
+
+```powershell
+python scripts/pack_gui_patch.py --version X.Y.Z --min-app-version A.B.C --out dist/RVC-Fabric-GUI-X.Y.Z.zip
+```
+
+脚本默认签名；`--defer-signing` 仅供 CI 的无密钥构建阶段使用，产物必须在受保护的 release job 完成签名后才能发布。CI 对安装包和补丁都执行签名与复验，并上传全部签名附件。手动签名或复验使用：
+
+```powershell
+node scripts/sign_release.mjs sign dist/RVC-Fabric-GUI-X.Y.Z.zip X.Y.Z gui_patch A.B.C
+node scripts/sign_release.mjs verify dist/RVC-Fabric-GUI-X.Y.Z.zip
+```
+
+将 `.release.json` 的 `version`、`package_type`、`min_app_version`、`sha256`、`signature`、`signed_manifest`、`manifest_signature` 原样放入清单的 `app.gui`，另填下载 `url`。不要重新格式化 `signed_manifest` 字符串。`build_catalog.py` 会保留签名字段。`min_app_version` 是补丁所需的最低 Rust 外壳版本，不能依赖未签名的 feed 覆盖它。
+
+客户端在检查更新和安装时验证清单签名，在解压前验证文件签名；已安装补丁的认证版本保存在 `frontend/release-auth.json`。版本必须高于当前外壳及已认证界面的有效版本。安装包的最低外壳版本由 CI 的 `FULL_PACKAGE_MIN_APP_VERSION` 配置，默认 `0.0.0`，允许旧客户端升级完整安装包；GUI 补丁默认要求当前构建的外壳版本。
+
+本轮安全修复不执行上述发布命令。发布者还须验证各 Runtime 中的 PyTorch 支持受限加载及 `torch.serialization.add_safe_globals`；旧 Runtime 或依赖可执行 pickle 的模型将被拒绝。不得恢复不受限加载以绕过兼容问题。
+
 ## 3. 公开 GitHub Release
 
 确认更新说明后，在草稿里点 **Publish release**。

@@ -64,12 +64,15 @@ def verify_release(directory):
                              "tagName,isDraft,isPrerelease,publishedAt", capture=True))
     if release["tagName"] != tag or release["isDraft"] or release["isPrerelease"] or not release["publishedAt"]:
         raise ValueError("Publish the stable GitHub release first.")
-    files = [NAME, NAME + ".sig", NAME + ".sha256", "updater.json"]
+    files = [NAME, NAME + ".sig", NAME + ".sha256", "updater.json", NAME + ".manifest.json", NAME + ".manifest.json.sig", NAME + ".release.json"]
     run("gh", "release", "download", tag, "--repo", PRODUCT, "--dir", directory,
         *[arg for file in files for arg in ("--pattern", file)])
     signed = json.loads(run("node", ROOT / "scripts/verify_setup_signature.mjs", directory / NAME,
                             ROOT / "app/src-tauri/tauri.conf.json", capture=True))
+    run("node", ROOT / "scripts/sign_release.mjs", "verify", directory / NAME)
     manifest = read_json(directory / "updater.json")
+    if manifest.get("release") != read_json(directory / (NAME + ".release.json")):
+        raise ValueError("The updater release metadata differs from the signed manifest.")
     platform = manifest["platforms"]["windows-x86_64"]
     checksum = (directory / (NAME + ".sha256")).read_text(encoding="utf-8-sig").strip()
     github_url = f"https://github.com/{PRODUCT}/releases/download/{tag}/{NAME}"
@@ -101,7 +104,7 @@ def prepare_catalog(repo, scratch, signed, manifest, published_at):
     fields = dict(version=VERSION, file=relative, channel="release", release_tag="setup",
                   sha256=signed["sha256"], size_bytes=signed["size_bytes"], notes=body)
     app.update(version=VERSION, released=date)
-    app["gui"].update(fields, url=URL)
+    app["gui"].update(fields, **{key: manifest["release"][key] for key in ("package_type", "min_app_version", "signature", "signed_manifest", "manifest_signature")}, url=URL)
     setup.update(fields, released=date, url=URL)
     for path, data in [(app_file, app), (setup_file, setup)]:
         path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")

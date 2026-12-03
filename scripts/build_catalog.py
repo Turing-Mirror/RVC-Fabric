@@ -1339,6 +1339,9 @@ def _compile_gui(app: dict, paths: Paths, rep: Report) -> dict:
         url = cnb_lfs_url(sha)
     if gui["package_type"] == "full_package" and gui["kind"] == "exe":
         url = setup_url(gui["version"])
+    for name in ("signature", "signed_manifest", "manifest_signature"):
+        if gui_src.get(name):
+            gui[name] = str(gui_src[name])
     gui["url"] = url
     gui["sha256"] = sha
     gui["size_bytes"] = size
@@ -2194,6 +2197,7 @@ def cmd_init(paths: Paths, *, force: bool = False) -> int:
                 "kind": str(gui.get("kind") or "zip"),
                 "sha256": str(gui.get("sha256") or ""),
                 "min_app_version": str(gui.get("min_app_version") or ""),
+                **{key: gui[key] for key in ("signature", "signed_manifest", "manifest_signature") if gui.get(key)},
                 "notes": str(gui.get("notes") or ""),
             },
         },

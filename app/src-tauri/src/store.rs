@@ -900,7 +900,8 @@ pub(crate) fn format_size(n: u64) -> String {
 /// path-safety check is one copy too many — the one in `extract` is the one
 /// with tests.
 fn safe_extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
-    crate::extract::extract_zip(zip_path, dest).map_err(|e| crate::i18n::te("s.007e8f085e", &(e)))
+    crate::extract::extract_zip_selected(zip_path, dest, crate::extract::ArchiveLimits::default(), crate::extract::voice_member)
+        .map_err(|e| crate::i18n::te("s.007e8f085e", &(e)))
 }
 
 fn find_content_root(tmp: &Path) -> PathBuf {

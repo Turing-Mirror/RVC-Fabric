@@ -5048,6 +5048,7 @@ version = "1.9.0"
 dependencies = [
  "axum",
  "axum-server",
+ "base64 0.22.1",
  "chrono",
  "fabric-audio",
  "fabric-diagnostics",
@@ -5056,6 +5057,7 @@ dependencies = [
  "hex",
  "if-addrs",
  "keyring",
+ "minisign-verify",
  "openidconnect",
  "qrcode",
  "rand 0.9.5",

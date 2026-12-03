@@ -8,13 +8,51 @@ against an allowed root directory.
 from __future__ import annotations
 
 import logging
+import hashlib
+import importlib
+import io
 import os
+import pickle
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Optional, Union
 
 logger = logging.getLogger(__name__)
 
 PathLike = Union[str, os.PathLike]
+
+# Inspected GLOBAL opcodes in the exact bundled/upstream HuBERT checkpoint.
+# A role only selects a candidate profile; its bytes must match the pinned hash.
+_BUNDLED_CHECKPOINTS = {
+    "hubert": {
+        "sha256": "f54b40fd2802423a5643779c4861af1e9ee9c1564dc9d32f54f20b5ffba7db96",
+        "globals": (
+            ("collections", "OrderedDict"),
+            ("fairseq.data.dictionary", "Dictionary"),
+            ("torch", "FloatStorage"),
+            ("torch", "HalfStorage"),
+            ("torch._utils", "_rebuild_tensor_v2"),
+        ),
+    },
+}
+
+
+def _bundled_pickle(globals_):
+    """Resolve code-owned names only; pickle cannot request other globals."""
+    allowed = {(module, name): getattr(importlib.import_module(module), name)
+               for module, name in globals_}
+
+    class RestrictedUnpickler(pickle.Unpickler):
+        def find_class(self, module, name):
+            try:
+                return allowed[module, name]
+            except KeyError:
+                raise pickle.UnpicklingError(f"unsupported bundled checkpoint global: {module}.{name}") from None
+
+    module = ModuleType("rvc_bundled_pickle")
+    module.Unpickler = RestrictedUnpickler
+    module.load = lambda source, **kwargs: RestrictedUnpickler(source, **kwargs).load()
+    return module
 
 
 def resolve_under_root(root: PathLike, user_path: PathLike) -> Path:
@@ -70,12 +108,12 @@ class UnsafeCheckpointError(RuntimeError):
 
 def safe_torch_load(path: PathLike, map_location: Any = "cpu", *,
                     weights_only: Optional[bool] = None, mmap: bool = False,
-                    safe_globals: tuple = ()) -> Any:
+                    safe_globals: tuple = (), bundled_role: Optional[str] = None) -> Any:
     """Fail closed; no caller may opt into executable pickle deserialization.
 
-    Dictionary is the only additional class required by the inspected official
-    HuBERT checkpoint; only the HuBERT loader supplies it. Voice checkpoints and
-    RMVPE require no extra globals. Never derive an allowlist from file content.
+    An exact bundled hash may use its code-owned restricted unpickler, including
+    on PyTorch 2.0. Other files retain weights_only=True. Never derive an allowlist
+    from untrusted file content or accept a caller's unrestricted opt-out.
     """
     import torch
     import tarfile
@@ -87,6 +125,17 @@ def safe_torch_load(path: PathLike, map_location: Any = "cpu", *,
     try:
         if weights_only is False:
             raise ValueError("unrestricted checkpoint loading is disabled")
+        loader = getattr(torch, "_rvc_restricted_original_load", torch.load)
+        profile = _BUNDLED_CHECKPOINTS.get(bundled_role)
+        if profile is not None:
+            # Hash the opened file once. Only these immutable bytes, never the
+            # pathname again, enter the compatibility deserializer on a match.
+            with open(path, "rb") as source:
+                contents = source.read()
+            if hashlib.sha256(contents).hexdigest() == profile["sha256"]:
+                return loader(io.BytesIO(contents), map_location=map_location,
+                              weights_only=False, pickle_module=_bundled_pickle(profile["globals"]))
+            del contents
         # Older PyTorch can route even a weights_only load into TorchScript or
         # its unsafe legacy TAR reader. Neither format is accepted here.
         if zipfile.is_zipfile(path):
@@ -103,7 +152,6 @@ def safe_torch_load(path: PathLike, map_location: Any = "cpu", *,
         # Avoid mapped checkpoint handles surviving a refused pickle on Windows.
         # Keep the argument for callers, but use the same restricted reader for
         # ZIP and the supported legacy pickle-stream format.
-        loader = getattr(torch, "_rvc_restricted_original_load", torch.load)
         return loader(path, map_location=map_location, weights_only=True)
     except Exception as error:
         raise UnsafeCheckpointError(path, error) from error
@@ -114,10 +162,14 @@ def safe_hubert_load(filenames, **kwargs):
     install_checkpoint_policy()
     from fairseq import checkpoint_utils
     from fairseq.data.dictionary import Dictionary
-    state = safe_torch_load(filenames[0], safe_globals=(Dictionary,))
+    state = safe_torch_load(filenames[0], safe_globals=(Dictionary,), bundled_role="hubert")
     if state.get("cfg") is not None:
         from omegaconf import OmegaConf
-        state["cfg"] = OmegaConf.create(state["cfg"], flags={"allow_objects": True})
+        from inspect import signature
+        # OmegaConf 2.0.6 has no flags argument. The pinned file's cfg contains
+        # primitives; Dictionary lives in task_state. Keep newer API behaviour.
+        options = {"flags": {"allow_objects": True}} if "flags" in signature(OmegaConf.create).parameters else {}
+        state["cfg"] = OmegaConf.create(state["cfg"], **options)
     state = checkpoint_utils._upgrade_state_dict(state)
     return checkpoint_utils.load_model_ensemble_and_task(filenames, state=state, **kwargs)
 

@@ -51,7 +51,8 @@ class CheckpointSecurityTests(unittest.TestCase):
             def old_load(*args, **kwargs):
                 calls.append(kwargs)
                 raise TypeError('weights_only unavailable')
-            with patch.object(torch, 'load', old_load), self.assertRaises(UnsafeCheckpointError):
+            loader_attribute = '_rvc_restricted_original_load' if hasattr(torch, '_rvc_restricted_original_load') else 'load'
+            with patch.object(torch, loader_attribute, old_load), self.assertRaises(UnsafeCheckpointError):
                 safe_torch_load(checkpoint)
             self.assertEqual(len(calls), 1)
             self.assertTrue(calls[0]['weights_only'])
@@ -69,6 +70,8 @@ class CheckpointSecurityTests(unittest.TestCase):
         import torch
         from infer.lib.safe_load import install_checkpoint_policy
         original = torch.load
+        missing = object()
+        policy_original = getattr(torch, '_rvc_restricted_original_load', missing)
         try:
             install_checkpoint_policy()
             with tempfile.TemporaryDirectory() as directory:
@@ -81,7 +84,11 @@ class CheckpointSecurityTests(unittest.TestCase):
             self.assertFalse(Path('security-pickle-executed.txt').exists())
         finally:
             torch.load = original
-            del torch._rvc_restricted_original_load
+            if policy_original is missing:
+                if hasattr(torch, '_rvc_restricted_original_load'):
+                    del torch._rvc_restricted_original_load
+            else:
+                torch._rvc_restricted_original_load = policy_original
 
     def test_legacy_tar_is_refused_before_torch_reads_pickle(self):
         import torch

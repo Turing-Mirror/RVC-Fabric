@@ -152,13 +152,34 @@ class HubertRestrictedStateTests(unittest.TestCase):
                                              load_model_ensemble_and_task=Mock(return_value="loaded"))
         modules = {"fairseq": types.SimpleNamespace(checkpoint_utils=checkpoints),
                    "fairseq.data.dictionary": types.SimpleNamespace(Dictionary=dictionary),
-                   "omegaconf": types.SimpleNamespace(OmegaConf=types.SimpleNamespace(create=lambda value, **kw: value))}
+                   "omegaconf": types.SimpleNamespace(OmegaConf=types.SimpleNamespace(create=lambda value: value))}
         with patch.dict(sys.modules, modules), patch("infer.lib.safe_load.install_checkpoint_policy") as policy, \
              patch("infer.lib.safe_load.safe_torch_load", return_value=state) as load:
             self.assertEqual(safe_hubert_load(["hubert.pt"], suffix=""), "loaded")
             policy.assert_called_once()
-            load.assert_called_once_with("hubert.pt", safe_globals=(dictionary,))
+            load.assert_called_once_with("hubert.pt", safe_globals=(dictionary,), bundled_role="hubert")
             self.assertIs(checkpoints.load_model_ensemble_and_task.call_args.kwargs["state"], state)
+
+    def test_newer_omegaconf_keeps_its_existing_flags(self):
+        import types
+        from unittest.mock import Mock, patch
+        from infer.lib.safe_load import safe_hubert_load
+        state = {"model": {}, "cfg": {"model": {"kind": "hubert"}}}
+        seen = []
+
+        def create(value, *, flags=None):
+            seen.append(flags)
+            return value
+
+        checkpoints = types.SimpleNamespace(_upgrade_state_dict=lambda value: value,
+                                             load_model_ensemble_and_task=Mock(return_value="loaded"))
+        modules = {"fairseq": types.SimpleNamespace(checkpoint_utils=checkpoints),
+                   "fairseq.data.dictionary": types.SimpleNamespace(Dictionary=type("Dictionary", (), {})),
+                   "omegaconf": types.SimpleNamespace(OmegaConf=types.SimpleNamespace(create=create))}
+        with patch.dict(sys.modules, modules), patch("infer.lib.safe_load.install_checkpoint_policy"), \
+             patch("infer.lib.safe_load.safe_torch_load", return_value=state):
+            self.assertEqual(safe_hubert_load(["hubert.pt"]), "loaded")
+        self.assertEqual(seen, [{"allow_objects": True}])
 
 
 class GetIndexPathFromModelTests(unittest.TestCase):

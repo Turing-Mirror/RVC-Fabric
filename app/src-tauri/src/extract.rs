@@ -285,6 +285,8 @@ pub fn extract_zip_selected(
 }
 
 fn copy_bounded(reader: &mut impl Read, writer: &mut impl std::io::Write, total: &mut u64, limits: ArchiveLimits) -> Result<(), String> {
+    let remaining = limits.entry_bytes.min(limits.total_bytes.saturating_sub(*total));
+    let mut reader = reader.take(remaining.saturating_add(1));
     let mut bytes = 0u64;
     let mut buffer = [0u8; 64 * 1024];
     loop {
@@ -452,6 +454,52 @@ mod tests {
         assert!(extract_zip(&archive, &dir.join("out")).is_err());
         assert!(!dir.join("out").exists());
         assert!(!dir.join("escape.pth").exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn streaming_reader_never_consumes_more_than_the_budget_plus_one() {
+        struct Infinite { read: u64 }
+        impl Read for Infinite {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                buffer.fill(0);
+                self.read += buffer.len() as u64;
+                Ok(buffer.len())
+            }
+        }
+        for (total_limit, entry_limit, already_read) in [(100, 10, 0), (20, 100, 15)] {
+            let mut source = Infinite { read: 0 };
+            let mut total = already_read;
+            let mut output = Vec::new();
+            assert!(copy_bounded(&mut source, &mut output, &mut total,
+                ArchiveLimits { total_bytes: total_limit, entry_bytes: entry_limit, entries: 1 }).is_err());
+            let budget = entry_limit.min(total_limit - already_read);
+            assert_eq!(source.read, budget + 1);
+            assert!(output.len() as u64 <= budget);
+        }
+    }
+
+    #[test]
+    fn a_forged_uncompressed_header_does_not_bypass_streaming_limits() {
+        let dir = crate::testutil::scratch("zip-forged-size");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("forged.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file("voice.pth", options).unwrap();
+        zip.write_all(&vec![0; 8192]).unwrap();
+        zip.finish().unwrap();
+        let mut bytes = fs::read(&path).unwrap();
+        let central = bytes.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        bytes[central + 24..central + 28].copy_from_slice(&1u32.to_le_bytes());
+        bytes[22..26].copy_from_slice(&1u32.to_le_bytes());
+        fs::write(&path, bytes).unwrap();
+        let out = dir.join("out");
+        assert!(extract_zip_selected(&path, &out,
+            ArchiveLimits { total_bytes: 2048, entry_bytes: 1024, entries: 10 }, |_| true).is_err());
+        assert!(!out.exists());
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         let _ = fs::remove_dir_all(dir);
     }

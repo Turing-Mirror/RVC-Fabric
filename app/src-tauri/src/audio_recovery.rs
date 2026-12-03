@@ -19,33 +19,42 @@ fn prepare_backend(root: &Path) -> Result<(), String> {
     // Official PyPI wheel. This does not replace the installed Python bindings.
     crate::download::download_file(&["https://files.pythonhosted.org/packages/e1/3e/61d88e6b0a7383127cdc779195cb9d83ebcf11d39bc961de5777e457075e/sounddevice-0.5.2-py3-none-win_amd64.whl".into()],
         &wheel, "e18944b767d2dac3771a7771bdd7ff7d3acd7d334e72c4bedab17d1aed5dbc22", Arc::new(AtomicBool::new(false)), None)?;
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(&wheel).map_err(|e| e.to_string())?)
+    extract_backend(&wheel, &dll, crate::extract::ArchiveLimits::default())
+}
+
+fn extract_backend(wheel: &Path, dll: &Path, limits: crate::extract::ArchiveLimits) -> Result<(), String> {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(wheel).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    // Extract exact members, never the archive's paths.
+    if zip.len() > limits.entries { return Err(crate::i18n::t("s.archiveEntryCountLimit")); }
+    let mut licenses = Vec::new();
     for i in 0..zip.len() {
-        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        let entry = zip.by_index(i).map_err(|e| e.to_string())?;
         if (entry.name().to_ascii_lowercase().contains("license")
-            || entry.name() == "_sounddevice_data/portaudio-binaries/README.md")
-            && !entry.is_dir()
-        {
-            let path = dir.join(format!("LICENSE-{i}.txt"));
-            std::io::copy(
-                &mut entry,
-                &mut std::fs::File::create(path).map_err(|e| e.to_string())?,
-            )
-            .map_err(|e| e.to_string())?;
+            || entry.name() == "_sounddevice_data/portaudio-binaries/README.md") && !entry.is_dir() {
+            let path = entry.enclosed_name().ok_or_else(|| crate::i18n::te("s.4a02ebe151", &entry.name()))?;
+            licenses.push((path, format!("LICENSE-{i}.txt")));
         }
     }
-    let mut entry = zip
-        .by_name("_sounddevice_data/portaudio-binaries/libportaudio64bit.dll")
-        .map_err(|e| e.to_string())?;
-    let stage = dir.join("portaudio.partial");
-    std::io::copy(
-        &mut entry,
-        &mut std::fs::File::create(&stage).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    std::fs::rename(stage, dll).map_err(|e| e.to_string())
+    drop(zip);
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let dir = dll.parent().ok_or_else(|| crate::i18n::t("neptune.compatibilityFailed"))?;
+    let stage = dir.join(format!("portaudio-{}-{}", std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let member = Path::new("_sounddevice_data/portaudio-binaries/libportaudio64bit.dll");
+    std::fs::create_dir(&stage).map_err(|e| e.to_string())?;
+    let result = (|| {
+        crate::extract::extract_zip_selected(wheel, &stage, limits,
+            |path| path == member || licenses.iter().any(|(source, _)| source == path))?;
+        if !stage.join(member).is_file() { return Err(crate::i18n::t("neptune.compatibilityFailed")); }
+        for (source, name) in &licenses {
+            std::fs::copy(stage.join(source), dir.join(name)).map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(stage.join(member), dll).map_err(|e| e.to_string())
+    })();
+    if let Err(error) = std::fs::remove_dir_all(&stage) {
+        if error.kind() != std::io::ErrorKind::NotFound { return Err(error.to_string()); }
+    }
+    result
 }
 
 fn checked_devices(root: &Path) -> Result<Value, String> {
@@ -181,6 +190,67 @@ pub async fn audio_recover(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn wheel(dir: &Path, dll: bool) -> PathBuf {
+        use std::io::Write;
+        std::fs::create_dir_all(dir).unwrap();
+        let path = dir.join("backend.whl");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for name in ["sounddevice.dist-info/LICENSE", "_sounddevice_data/portaudio-binaries/README.md", "unused.bin"] {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(b"license").unwrap();
+        }
+        if dll {
+            zip.start_file("_sounddevice_data/portaudio-binaries/libportaudio64bit.dll", options).unwrap();
+            zip.write_all(&vec![0; 8192]).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn backend_extraction_preserves_dll_and_flat_license_names() {
+        let dir = crate::testutil::scratch("backend-bounded-success");
+        let archive = wheel(&dir, true);
+        let dll = dir.join("libportaudio64bit.dll");
+        extract_backend(&archive, &dll,
+            crate::extract::ArchiveLimits { total_bytes: 9000, entry_bytes: 8192, entries: 4 }).unwrap();
+        assert_eq!(std::fs::read(&dll).unwrap(), vec![0; 8192]);
+        for name in ["LICENSE-0.txt", "LICENSE-1.txt"] {
+            assert_eq!(std::fs::read(dir.join(name)).unwrap(), b"license");
+        }
+        assert!(!dir.join("unused.bin").exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 4);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn backend_rejects_budgets_and_missing_dll_without_leaving_staging() {
+        let dir = crate::testutil::scratch("backend-bounded-failure");
+        let archive = wheel(&dir, true);
+        let dll = dir.join("libportaudio64bit.dll");
+        for limits in [
+            crate::extract::ArchiveLimits { total_bytes: 9000, entry_bytes: 1024, entries: 4 },
+            crate::extract::ArchiveLimits { total_bytes: 8192, entry_bytes: 8192, entries: 4 },
+            crate::extract::ArchiveLimits { total_bytes: 9000, entry_bytes: 8192, entries: 3 },
+        ] {
+            assert!(extract_backend(&archive, &dll, limits).is_err());
+            assert!(!dll.exists());
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        }
+        let archive = wheel(&dir, false);
+        assert!(extract_backend(&archive, &dll, crate::extract::ArchiveLimits::default()).is_err());
+        assert!(!dll.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        assert!(!std::fs::read_dir(&dir).unwrap().any(|entry| {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            name.starts_with("portaudio-") || name.starts_with(".extract-")
+        }));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn disabling_ignores_restores_devices_without_forgetting_the_list() {
         let root = crate::testutil::scratch("audio-ignore-toggle");

@@ -371,6 +371,9 @@ fn fetch_and_extract(
 fn archive_write_paths(archive: &Path, root: &Path) -> Result<Vec<PathBuf>, String> {
     let file = std::fs::File::open(archive).map_err(|e| crate::i18n::te("s.e32a4f9295", &e))?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| crate::i18n::te("s.c9aafa74d7", &e))?;
+    if zip.len() > crate::extract::ArchiveLimits::default().entries {
+        return Err(crate::i18n::t("s.archiveEntryCountLimit"));
+    }
     let mut files = Vec::new();
     for i in 0..zip.len() {
         let entry = zip.by_index(i).map_err(|e| e.to_string())?;

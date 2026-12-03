@@ -11,7 +11,7 @@ git + LFS 意味着谁想改一行 YAML 都得先把几个 GB 拉下来，而且
 
 用法::
 
-    export CNB_TOKEN=<PAT>        # 或 . ~/.cnb/agent-token
+    export CNB_TOKEN='<token>'
     python scripts/publish_asset.py --tag RVC-runtime \\
         --file /path/to/runtime-nvidia-2026.07.21.tar
 
@@ -19,8 +19,7 @@ git + LFS 意味着谁想改一行 YAML 都得先把几个 GB 拉下来，而且
     python scripts/publish_asset.py --tag voices --file kiki-v2.zip \\
         --write-yaml <发布仓>/catalog-src/voices/kiki.yaml
 
-**权限**：需要 `repo-release:rw`。`cnb login` 走的 OAuth 客户端拿不到这个
-范围（授权页上根本没有这一项），必须用个人访问令牌，通过 `CNB_TOKEN` 注入。
+运行前由维护者在当前进程设置 `CNB_TOKEN`。脚本只读取该环境变量。
 
 **ttl 必须是 0**。CNB 的附件接口有 `--ttl`，文档写「0 表示永久，最大不能超过
 180 天」。不显式传 0 的话附件有可能过期，那就是所有用户下载 404。本脚本把
@@ -60,10 +59,7 @@ def sha256_file(path: Path, chunk: int = 1 << 20) -> str:
 def cnb(*args: str) -> str:
     """跑一条 cnb CLI，返回 stdout。失败直接抛。"""
     if not os.environ.get("CNB_TOKEN"):
-        raise SystemExit(
-            "缺 CNB_TOKEN。cnb login 那套 OAuth 拿不到 repo-release:rw，\n"
-            "要用个人访问令牌：export CNB_TOKEN=<PAT> 或 . ~/.cnb/agent-token"
-        )
+        raise SystemExit("缺少 CNB_TOKEN。请先设置环境变量后重试。")
     # npm 装的是 cnb.cmd，官方安装脚本装的是 cnb.exe，哪个在 PATH 上用哪个。
     cnb_bin = shutil.which("cnb") or shutil.which("cnb.cmd") or "cnb"
     p = subprocess.run(

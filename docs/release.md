@@ -59,6 +59,14 @@ python scripts/cnb_release.py --publish
 
 需要 Python 3.11 或更高版本、PyYAML、Node.js、Git、GitHub CLI、CNB CLI、Wrangler 和 ms-hub。CNB Git 推送继续使用 CNB CLI 的凭据；R2 复用 Wrangler 登录或 Cloudflare 环境变量；ModelScope 复用 `ms-hub login` 保存的登录，也可用 `TRM_MS_HUB` 指定 CLI。多个 Cloudflare 账户时设置 `CLOUDFLARE_ACCOUNT_ID`，也可用 `TRM_WRANGLER` 指定 CLI。中途断线可以重复运行。
 
+使用 `scripts/publish_asset.py` 或 `scripts/upload_all.ps1` 前，由维护者在当前终端设置 `CNB_TOKEN`。这两个脚本只读取该环境变量，不自动查找本机凭据。PowerShell 示例中的占位符应替换为维护者自己的值，不要写入仓库：
+
+```powershell
+$env:CNB_TOKEN = '<token>'
+```
+
+POSIX 终端使用 `export CNB_TOKEN='<token>'`。运行日志与报告不得包含实际令牌。
+
 ## 5. 同步官网
 
 在官网仓库运行 `npm run sync:releases -- rvc-fabric X.Y.Z`，构建后推送 `main`，Cloudflare Pages 自动部署。部署完成后确认 `https://www.turingmirror.com/releases/rvc-fabric/updater.json` 是新版本，下载按钮拿到的也是新版安装包。

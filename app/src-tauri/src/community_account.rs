@@ -523,23 +523,61 @@ pub async fn community_account_sign_in(app: tauri::AppHandle) -> Result<Value, V
     }.await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_sign_in", error))
 }
+
+fn revoke_timeout() -> std::time::Duration {
+    let seconds = std::env::var("TRM_ACCOUNT_REVOKE_TIMEOUT_SECS").ok()
+        .and_then(|value| value.parse::<u64>().ok()).filter(|value| *value > 0).unwrap_or(5);
+    std::time::Duration::from_secs(seconds)
+}
+
+async fn revoke_refresh(issuer: &str, refresh: &str) -> Result<(), String> {
+    let base = reqwest::Url::parse(issuer).map_err(|_| "invalid account address".to_string())?;
+    let endpoint = crate::community_catalog::endpoint(&base, &["oauth2", "revoke"]);
+    let response = http().map_err(|_| "HTTP client unavailable".to_string())?
+        .post(endpoint)
+        .timeout(revoke_timeout())
+        .form(&[("token", refresh), ("token_type_hint", "refresh_token"), ("client_id", DESKTOP_CLIENT_ID)])
+        .send().await.map_err(|_| "network request failed".to_string())?;
+    if response.status().is_success() { Ok(()) }
+    else { Err(format!("HTTP {}", response.status().as_u16())) }
+}
+
+async fn sign_out_saved(
+    issuer: &str, saved: Option<Saved>, cached: &mut Option<Session>, remove: impl FnOnce() -> ApiResult<()>,
+) -> ApiResult {
+    if let Some(saved) = saved {
+        if !saved.refresh.is_empty() {
+            if let Err(reason) = revoke_refresh(issuer, &saved.refresh).await {
+                // Never log request/response bodies, tokens or credential-store values.
+                crate::logging::shell_log!("Account token revocation failed ({reason}); completing local sign-out");
+            }
+        }
+    }
+    remove()?;
+    *cached = None;
+    Ok(public_status(json!({"profile": null})))
+}
+
 #[tauri::command]
 pub async fn community_account_sign_out() -> Result<Value, Value> {
     let result: ApiResult = async {
     CANCEL.store(true, Ordering::Release);
     let issuer = issuer()?;
     let mut cached = cache().lock().await;
-    match entry(&issuer)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
+    let saved = match load(&issuer) {
+        Ok(saved) => saved,
         Err(_) => {
-            return Err(ApiError::new(
+            crate::logging::shell_log!("Could not read saved account for revocation; completing local sign-out");
+            None
+        }
+    };
+    sign_out_saved(&issuer, saved, &mut cached, || match entry(&issuer)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err(ApiError::new(
                 "credential_store_unavailable",
                 "Could not remove the saved sign-in.",
-            ))
-        }
-    }
-    *cached = None;
-    Ok(public_status(json!({"profile": null})))
+            )),
+    }).await
     }.await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_sign_out", error))
 }
@@ -572,6 +610,105 @@ mod cancellation_tests {
         let result =
             cancelable_request(async { Err::<(), ()>(()) }, &cancel, "offline", "Offline").await;
         assert_eq!(result.unwrap_err().code, "canceled");
+    }
+}
+
+#[cfg(test)]
+mod sign_out_tests {
+    use super::*;
+    use axum::{extract::Form, routing::post, Router};
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    fn saved(issuer: &str) -> Saved {
+        Saved { issuer: issuer.into(), refresh: "fixture+refresh&token=1".into(), profile: json!({"id":"fixture"}) }
+    }
+    fn session() -> Option<Session> {
+        Some(Session { profile: json!({"id":"fixture"}), access: "fixture-access".into(),
+            expires: std::time::Instant::now(), checked: std::time::Instant::now() })
+    }
+
+    async fn server(status: reqwest::StatusCode, removed: Arc<AtomicBool>)
+        -> (String, tokio::sync::mpsc::UnboundedReceiver<HashMap<String, String>>, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let issuer = format!("http://{}/api/auth", listener.local_addr().unwrap());
+        let (sent, received) = tokio::sync::mpsc::unbounded_channel();
+        let router = Router::new().route("/api/auth/oauth2/revoke", post(move |Form(fields): Form<HashMap<String, String>>| {
+            let removed = removed.clone();
+            let sent = sent.clone();
+            async move {
+                assert!(!removed.load(Ordering::Acquire), "credentials were deleted before revocation");
+                sent.send(fields).unwrap();
+                status
+            }
+        }));
+        let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap(); });
+        (issuer, received, task)
+    }
+
+    #[tokio::test]
+    async fn sign_out_revokes_before_deleting_local_credentials() {
+        let removed = Arc::new(AtomicBool::new(false));
+        let (issuer, mut received, server) = server(reqwest::StatusCode::OK, removed.clone()).await;
+        let mut cached = session();
+        let result = sign_out_saved(&issuer, Some(saved(&issuer)), &mut cached, || {
+            removed.store(true, Ordering::Release);
+            Ok(())
+        }).await.unwrap();
+        let fields = received.try_recv().unwrap();
+        assert_eq!(fields.get("token").map(String::as_str), Some("fixture+refresh&token=1"));
+        assert_eq!(fields.get("token_type_hint").map(String::as_str), Some("refresh_token"));
+        assert_eq!(fields.get("client_id").map(String::as_str), Some("tm-desktop-v1"));
+        assert_eq!(fields.len(), 3);
+        assert!(removed.load(Ordering::Acquire));
+        assert!(cached.is_none());
+        assert_eq!(result["signedIn"], false);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn server_failure_does_not_prevent_local_sign_out() {
+        let removed = Arc::new(AtomicBool::new(false));
+        let (issuer, mut received, server) = server(reqwest::StatusCode::INTERNAL_SERVER_ERROR, removed.clone()).await;
+        let mut cached = session();
+        let result = sign_out_saved(&issuer, Some(saved(&issuer)), &mut cached, || {
+            removed.store(true, Ordering::Release);
+            Ok(())
+        }).await.unwrap();
+        assert!(received.try_recv().is_ok());
+        assert!(removed.load(Ordering::Acquire));
+        assert!(cached.is_none());
+        assert_eq!(result["signedIn"], false);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn unreachable_server_does_not_prevent_local_sign_out() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let issuer = format!("http://{}/api/auth", listener.local_addr().unwrap());
+        drop(listener);
+        let mut removed = false;
+        let mut cached = session();
+        let result = sign_out_saved(&issuer, Some(saved(&issuer)), &mut cached, || {
+            removed = true;
+            Ok(())
+        }).await.unwrap();
+        assert!(removed);
+        assert!(cached.is_none());
+        assert_eq!(result["signedIn"], false);
+    }
+
+    #[tokio::test]
+    async fn no_saved_token_needs_only_local_cleanup() {
+        let mut cached = session();
+        let mut removed = false;
+        let result = sign_out_saved("not an address", None, &mut cached, || {
+            removed = true;
+            Ok(())
+        }).await.unwrap();
+        assert!(removed);
+        assert!(cached.is_none());
+        assert_eq!(result["signedIn"], false);
     }
 }
 

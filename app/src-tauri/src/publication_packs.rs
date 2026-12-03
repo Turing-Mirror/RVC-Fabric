@@ -140,6 +140,8 @@ fn pack_metadata(root: &Path, path: &Path, exported: Option<&Path>) -> Result<Va
     use std::io::Read;
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let limits = crate::extract::ArchiveLimits::default();
+    if zip.len() > limits.entries { return Err(crate::i18n::t("s.archiveEntryCountLimit")); }
     let mut weights = Vec::new();
     for index in 0..zip.len() {
         let entry = zip.by_index_raw(index).map_err(|e| e.to_string())?;
@@ -173,7 +175,7 @@ fn pack_metadata(root: &Path, path: &Path, exported: Option<&Path>) -> Result<Va
         let dir = crate::paths::models_dir(root).join(voices::safe_model_dir_name(id).ok()?);
         let local_weight = voices::find_pth(&dir)?;
         let archived_weight = zip.by_index(*weight_index).ok()?;
-        same_weight(archived_weight, &local_weight).then_some(dir)
+        same_weight(archived_weight, &local_weight, limits).then_some(dir)
     });
     if let Some(dir) = installed {
         for (key, value) in voices::read_sidecar(&dir) {
@@ -185,15 +187,46 @@ fn pack_metadata(root: &Path, path: &Path, exported: Option<&Path>) -> Result<Va
     Ok(Value::Object(config))
 }
 
-fn same_weight(entry: zip::read::ZipFile<'_>, installed: &Path) -> bool {
+fn same_weight(entry: zip::read::ZipFile<'_>, installed: &Path, limits: crate::extract::ArchiveLimits) -> bool {
     use sha2::{Digest, Sha256};
     use std::io::Read;
-    let size = entry.size();
-    if size == 0 || !fs::metadata(installed).is_ok_and(|file| file.is_file() && file.len() == size) {
+    let Ok(local) = fs::metadata(installed) else { return false; };
+    let size = local.len();
+    let limit = limits.entry_bytes.min(limits.total_bytes);
+    if !local.is_file() || size == 0 || size > limit || entry.size() != size {
         return false;
     }
     let Ok(local_hash) = download::file_sha256(installed) else { return false; };
     let mut hasher = Sha256::new();
     std::io::copy(&mut entry.take(size.saturating_add(1)), &mut hasher).is_ok_and(|bytes| bytes == size)
         && hex::encode(hasher.finalize()) == local_hash
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn weight_comparison_requires_matching_content_within_configured_budgets() {
+        let dir = crate::testutil::scratch("publication-weight-budget");
+        fs::create_dir_all(&dir).unwrap();
+        let local = dir.join("installed.pth");
+        fs::write(&local, b"checkpoint").unwrap();
+        let archive = dir.join("voice.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        zip.start_file("voice.pth", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"checkpoint").unwrap();
+        zip.finish().unwrap();
+        for (total, entry, expected) in [(10, 10, true), (9, 10, false), (10, 9, false)] {
+            let mut zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+            assert_eq!(same_weight(zip.by_index(0).unwrap(), &local,
+                crate::extract::ArchiveLimits { total_bytes: total, entry_bytes: entry, entries: 1 }), expected);
+        }
+        fs::write(&local, b"different!").unwrap();
+        let mut zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+        assert!(!same_weight(zip.by_index(0).unwrap(), &local, crate::extract::ArchiveLimits::default()));
+        drop(zip);
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

@@ -219,7 +219,7 @@ impl VoiceBus {
             .map(|_| Self::idle_track(format))
             .collect();
         let (mixer, music_control) = output::Mixer::with_music_tracks(format, mic_track, tracks)?;
-        let output = crate::audio_distribution::SoftwareOutput::start(mixer,&device_id)?;
+        let output = crate::audio_distribution::SoftwareOutput::start(mixer, &device_id)?;
         Ok(Self {
             device_id,
             format,
@@ -234,7 +234,9 @@ impl VoiceBus {
         })
     }
 
-    pub fn enable_lan(&self) {self.output.enable_lan();}
+    pub fn enable_lan(&self) {
+        self.output.enable_lan();
+    }
 
     pub fn device_id(&self) -> &str {
         &self.device_id

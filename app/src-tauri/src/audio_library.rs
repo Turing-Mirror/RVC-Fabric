@@ -1136,7 +1136,9 @@ pub fn restore(root: &Path, source_id: &str, path: &str) -> Result<Library, Stri
 }
 
 pub fn remove_source(root: &Path, source_id: &str) -> Result<(Library, bool), String> {
-    let _hotkey_guard = crate::hotkey_catalog::WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _hotkey_guard = crate::hotkey_catalog::WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let _library_guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut library = load(root)?;
     let before = library.sources.len();
@@ -1148,12 +1150,19 @@ pub fn remove_source(root: &Path, source_id: &str) -> Result<(Library, bool), St
         asset.source_ids.retain(|id| id != source_id);
     }
     library.assets.retain(|asset| !asset.source_ids.is_empty());
-    let kept: HashSet<_> = library.assets.iter().map(|asset| asset.id.as_str()).collect();
-    library.entries.retain(|entry| kept.contains(entry.asset_id.as_str()));
+    let kept: HashSet<_> = library
+        .assets
+        .iter()
+        .map(|asset| asset.id.as_str())
+        .collect();
+    library
+        .entries
+        .retain(|entry| kept.contains(entry.asset_id.as_str()));
 
     let bindings = crate::hotkey_catalog::read_bindings(root)?;
     let retained = crate::hotkey_catalog::without_deleted_entries(
-        bindings.clone(), library.entries.iter().map(|entry| entry.id.as_str()),
+        bindings.clone(),
+        library.entries.iter().map(|entry| entry.id.as_str()),
     );
     let changed = retained != bindings;
     if changed {
@@ -1179,12 +1188,12 @@ pub async fn audio_library_get(
     state: State<'_, Mutex<crate::AppState>>,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || snapshot(&root))
-        .await
-        .map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || snapshot(&root))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_get", error))
 }
 
@@ -1194,31 +1203,31 @@ pub async fn audio_library_pick(
     kind: String,
 ) -> Result<Vec<String>, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    tauri::async_runtime::spawn_blocking(move || {
-        let picker = crate::shell_extras::dialog_on(Some(&window));
-        let paths = match kind.as_str() {
-            "file" => picker
-                .set_title(&crate::i18n::t("audio.importFiles"))
-                .add_filter(
-                    &crate::i18n::t("audio.title"),
-                    &["wav", "mp3", "flac", "m4a", "ogg", "aac", "opus"],
-                )
-                .pick_files(),
-            "directory" => picker
-                .set_title(&crate::i18n::t("audio.importFolders"))
-                .pick_folders(),
-            _ => return Err("audio_pick_kind_invalid".into()),
-        };
-        Ok(paths
-            .unwrap_or_default()
-            .into_iter()
-            .map(|path| path.to_string_lossy().into_owned())
-            .collect())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-
-    }.await;
+        tauri::async_runtime::spawn_blocking(move || {
+            let picker = crate::shell_extras::dialog_on(Some(&window));
+            let paths = match kind.as_str() {
+                "file" => picker
+                    .set_title(&crate::i18n::t("audio.importFiles"))
+                    .add_filter(
+                        &crate::i18n::t("audio.title"),
+                        &["wav", "mp3", "flac", "m4a", "ogg", "aac", "opus"],
+                    )
+                    .pick_files(),
+                "directory" => picker
+                    .set_title(&crate::i18n::t("audio.importFolders"))
+                    .pick_folders(),
+                _ => return Err("audio_pick_kind_invalid".into()),
+            };
+            Ok(paths
+                .unwrap_or_default()
+                .into_iter()
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_pick", error))
 }
 
@@ -1228,28 +1237,29 @@ pub async fn audio_library_pick_replacement(
     kind: String,
 ) -> Result<Option<String>, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    tauri::async_runtime::spawn_blocking(move || {
-        let picker = crate::shell_extras::dialog_on(Some(&window));
-        let path = match kind.as_str() {
-            "file" => picker
-                .set_title(&crate::i18n::t("audio.relinkFile"))
-                .add_filter(
-                    &crate::i18n::t("audio.title"),
-                    &["wav", "mp3", "flac", "m4a", "ogg", "aac", "opus"],
-                )
-                .pick_file(),
-            "directory" => picker
-                .set_title(&crate::i18n::t("audio.relinkSource"))
-                .pick_folder(),
-            _ => return Err("audio_pick_kind_invalid".into()),
-        };
-        Ok(path.map(|path| path.to_string_lossy().into_owned()))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-
-    }.await;
-    result.map_err(|error| crate::diagnostics::command_error("audio_library_pick_replacement", error))
+        tauri::async_runtime::spawn_blocking(move || {
+            let picker = crate::shell_extras::dialog_on(Some(&window));
+            let path = match kind.as_str() {
+                "file" => picker
+                    .set_title(&crate::i18n::t("audio.relinkFile"))
+                    .add_filter(
+                        &crate::i18n::t("audio.title"),
+                        &["wav", "mp3", "flac", "m4a", "ogg", "aac", "opus"],
+                    )
+                    .pick_file(),
+                "directory" => picker
+                    .set_title(&crate::i18n::t("audio.relinkSource"))
+                    .pick_folder(),
+                _ => return Err("audio_pick_kind_invalid".into()),
+            };
+            Ok(path.map(|path| path.to_string_lossy().into_owned()))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
+    result
+        .map_err(|error| crate::diagnostics::command_error("audio_library_pick_replacement", error))
 }
 
 fn notify(app: &AppHandle, library: &Library) {
@@ -1265,32 +1275,32 @@ pub async fn audio_library_import(
     recursive: bool,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let progress_app = app.clone();
-    let library = tauri::async_runtime::spawn_blocking(move || {
-        let _guard = ScanGuard::start()?;
-        let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-        import_with_progress(
-            &root,
-            &paths,
-            if copy {
-                ImportMode::Copy
-            } else {
-                ImportMode::Reference
-            },
-            recursive,
-            &SCAN_CANCEL,
-            &mut |files| {
-                let _ = progress_app.emit("audio-library://scan", files);
-            },
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        let progress_app = app.clone();
+        let library = tauri::async_runtime::spawn_blocking(move || {
+            let _guard = ScanGuard::start()?;
+            let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+            import_with_progress(
+                &root,
+                &paths,
+                if copy {
+                    ImportMode::Copy
+                } else {
+                    ImportMode::Reference
+                },
+                recursive,
+                &SCAN_CANCEL,
+                &mut |files| {
+                    let _ = progress_app.emit("audio-library://scan", files);
+                },
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_import", error))
 }
 
@@ -1301,20 +1311,20 @@ pub async fn audio_library_refresh(
     source_id: String,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let progress_app = app.clone();
-    let library = tauri::async_runtime::spawn_blocking(move || {
-        let _guard = ScanGuard::start()?;
-        refresh_with_progress(&root, &source_id, &SCAN_CANCEL, &mut |files| {
-            let _ = progress_app.emit("audio-library://scan", files);
+        let root = crate::root_clone(&state)?;
+        let progress_app = app.clone();
+        let library = tauri::async_runtime::spawn_blocking(move || {
+            let _guard = ScanGuard::start()?;
+            refresh_with_progress(&root, &source_id, &SCAN_CANCEL, &mut |files| {
+                let _ = progress_app.emit("audio-library://scan", files);
+            })
         })
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        .await
+        .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_refresh", error))
 }
 
@@ -1336,26 +1346,26 @@ pub async fn audio_library_relink_source(
     replacement: String,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let progress_app = app.clone();
-    let library = tauri::async_runtime::spawn_blocking(move || {
-        let _guard = ScanGuard::start()?;
-        relink_source_with_progress(
-            &root,
-            &source_id,
-            Path::new(&replacement),
-            &SCAN_CANCEL,
-            &mut |files| {
-                let _ = progress_app.emit("audio-library://scan", files);
-            },
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        let progress_app = app.clone();
+        let library = tauri::async_runtime::spawn_blocking(move || {
+            let _guard = ScanGuard::start()?;
+            relink_source_with_progress(
+                &root,
+                &source_id,
+                Path::new(&replacement),
+                &SCAN_CANCEL,
+                &mut |files| {
+                    let _ = progress_app.emit("audio-library://scan", files);
+                },
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_relink_source", error))
 }
 
@@ -1368,21 +1378,21 @@ pub async fn audio_library_relink_asset(
     replace_scanned_duplicate: bool,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let library = tauri::async_runtime::spawn_blocking(move || {
-        relink_asset(
-            &root,
-            &asset_id,
-            Path::new(&replacement),
-            replace_scanned_duplicate,
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        let library = tauri::async_runtime::spawn_blocking(move || {
+            relink_asset(
+                &root,
+                &asset_id,
+                Path::new(&replacement),
+                replace_scanned_duplicate,
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_relink_asset", error))
 }
 
@@ -1394,10 +1404,9 @@ pub fn audio_library_set_number(
     number: Option<u64>,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let library = set_number(&crate::root_clone(&state)?, &entry_id, number)?;
-    notify(&app, &library);
-    Ok(library)
-
+        let library = set_number(&crate::root_clone(&state)?, &entry_id, number)?;
+        notify(&app, &library);
+        Ok(library)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_library_set_number", error))
 }
@@ -1410,10 +1419,9 @@ pub fn audio_library_set_loop(
     looped: bool,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let library = set_loop(&crate::root_clone(&state)?, &entry_id, looped)?;
-    notify(&app, &library);
-    Ok(library)
-
+        let library = set_loop(&crate::root_clone(&state)?, &entry_id, looped)?;
+        notify(&app, &library);
+        Ok(library)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_library_set_loop", error))
 }
@@ -1426,10 +1434,9 @@ pub fn audio_library_rename_entry(
     name: String,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let library = rename_entry(&crate::root_clone(&state)?, &entry_id, &name)?;
-    notify(&app, &library);
-    Ok(library)
-
+        let library = rename_entry(&crate::root_clone(&state)?, &entry_id, &name)?;
+        notify(&app, &library);
+        Ok(library)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_library_rename_entry", error))
 }
@@ -1444,23 +1451,24 @@ pub async fn audio_library_add_clip(
     end: Option<f64>,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let library = tauri::async_runtime::spawn_blocking(move || {
-        let asset = snapshot(&root)?
-            .assets
-            .into_iter()
-            .find(|asset| asset.id == asset_id)
-            .ok_or("audio_asset_unknown")?;
-        let duration = fabric_audio::decode::AudioTools::at(&root).probe(Path::new(&asset.path))?;
-        fabric_audio::format::ClipRange { start, end }.resolve(duration, 48_000)?;
-        add_clip(&root, &asset_id, &name, start, end)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        let library = tauri::async_runtime::spawn_blocking(move || {
+            let asset = snapshot(&root)?
+                .assets
+                .into_iter()
+                .find(|asset| asset.id == asset_id)
+                .ok_or("audio_asset_unknown")?;
+            let duration =
+                fabric_audio::decode::AudioTools::at(&root).probe(Path::new(&asset.path))?;
+            fabric_audio::format::ClipRange { start, end }.resolve(duration, 48_000)?;
+            add_clip(&root, &asset_id, &name, start, end)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_add_clip", error))
 }
 
@@ -1473,29 +1481,30 @@ pub async fn audio_library_set_range(
     end: Option<f64>,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let library = tauri::async_runtime::spawn_blocking(move || {
-        let snapshot = snapshot(&root)?;
-        let entry = snapshot
-            .entries
-            .iter()
-            .find(|entry| entry.id == entry_id)
-            .ok_or("audio_entry_unknown")?;
-        let asset = snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == entry.asset_id)
-            .ok_or("audio_asset_unknown")?;
-        let duration = fabric_audio::decode::AudioTools::at(&root).probe(Path::new(&asset.path))?;
-        fabric_audio::format::ClipRange { start, end }.resolve(duration, 48_000)?;
-        set_range(&root, &entry_id, start, end)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        let library = tauri::async_runtime::spawn_blocking(move || {
+            let snapshot = snapshot(&root)?;
+            let entry = snapshot
+                .entries
+                .iter()
+                .find(|entry| entry.id == entry_id)
+                .ok_or("audio_entry_unknown")?;
+            let asset = snapshot
+                .assets
+                .iter()
+                .find(|asset| asset.id == entry.asset_id)
+                .ok_or("audio_asset_unknown")?;
+            let duration =
+                fabric_audio::decode::AudioTools::at(&root).probe(Path::new(&asset.path))?;
+            fabric_audio::format::ClipRange { start, end }.resolve(duration, 48_000)?;
+            set_range(&root, &entry_id, start, end)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_set_range", error))
 }
 
@@ -1507,10 +1516,9 @@ pub fn audio_library_exclude(
     asset_id: String,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let library = exclude(&crate::root_clone(&state)?, &source_id, &asset_id)?;
-    notify(&app, &library);
-    Ok(library)
-
+        let library = exclude(&crate::root_clone(&state)?, &source_id, &asset_id)?;
+        notify(&app, &library);
+        Ok(library)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_library_exclude", error))
 }
@@ -1523,14 +1531,15 @@ pub async fn audio_library_restore(
     path: String,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    let library = tauri::async_runtime::spawn_blocking(move || restore(&root, &source_id, &path))
-        .await
-        .map_err(|e| e.to_string())??;
-    notify(&app, &library);
-    Ok(library)
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        let library =
+            tauri::async_runtime::spawn_blocking(move || restore(&root, &source_id, &path))
+                .await
+                .map_err(|e| e.to_string())??;
+        notify(&app, &library);
+        Ok(library)
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_restore", error))
 }
 
@@ -1541,17 +1550,18 @@ pub fn audio_library_remove_source(
     source_id: String,
 ) -> Result<Library, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let root = crate::root_clone(&state)?;
-    let (library, hotkeys_changed) = remove_source(&root, &source_id)?;
-    if hotkeys_changed {
-        let enabled = crate::config::read(&root)
-            .get("hotkeys_enabled").and_then(serde_json::Value::as_bool).unwrap_or(false);
-        crate::shell_extras::apply_hotkeys(&app, enabled);
-        let _ = app.emit("hotkeys://changed", ());
-    }
-    notify(&app, &library);
-    Ok(library)
-
+        let root = crate::root_clone(&state)?;
+        let (library, hotkeys_changed) = remove_source(&root, &source_id)?;
+        if hotkeys_changed {
+            let enabled = crate::config::read(&root)
+                .get("hotkeys_enabled")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+            crate::shell_extras::apply_hotkeys(&app, enabled);
+            let _ = app.emit("hotkeys://changed", ());
+        }
+        notify(&app, &library);
+        Ok(library)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_library_remove_source", error))
 }
@@ -1563,17 +1573,16 @@ pub fn audio_library_grant_asset(
     asset_id: String,
 ) -> Result<String, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let asset = snapshot(&crate::root_clone(&state)?)?
-        .assets
-        .into_iter()
-        .find(|asset| asset.id == asset_id)
-        .ok_or("audio_asset_unknown")?;
-    if !Path::new(&asset.path).is_file() {
-        return Err("audio_file_missing".into());
-    }
-    crate::asset_scope::grant_file(&app, &asset.path);
-    Ok(asset.path)
-
+        let asset = snapshot(&crate::root_clone(&state)?)?
+            .assets
+            .into_iter()
+            .find(|asset| asset.id == asset_id)
+            .ok_or("audio_asset_unknown")?;
+        if !Path::new(&asset.path).is_file() {
+            return Err("audio_file_missing".into());
+        }
+        crate::asset_scope::grant_file(&app, &asset.path);
+        Ok(asset.path)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_library_grant_asset", error))
 }
@@ -1587,47 +1596,47 @@ pub async fn audio_library_export(
     end: Option<f64>,
 ) -> Result<Option<String>, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let _guard = ExportGuard::start()?;
-        let library = snapshot(&root)?;
-        let entry = library
-            .entries
-            .iter()
-            .find(|entry| entry.id == entry_id)
-            .ok_or("audio_entry_unknown")?;
-        let asset = library
-            .assets
-            .iter()
-            .find(|asset| asset.id == entry.asset_id)
-            .ok_or("audio_asset_unknown")?;
-        let suggested: String = entry
-            .name
-            .chars()
-            .map(|ch| if "\\/:*?\"<>|".contains(ch) { '_' } else { ch })
-            .collect();
-        let Some(target) = crate::shell_extras::dialog_on(Some(&window))
-            .add_filter("WAV", &["wav"])
-            .set_title(&crate::i18n::t("audio.exportWav"))
-            .set_file_name(format!("{suggested}.wav"))
-            .save_file()
-        else {
-            return Ok(None);
-        };
-        crate::audio_edit::export_precise(
-            &root,
-            Path::new(&asset.path),
-            &target,
-            start,
-            end,
-            &EXPORT_CANCEL,
-        )?;
-        Ok(Some(target.to_string_lossy().into_owned()))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            let _guard = ExportGuard::start()?;
+            let library = snapshot(&root)?;
+            let entry = library
+                .entries
+                .iter()
+                .find(|entry| entry.id == entry_id)
+                .ok_or("audio_entry_unknown")?;
+            let asset = library
+                .assets
+                .iter()
+                .find(|asset| asset.id == entry.asset_id)
+                .ok_or("audio_asset_unknown")?;
+            let suggested: String = entry
+                .name
+                .chars()
+                .map(|ch| if "\\/:*?\"<>|".contains(ch) { '_' } else { ch })
+                .collect();
+            let Some(target) = crate::shell_extras::dialog_on(Some(&window))
+                .add_filter("WAV", &["wav"])
+                .set_title(&crate::i18n::t("audio.exportWav"))
+                .set_file_name(format!("{suggested}.wav"))
+                .save_file()
+            else {
+                return Ok(None);
+            };
+            crate::audio_edit::export_precise(
+                &root,
+                Path::new(&asset.path),
+                &target,
+                start,
+                end,
+                &EXPORT_CANCEL,
+            )?;
+            Ok(Some(target.to_string_lossy().into_owned()))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_library_export", error))
 }
 
@@ -1700,10 +1709,13 @@ mod tests {
         assert_eq!(second.assets[0].source_ids.len(), 2);
         assert_eq!(second.entries[0].number, Some(1200));
         let binding = crate::hotkey_catalog::AudioBinding {
-            binding_id: "overlap".into(), action: "play-entry".into(),
-            target_entry_id: Some(id.clone()), combo: String::new(),
+            binding_id: "overlap".into(),
+            action: "play-entry".into(),
+            target_entry_id: Some(id.clone()),
+            combo: String::new(),
             scope: crate::hotkey_catalog::HotkeyScope::Window,
-            enabled: true, mode: None,
+            enabled: true,
+            mode: None,
         };
         let mut patch = serde_json::Map::new();
         patch.insert("audio_hotkeys".into(), serde_json::json!([binding]));
@@ -1712,7 +1724,10 @@ mod tests {
         assert!(!changed);
         assert_eq!(after.entries[0].id, id);
         assert_eq!(after.entries[0].number, Some(1200));
-        assert_eq!(crate::hotkey_catalog::read_bindings(&f.0).unwrap()[0].binding_id, "overlap");
+        assert_eq!(
+            crate::hotkey_catalog::read_bindings(&f.0).unwrap()[0].binding_id,
+            "overlap"
+        );
     }
 
     #[test]
@@ -1723,13 +1738,26 @@ mod tests {
         let second = import(&f.0, &[f.audio("b.wav")], ImportMode::Reference, true).unwrap();
         let source_id = first.sources[0].id.clone();
         let removed_entry_id = first.entries[0].id.clone();
-        let kept_entry_id = second.entries.iter().find(|entry| entry.id != removed_entry_id)
-            .unwrap().id.clone();
+        let kept_entry_id = second
+            .entries
+            .iter()
+            .find(|entry| entry.id != removed_entry_id)
+            .unwrap()
+            .id
+            .clone();
         let binding = |id: &str, target: Option<&str>| AudioBinding {
             binding_id: id.into(),
-            action: if target.is_some() { "play-entry" } else { "stop-preview" }.into(),
-            target_entry_id: target.map(str::to_owned), combo: String::new(),
-            scope: HotkeyScope::Window, enabled: true, mode: None,
+            action: if target.is_some() {
+                "play-entry"
+            } else {
+                "stop-preview"
+            }
+            .into(),
+            target_entry_id: target.map(str::to_owned),
+            combo: String::new(),
+            scope: HotkeyScope::Window,
+            enabled: true,
+            mode: None,
         };
         let bindings = vec![
             binding("removed", Some(&removed_entry_id)),
@@ -1744,8 +1772,13 @@ mod tests {
         assert_eq!(after.entries.len(), 1);
         assert_eq!(after.entries[0].id, kept_entry_id);
         let saved = crate::hotkey_catalog::read_bindings(&f.0).unwrap();
-        assert_eq!(saved.iter().map(|binding| binding.binding_id.as_str()).collect::<Vec<_>>(),
-            ["kept", "preview"]);
+        assert_eq!(
+            saved
+                .iter()
+                .map(|binding| binding.binding_id.as_str())
+                .collect::<Vec<_>>(),
+            ["kept", "preview"]
+        );
     }
 
     #[test]

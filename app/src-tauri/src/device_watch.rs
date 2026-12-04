@@ -27,7 +27,11 @@ pub fn same_device(configured: &str, system: &str) -> bool {
     if a == b {
         return true;
     }
-    let (short, long) = if a.chars().count() <= b.chars().count() { (&a, &b) } else { (&b, &a) };
+    let (short, long) = if a.chars().count() <= b.chars().count() {
+        (&a, &b)
+    } else {
+        (&b, &a)
+    };
     short.chars().count() >= 8 && long.contains(short.as_str())
 }
 
@@ -50,7 +54,10 @@ impl Tracker {
     /// 喂一次这一轮的结果，返回这一轮是否刚断开或刚回来。用户换了设备就从头看。
     pub fn step(&mut self, name: &str, present: bool) -> Option<Change> {
         if name != self.name {
-            *self = Tracker { name: name.to_string(), ..Tracker::default() };
+            *self = Tracker {
+                name: name.to_string(),
+                ..Tracker::default()
+            };
         }
         if name.is_empty() {
             return None;
@@ -87,7 +94,12 @@ pub fn spawn(app: AppHandle, root: PathBuf) {
                 continue;
             };
             let cfg = crate::config::read(&root);
-            let want = |key: &str| cfg.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let want = |key: &str| {
+                cfg.get(key)
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            };
             for (kind, tracker, key, list) in [
                 ("input", &mut input, "sg_input_device", &inputs),
                 ("output", &mut output, "sg_output_device", &outputs),
@@ -95,8 +107,21 @@ pub fn spawn(app: AppHandle, root: PathBuf) {
                 let name = want(key);
                 let present = list.iter().any(|s| same_device(&name, s));
                 if let Some(change) = tracker.step(&name, present) {
-                    let event = if change == Change::Lost { "audio-device://lost" } else { "audio-device://back" };
-                    crate::logging::shell_log!("设备{}：{} {}", if change == Change::Lost { "断开" } else { "恢复" }, kind, name);
+                    let event = if change == Change::Lost {
+                        "audio-device://lost"
+                    } else {
+                        "audio-device://back"
+                    };
+                    crate::logging::shell_log!(
+                        "设备{}：{} {}",
+                        if change == Change::Lost {
+                            "断开"
+                        } else {
+                            "恢复"
+                        },
+                        kind,
+                        name
+                    );
                     let _ = app.emit(event, json!({ "kind": kind, "name": name }));
                 }
             }
@@ -110,9 +135,18 @@ mod tests {
 
     #[test]
     fn names_match_across_the_two_naming_schemes() {
-        assert!(same_device("麦克风 (Realtek(R) Audio)", "麦克风 (Realtek(R) Audio)"));
-        assert!(same_device("CABLE Input (VB-Audio Virtual C", "CABLE Input (VB-Audio Virtual Cable)"));
-        assert!(!same_device("扬声器", "扬声器 (Realtek(R) Audio)"), "too short to trust a partial match");
+        assert!(same_device(
+            "麦克风 (Realtek(R) Audio)",
+            "麦克风 (Realtek(R) Audio)"
+        ));
+        assert!(same_device(
+            "CABLE Input (VB-Audio Virtual C",
+            "CABLE Input (VB-Audio Virtual Cable)"
+        ));
+        assert!(
+            !same_device("扬声器", "扬声器 (Realtek(R) Audio)"),
+            "too short to trust a partial match"
+        );
         assert!(!same_device("", "anything"));
     }
 

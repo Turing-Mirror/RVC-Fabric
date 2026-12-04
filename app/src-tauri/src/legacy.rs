@@ -73,9 +73,15 @@ fn spawn_detached(
     #[cfg(not(windows))]
     let _ = show_window;
 
-    let child = cmd.spawn().map_err(|e| crate::i18n::te("s.f1f3d2302b", &(e)))?;
+    let child = cmd
+        .spawn()
+        .map_err(|e| crate::i18n::te("s.f1f3d2302b", &(e)))?;
     let pid = child.id();
-    logging::shell_log!("启动 {}（pid {pid}），日志 {}", exe.display(), log_path.display());
+    logging::shell_log!(
+        "启动 {}（pid {pid}），日志 {}",
+        exe.display(),
+        log_path.display()
+    );
     // Detached on purpose: it outlives us, and we never wait on it.
     std::mem::forget(child);
     Ok(pid)

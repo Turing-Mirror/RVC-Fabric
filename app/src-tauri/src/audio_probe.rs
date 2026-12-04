@@ -25,7 +25,9 @@ use crate::paths;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(25);
 static CONFIRMED_CRASH: AtomicBool = AtomicBool::new(false);
 
-pub fn confirmed_failure() -> bool { CONFIRMED_CRASH.load(Ordering::Relaxed) }
+pub fn confirmed_failure() -> bool {
+    CONFIRMED_CRASH.load(Ordering::Relaxed)
+}
 pub fn reset() {
     *cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
     CONFIRMED_CRASH.store(false, Ordering::Relaxed);
@@ -74,7 +76,10 @@ pub fn blocking_reason(root: &Path) -> Option<String> {
             let mut msg = crate::i18n::te("s.audioProbeCrash", &crate::crash::describe(code));
             if !asio.is_empty() {
                 msg.push(' ');
-                msg.push_str(&crate::i18n::te("s.audioProbeAsio", &crate::i18n::join_list(&asio)));
+                msg.push_str(&crate::i18n::te(
+                    "s.audioProbeAsio",
+                    &crate::i18n::join_list(&asio),
+                ));
             }
             Some(msg)
         }
@@ -146,8 +151,14 @@ pub fn wait_probe(child: &mut std::process::Child) -> Option<i32> {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return status.code(),
-            Ok(None) if std::time::Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
-            _ => { let _ = child.kill(); let _ = child.wait(); return None; }
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(50))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
         }
     }
 }

@@ -141,12 +141,15 @@ pub fn cancel() {
 fn emit(app: &AppHandle, phase: &str, done: u64, total: u64, message: &str) {
     let _ = app.emit(
         "tts-progress",
-        crate::diagnostics::event(json!({
-            "phase": phase,
-            "done": done,
-            "total": total.max(1),
-            "message": message,
-        }), fabric_diagnostics::Feature::Tts),
+        crate::diagnostics::event(
+            json!({
+                "phase": phase,
+                "done": done,
+                "total": total.max(1),
+                "message": message,
+            }),
+            fabric_diagnostics::Feature::Tts,
+        ),
     );
 }
 
@@ -179,18 +182,32 @@ $s.Dispose()
 fn run_powershell(script: &str) -> Result<String, String> {
     let script = format!("$ErrorActionPreference = 'Stop'\n[Console]::OutputEncoding = [Text.UTF8Encoding]::new()\n{script}");
     let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        &script,
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
-    let out = cmd.output().map_err(|e| crate::i18n::te("s.6fe5607f45", &(e)))?;
+    let out = cmd
+        .output()
+        .map_err(|e| crate::i18n::te("s.6fe5607f45", &(e)))?;
     if !out.status.success() {
-        return Err(format!("{}\nexit status: {}\n{}", crate::i18n::t("s.787332269e"), out.status, String::from_utf8_lossy(&out.stderr)));
+        return Err(format!(
+            "{}\nexit status: {}\n{}",
+            crate::i18n::t("s.787332269e"),
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -338,7 +355,8 @@ pub fn run_with_model(
     let started = std::time::Instant::now();
     let result = run_inner(
         app, root, text, voice, rate, pitch, use_rvc, model_path, &mut trace,
-    ).map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Tts, raw));
+    )
+    .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Tts, raw));
     let outcome = match &result {
         Ok(_) => "ok",
         Err(e) if e == &crate::i18n::t("s.a5ffdc95ee") => "cancelled",
@@ -397,7 +415,10 @@ fn run_inner(
     }
 
     emit(app, "sapi", 0, 2, &crate::i18n::t("s.b99cbcbcd3"));
-    trace.note(&format!("sapi start voice={voice} rate={rate} chars={}", text.chars().count()));
+    trace.note(&format!(
+        "sapi start voice={voice} rate={rate} chars={}",
+        text.chars().count()
+    ));
     let raw = synthesize(root, text, voice, rate)?;
     trace.note(&format!(
         "sapi done {} ({} bytes)",

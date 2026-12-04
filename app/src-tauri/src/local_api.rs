@@ -36,7 +36,13 @@ fn capability(
         "rvc.voices" => crate::i18n::t("s.localApiVoicesTitle"),
         _ => id.to_string(),
     };
-    let mut schema = json!({"type":"object","title":title,"properties":properties.take(),"required":required,"additionalProperties":false});
+    let mut schema = json!({
+        "type": "object",
+        "title": title,
+        "properties": properties.take(),
+        "required": required,
+        "additionalProperties": false,
+    });
     schema["description"] = json!(match id {
         "rvc.convert" => crate::i18n::t("s.localApiConvertDescription"),
         "audio.separate" => crate::i18n::t("s.localApiSeparateDescription"),
@@ -45,46 +51,206 @@ fn capability(
         _ => description.to_string(),
     });
     label_schema(&mut schema);
-    serde_json::from_value(json!({"id":id,"description":description,"kind":kind,"contractVersion":1,"inputSchema":schema,"resultSchema":if kind=="job" {audio_result_schema(match id {"audio.separate"=>&["vocal","accompaniment"],"rvc.convert"=>&["converted_vocal"],_=>&["mix"]})}else{json!({"type":"object"})},"cancelable":kind=="job","effects":if kind=="job"{vec!["write_output"]}else{vec![]}})).expect("capability")
+    let job = kind == "job";
+    let result_schema = if job {
+        audio_result_schema(result_roles(id))
+    } else {
+        json!({ "type": "object" })
+    };
+    let effects: Vec<&str> = if job { vec!["write_output"] } else { vec![] };
+    serde_json::from_value(json!({
+        "id": id,
+        "description": description,
+        "kind": kind,
+        "contractVersion": 1,
+        "inputSchema": schema,
+        "resultSchema": result_schema,
+        "cancelable": job,
+        "effects": effects,
+    }))
+    .expect("capability")
 }
+
+/// Artifact roles each job capability can return.
+fn result_roles(id: &str) -> &'static [&'static str] {
+    match id {
+        "audio.separate" => &["vocal", "accompaniment"],
+        "rvc.convert" => &["converted_vocal"],
+        _ => &["mix"],
+    }
+}
+
 fn file() -> Value {
-    json!({"type":"string","minLength":1,"x-trm-kind":"file","x-trm-media":"audio"})
+    json!({ "type": "string", "minLength": 1, "x-trm-kind": "file", "x-trm-media": "audio" })
 }
+
 fn output() -> Value {
-    json!({"type":"string","x-trm-kind":"directory"})
+    json!({ "type": "string", "x-trm-kind": "directory" })
 }
+
+fn audio_format(formats: &[&str]) -> Value {
+    json!({ "type": "string", "enum": formats, "default": "wav" })
+}
+
+/// Adds the shared output directory parameter to a job's input properties.
+fn with_output(mut properties: Value) -> Value {
+    properties["outputDirectory"] = output();
+    properties
+}
+
+fn convert_input() -> Value {
+    with_output(json!({
+        "input": file(),
+        "modelPath": {
+            "type": "string",
+            "minLength": 1,
+            "x-trm-kind": "resource",
+            "x-trm-resource": "rvc.voice",
+        },
+        "indexPath": { "type": "string" },
+        "pitch": {
+            "type": "integer",
+            "minimum": -48,
+            "maximum": 48,
+            "default": 0,
+            "x-trm-unit": "semitone",
+        },
+        "f0method": {
+            "type": "string",
+            "enum": ["rmvpe", "harvest", "pm", "crepe"],
+            "default": "rmvpe",
+        },
+        "indexRate": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.75 },
+        "protect": { "type": "number", "minimum": 0, "maximum": 0.5, "default": 0.33 },
+        "rmsMixRate": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.25 },
+        "format": audio_format(&["wav", "flac", "mp3", "m4a"]),
+    }))
+}
+
+fn separation_input() -> Value {
+    with_output(json!({
+        "input": file(),
+        "model": {
+            "type": "string",
+            "minLength": 1,
+            "x-trm-kind": "resource",
+            "x-trm-resource": "separation.model",
+        },
+        "format": audio_format(&["wav", "flac", "mp3", "m4a"]),
+        "aggression": { "type": "integer", "minimum": 0, "maximum": 20, "default": 10 },
+    }))
+}
+
+fn mixing_input() -> Value {
+    let track = json!({
+        "type": "object",
+        "properties": {
+            "path": file(),
+            "gainDb": { "type": "number", "minimum": -96, "maximum": 24, "default": 0 },
+            "offsetMs": { "type": "number", "minimum": -3600000, "maximum": 3600000, "default": 0 },
+        },
+        "required": ["path"],
+        "additionalProperties": false,
+    });
+    with_output(json!({
+        "tracks": {
+            "type": "array",
+            "x-trm-default-items": 2,
+            "minItems": 1,
+            "maxItems": 16,
+            "items": track,
+        },
+        "sampleRate": {
+            "type": "integer",
+            "enum": [16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000],
+            "default": 48000,
+        },
+        "channels": { "type": "integer", "enum": [1, 2], "default": 2 },
+        "format": audio_format(&["wav", "flac"]),
+        "limiter": { "type": "boolean", "default": true },
+    }))
+}
+
+/// Window commands the shared UI adapter may call, and the main-window events they map to.
+fn ui_manifest() -> Value {
+    json!({
+        "protocol": 1,
+        "entry": "index.html",
+        "adapter": "tauri-v2",
+        "windowCommands": {
+            "tools_open": {
+                "argument": "kind",
+                "labels": {
+                    "separate": crate::i18n::t("s.8fd038283b"),
+                    "train": crate::i18n::t("s.ba65bd5595"),
+                    "tts": crate::i18n::t("s.6f311c47fe"),
+                },
+            },
+            "tools_open_downloads": { "kind": "main", "event": "open-download-models" },
+            "tools_open_help": { "kind": "main", "event": "open-help" },
+            "tools_open_audio": { "kind": "main", "event": "open-audio" },
+        },
+        "windows": [{ "id": "main" }],
+    })
+}
+
 pub fn manifest() -> Manifest {
-    let common = json!({"outputDirectory":output()});
-    let mut convert = json!({"input":file(),"modelPath":{"type":"string","minLength":1,"x-trm-kind":"resource","x-trm-resource":"rvc.voice"},"indexPath":{"type":"string"},"pitch":{"type":"integer","minimum":-48,"maximum":48,"default":0,"x-trm-unit":"semitone"},"f0method":{"type":"string","enum":["rmvpe","harvest","pm","crepe"],"default":"rmvpe"},"indexRate":{"type":"number","minimum":0,"maximum":1,"default":0.75},"protect":{"type":"number","minimum":0,"maximum":0.5,"default":0.33},"rmsMixRate":{"type":"number","minimum":0,"maximum":1,"default":0.25},"format":{"type":"string","enum":["wav","flac","mp3","m4a"],"default":"wav"}});
-    convert
-        .as_object_mut()
-        .unwrap()
-        .extend(common.as_object().unwrap().clone());
-    let mut separation = json!({"input":file(),"model":{"type":"string","minLength":1,"x-trm-kind":"resource","x-trm-resource":"separation.model"},"format":{"type":"string","enum":["wav","flac","mp3","m4a"],"default":"wav"},"aggression":{"type":"integer","minimum":0,"maximum":20,"default":10}});
-    separation
-        .as_object_mut()
-        .unwrap()
-        .extend(common.as_object().unwrap().clone());
-    let mut mixing = json!({"tracks":{"type":"array","x-trm-default-items":2,"minItems":1,"maxItems":16,"items":{"type":"object","properties":{"path":file(),"gainDb":{"type":"number","minimum":-96,"maximum":24,"default":0},"offsetMs":{"type":"number","minimum":-3600000,"maximum":3600000,"default":0}},"required":["path"],"additionalProperties":false}},"sampleRate":{"type":"integer","enum":[16000,22050,24000,32000,44100,48000,88200,96000],"default":48000},"channels":{"type":"integer","enum":[1,2],"default":2},"format":{"type":"string","enum":["wav","flac"],"default":"wav"},"limiter":{"type":"boolean","default":true}});
-    mixing
-        .as_object_mut()
-        .unwrap()
-        .extend(common.as_object().unwrap().clone());
-    Manifest{product_id:"com.turingmirror.rvcfabric".into(),name:"RVC Fabric".into(),version:env!("CARGO_PKG_VERSION").into(),protocol:PROTOCOL,channel:"neptune".into(),capabilities:vec![
-        capability("rvc.voices","List installed voice models and their file references","query",json!({}),vec![]),
-        capability("rvc.convert","Convert a local vocal recording with an installed RVC voice model. Returns a job ID; the completed job contains converted vocal audio.","job",convert,vec!["input","modelPath"]),
-        capability("audio.separate","Separate a local song with an installed separation model. Completed artifacts retain the model's actual stem labels.","job",separation,vec!["input","model"]),
-        capability("audio.mix","Mix local audio tracks with independent gain in dB and offset in milliseconds. Positive offsets delay a track; negative offsets trim its start.","job",mixing,vec!["tracks"]),
-    ],ui:Some(json!({"protocol":1,"entry":"index.html","adapter":"tauri-v2","windowCommands":{"tools_open":{"argument":"kind","labels":{"separate":crate::i18n::t("s.8fd038283b"),"train":crate::i18n::t("s.ba65bd5595"),"tts":crate::i18n::t("s.6f311c47fe")}},"tools_open_downloads":{"kind":"main","event":"open-download-models"},"tools_open_help":{"kind":"main","event":"open-help"},"tools_open_audio":{"kind":"main","event":"open-audio"}},"windows":[{"id":"main"}]}))}
+    let capabilities = vec![
+        capability(
+            "rvc.voices",
+            "List installed voice models and their file references",
+            "query",
+            json!({}),
+            vec![],
+        ),
+        capability(
+            "rvc.convert",
+            "Convert a local vocal recording with an installed RVC voice model. \
+             Returns a job ID; the completed job contains converted vocal audio.",
+            "job",
+            convert_input(),
+            vec!["input", "modelPath"],
+        ),
+        capability(
+            "audio.separate",
+            "Separate a local song with an installed separation model. \
+             Completed artifacts retain the model's actual stem labels.",
+            "job",
+            separation_input(),
+            vec!["input", "model"],
+        ),
+        capability(
+            "audio.mix",
+            "Mix local audio tracks with independent gain in dB and offset in milliseconds. \
+             Positive offsets delay a track; negative offsets trim its start.",
+            "job",
+            mixing_input(),
+            vec!["tracks"],
+        ),
+    ];
+    Manifest {
+        product_id: "com.turingmirror.rvcfabric".into(),
+        name: "RVC Fabric".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        protocol: PROTOCOL,
+        channel: "neptune".into(),
+        capabilities,
+        ui: Some(ui_manifest()),
+    }
 }
+
 impl Application for AudioApp {
     fn manifest(&self) -> Manifest {
         manifest()
     }
     fn status(&self) -> ApiResult {
-        Ok(
-            json!({"runtimeReady":paths::runtime_ready(&self.root),"engine":worker::status_for_ui(&self.root),"conversion":sts::status(&self.root),"separation":separate::status(&self.root),"audioToolsReady":fabric_audio::decode::AudioTools::at(&self.root).ready()}),
-        )
+        Ok(json!({
+            "runtimeReady": paths::runtime_ready(&self.root),
+            "engine": worker::status_for_ui(&self.root),
+            "conversion": sts::status(&self.root),
+            "separation": separate::status(&self.root),
+            "audioToolsReady": fabric_audio::decode::AudioTools::at(&self.root).ready(),
+        }))
     }
     fn resources(&self) -> ApiResult {
         let voices = voices::list_voices(&self.root);
@@ -92,7 +258,13 @@ impl Application for AudioApp {
         let mut resources = Vec::new();
         if let Some(rows) = voices["models"].as_array() {
             for row in rows {
-                resources.push(json!({"id":row["path"],"kind":"rvc.voice","name":row["name"],"value":row["path"],"metadata":row}));
+                resources.push(json!({
+                    "id": row["path"],
+                    "kind": "rvc.voice",
+                    "name": row["name"],
+                    "value": row["path"],
+                    "metadata": row,
+                }));
             }
         }
         if let Some(rows) = separation["models"].as_array() {
@@ -100,7 +272,14 @@ impl Application for AudioApp {
                 let path = row
                     .as_str()
                     .and_then(|name| resource_file(&separate::model_dir(&self.root), name));
-                resources.push(json!({"id":row,"kind":"separation.model","name":row,"value":row,"metadata":{"file":path,"config":path.as_ref().map(|p|p.with_extension("yaml"))}}));
+                let config = path.as_ref().map(|p| p.with_extension("yaml"));
+                resources.push(json!({
+                    "id": row,
+                    "kind": "separation.model",
+                    "name": row,
+                    "value": row,
+                    "metadata": { "file": path, "config": config },
+                }));
             }
         }
         Ok(json!({"voices":voices,"separation":separation,"resources":resources}))
@@ -143,7 +322,14 @@ impl Application for AudioApp {
         let mut listened = self.listened.lock().unwrap_or_else(|e| e.into_inner());
         if !listened.contains(event) {
             let name = event.to_string();
-            self.app.listen(event.to_string(),move |event| {let payload=serde_json::from_str::<Value>(event.payload()).unwrap_or(Value::Null);let _=events.send(json!({"jsonrpc":"2.0","method":"ui.event","params":{"event":name,"payload":payload}}));});
+            self.app.listen(event.to_string(), move |event| {
+                let payload = serde_json::from_str::<Value>(event.payload()).unwrap_or(Value::Null);
+                let _ = events.send(json!({
+                    "jsonrpc": "2.0",
+                    "method": "ui.event",
+                    "params": { "event": name, "payload": payload },
+                }));
+            });
             listened.insert(event.to_string());
         }
         Ok(json!({}))

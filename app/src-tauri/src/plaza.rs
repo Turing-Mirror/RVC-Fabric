@@ -36,8 +36,7 @@ pub const PLACEMENT_MODELS: &str = "models_page";
 pub const MAX_PINNED: usize = 5;
 
 const RELEASE_SITE: &str = "https://www.turingmirror.com/releases/rvc-fabric";
-const CNB_RAW_MAIN: &str =
-    "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main";
+const CNB_RAW_MAIN: &str = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main";
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct PlazaItem {
@@ -162,7 +161,11 @@ impl PlazaItem {
         };
         let kind = {
             let k = first(d, &["type", "kind"]).to_ascii_lowercase();
-            if k.is_empty() { "news".to_string() } else { k }
+            if k.is_empty() {
+                "news".to_string()
+            } else {
+                k
+            }
         };
 
         let mut placements: Vec<String> = match d.get("placements").or_else(|| d.get("placement")) {
@@ -181,7 +184,10 @@ impl PlazaItem {
         let priority = d
             .get("priority")
             .or_else(|| d.get("weight"))
-            .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+            .and_then(|v| {
+                v.as_i64()
+                    .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+            })
             .unwrap_or(0);
 
         let sponsor = first(d, &["sponsor", "advertiser"]);
@@ -198,7 +204,9 @@ impl PlazaItem {
         let dismissible = if on_models {
             true
         } else {
-            d.get("dismissible").and_then(|v| v.as_bool()).unwrap_or(false)
+            d.get("dismissible")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
         };
 
         let body = {
@@ -302,12 +310,10 @@ pub fn visible_items(
         .filter(|it| it.start.is_empty() || today >= it.start.as_str())
         .filter(|it| it.end.is_empty() || today <= it.end.as_str())
         .filter(|it| {
-            it.min_app_version.is_empty()
-                || compare_versions(app_version, &it.min_app_version) >= 0
+            it.min_app_version.is_empty() || compare_versions(app_version, &it.min_app_version) >= 0
         })
         .filter(|it| {
-            it.max_app_version.is_empty()
-                || compare_versions(app_version, &it.max_app_version) <= 0
+            it.max_app_version.is_empty() || compare_versions(app_version, &it.max_app_version) <= 0
         })
         .filter(|it| !(it.dismissible && dismissed.iter().any(|d| d == &it.id)))
         .cloned()
@@ -426,8 +432,15 @@ pub fn today_yymmdd() -> String {
 /// The website's `app.json` is the `app` section of the repo's `index.json`, so
 /// the CNB copy of `app.json` is `index.json` itself.
 fn release_feed_urls(file: &str) -> [String; 2] {
-    let cnb_file = if file == "app.json" { "index.json" } else { file };
-    [format!("{RELEASE_SITE}/{file}"), format!("{CNB_RAW_MAIN}/{cnb_file}")]
+    let cnb_file = if file == "app.json" {
+        "index.json"
+    } else {
+        file
+    };
+    [
+        format!("{RELEASE_SITE}/{file}"),
+        format!("{CNB_RAW_MAIN}/{cnb_file}"),
+    ]
 }
 
 fn fetch_first_json(
@@ -480,7 +493,10 @@ mod tests {
         let urls = release_feed_urls("app.json");
         assert_eq!(urls[0], format!("{RELEASE_SITE}/app.json"));
         assert_eq!(urls[1], format!("{CNB_RAW_MAIN}/index.json"));
-        assert_eq!(release_feed_urls("plaza.json")[1], format!("{CNB_RAW_MAIN}/plaza.json"));
+        assert_eq!(
+            release_feed_urls("plaza.json")[1],
+            format!("{CNB_RAW_MAIN}/plaza.json")
+        );
 
         let mut tried = Vec::new();
         let got = fetch_first_json(&urls, |url| {
@@ -552,7 +568,10 @@ mod tests {
         assert_eq!(resolve_image_url(&image), image);
         assert_eq!(resolve_image_url("images/a.webp"), image);
         assert_eq!(resolve_image_url("/images/a.webp"), image);
-        assert_eq!(resolve_image_url(&format!("{RELEASE_SITE}/other/a.webp")), "");
+        assert_eq!(
+            resolve_image_url(&format!("{RELEASE_SITE}/other/a.webp")),
+            ""
+        );
     }
 
     #[test]
@@ -615,8 +634,10 @@ mod tests {
         // 清单里标了七个置顶。置顶区一行放五张卡，第六张会换行，
         // 「置顶」就变成了第二个投放列表。多出来的照常出现在投放里。
         let rows: Vec<Value> = (0..7)
-            .map(|i| json!({"id": format!("p{i}"), "title": "t", "pinned": true,
-                            "priority": 100 - i}))
+            .map(|i| {
+                json!({"id": format!("p{i}"), "title": "t", "pinned": true,
+                            "priority": 100 - i})
+            })
             .collect();
         let items = parse_feed(&json!({ "items": rows }));
         let vis = visible_items(&items, PLACEMENT_PLAZA, "1.3.0", "260801", &[]);

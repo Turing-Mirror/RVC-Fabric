@@ -22,10 +22,18 @@ pub struct Evidence {
 
 impl Evidence {
     fn new(file: impl Into<String>, text: impl Into<String>) -> Self {
-        Self { file: file.into(), line: None, text: text.into() }
+        Self {
+            file: file.into(),
+            line: None,
+            text: text.into(),
+        }
     }
     fn at(file: impl Into<String>, line: u64, text: impl Into<String>) -> Self {
-        Self { file: file.into(), line: Some(line), text: text.into() }
+        Self {
+            file: file.into(),
+            line: Some(line),
+            text: text.into(),
+        }
     }
 }
 
@@ -140,7 +148,10 @@ fn chosen_model(cfg: &serde_json::Map<String, Value>) -> Vec<Finding> {
         code: "model.training_snapshot",
         level: ERROR,
         title: crate::i18n::te("s.chkSnapshotModel", &name),
-        evidence: vec![Evidence::new("configs/inuse/config.json", format!("pth_path = {path}"))],
+        evidence: vec![Evidence::new(
+            "configs/inuse/config.json",
+            format!("pth_path = {path}"),
+        )],
     }]
 }
 
@@ -243,7 +254,11 @@ fn train_experiments(root: &Path) -> Vec<Finding> {
             if n > 0 {
                 let mut ev = Vec::new();
                 if let Some((line, txt)) = first {
-                    ev.push(Evidence::at(format!("logs/{exp}/preprocess.log"), line, txt));
+                    ev.push(Evidence::at(
+                        format!("logs/{exp}/preprocess.log"),
+                        line,
+                        txt,
+                    ));
                 }
                 out.push(Finding {
                     code: "train.preprocess_failures",
@@ -282,7 +297,11 @@ fn pretrained(root: &Path) -> Vec<Finding> {
     let missing: Vec<String> = list
         .iter()
         .filter(|e| e.get("ready").and_then(|v| v.as_bool()) == Some(false))
-        .filter_map(|e| e.get("sample_rate").and_then(|v| v.as_str()).map(String::from))
+        .filter_map(|e| {
+            e.get("sample_rate")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+        })
         .collect();
     if missing.is_empty() || missing.len() == list.len() {
         // 一个都不缺，或者一个都没有 —— 后者是「还没装运行时」，不是这条规则的事。
@@ -374,7 +393,9 @@ mod tests {
     #[test]
     fn training_snapshots_are_told_apart_from_voice_models() {
         // 26.8.20 那位选中的那个。
-        assert!(looks_like_training_snapshot(r"D:\a\User_Data\models\G_35200\G_35200.pth"));
+        assert!(looks_like_training_snapshot(
+            r"D:\a\User_Data\models\G_35200\G_35200.pth"
+        ));
         assert!(looks_like_training_snapshot("D_2333.pth"));
         assert!(looks_like_training_snapshot("G_0.pth"));
         // 音色模型不能被误判 —— 误判一次就是「我的模型明明能用却被说成不对」。
@@ -388,11 +409,27 @@ mod tests {
     #[test]
     fn stage_counts_must_all_match_the_slices() {
         // 26.8.20 那位的真实数字。
-        assert!(stage_mismatch(StageCounts { slices: 3884, f0: 616, feature: 0 }));
-        assert!(stage_mismatch(StageCounts { slices: 100, f0: 100, feature: 99 }));
-        assert!(!stage_mismatch(StageCounts { slices: 100, f0: 100, feature: 100 }));
+        assert!(stage_mismatch(StageCounts {
+            slices: 3884,
+            f0: 616,
+            feature: 0
+        }));
+        assert!(stage_mismatch(StageCounts {
+            slices: 100,
+            f0: 100,
+            feature: 99
+        }));
+        assert!(!stage_mismatch(StageCounts {
+            slices: 100,
+            f0: 100,
+            feature: 100
+        }));
         // 还没预处理过的实验不该报 —— 那不是「半份产物」，是「还没开始」。
-        assert!(!stage_mismatch(StageCounts { slices: 0, f0: 0, feature: 0 }));
+        assert!(!stage_mismatch(StageCounts {
+            slices: 0,
+            f0: 0,
+            feature: 0
+        }));
     }
 
     #[test]
@@ -408,7 +445,9 @@ mod tests {
 
     #[test]
     fn only_the_tail_of_train_log_decides_the_oom_verdict() {
-        assert!(train_log_oom("Epoch 1\ntorch.cuda.OutOfMemoryError: CUDA out of memory\n").is_some());
+        assert!(
+            train_log_oom("Epoch 1\ntorch.cuda.OutOfMemoryError: CUDA out of memory\n").is_some()
+        );
         assert!(train_log_oom("Epoch 1\nEpoch 2\n").is_none());
         // 上一轮炸过、这一轮跑完了：调用方只喂尾巴，所以这里拿到的就是干净的尾巴。
         assert!(train_log_oom("====> Epoch: 500\n").is_none());
@@ -433,11 +472,29 @@ mod tests {
     #[test]
     fn findings_are_sorted_with_the_worst_first() {
         let mut v = vec![
-            Finding { code: "a", level: INFO, title: "i".into(), evidence: vec![] },
-            Finding { code: "b", level: ERROR, title: "e".into(), evidence: vec![] },
-            Finding { code: "c", level: WARN, title: "w".into(), evidence: vec![] },
+            Finding {
+                code: "a",
+                level: INFO,
+                title: "i".into(),
+                evidence: vec![],
+            },
+            Finding {
+                code: "b",
+                level: ERROR,
+                title: "e".into(),
+                evidence: vec![],
+            },
+            Finding {
+                code: "c",
+                level: WARN,
+                title: "w".into(),
+                evidence: vec![],
+            },
         ];
         v.sort_by_key(|f| rank(f.level));
-        assert_eq!(v.iter().map(|f| f.code).collect::<Vec<_>>(), ["b", "c", "a"]);
+        assert_eq!(
+            v.iter().map(|f| f.code).collect::<Vec<_>>(),
+            ["b", "c", "a"]
+        );
     }
 }

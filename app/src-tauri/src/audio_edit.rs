@@ -287,17 +287,17 @@ pub async fn audio_trim(
     end: f64,
 ) -> Result<String, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let dest = trim(&root, Path::new(&input), start, end)?;
-        let path = dest.to_string_lossy().into_owned();
-        crate::asset_scope::grant_file(&app, &path);
-        Ok(path)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            let dest = trim(&root, Path::new(&input), start, end)?;
+            let path = dest.to_string_lossy().into_owned();
+            crate::asset_scope::grant_file(&app, &path);
+            Ok(path)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_trim", error))
 }
 
@@ -311,17 +311,17 @@ pub async fn audio_cut(
     duration: f64,
 ) -> Result<String, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let dest = cut(&root, Path::new(&input), start, end, duration)?;
-        let path = dest.to_string_lossy().into_owned();
-        crate::asset_scope::grant_file(&app, &path);
-        Ok(path)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            let dest = cut(&root, Path::new(&input), start, end, duration)?;
+            let path = dest.to_string_lossy().into_owned();
+            crate::asset_scope::grant_file(&app, &path);
+            Ok(path)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_cut", error))
 }
 

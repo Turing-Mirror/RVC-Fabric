@@ -80,7 +80,9 @@ fn seek_penalty(volume: &str) -> bool {
         )
     };
     unsafe { CloseHandle(h) };
-    ok != 0 && got as usize >= std::mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() && out.IncursSeekPenalty != 0
+    ok != 0
+        && got as usize >= std::mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>()
+        && out.IncursSeekPenalty != 0
 }
 
 #[cfg(not(windows))]
@@ -94,7 +96,10 @@ mod tests {
 
     #[test]
     fn volume_is_the_drive_letter() {
-        assert_eq!(volume_of(Path::new(r"E:\RVC Fabric")).as_deref(), Some("E:"));
+        assert_eq!(
+            volume_of(Path::new(r"E:\RVC Fabric")).as_deref(),
+            Some("E:")
+        );
         assert_eq!(volume_of(Path::new(r"\\server\share\x")), None);
     }
 }

@@ -102,13 +102,11 @@ pub fn matches(e: &Entry, m: &Machine) -> bool {
         return false;
     }
     let a = &e.affects;
-    if !a.version_min.is_empty()
-        && crate::update::compare_versions(&m.version, &a.version_min) < 0
+    if !a.version_min.is_empty() && crate::update::compare_versions(&m.version, &a.version_min) < 0
     {
         return false;
     }
-    if !a.version_max.is_empty()
-        && crate::update::compare_versions(&m.version, &a.version_max) > 0
+    if !a.version_max.is_empty() && crate::update::compare_versions(&m.version, &a.version_max) > 0
     {
         return false;
     }
@@ -178,16 +176,21 @@ mod tests {
             // key 必须在语言包里真的存在，否则界面上会显示 key 本身。
             assert_ne!(crate::i18n::t(&e.title_key), e.title_key, "{} 缺标题", e.id);
             assert_ne!(crate::i18n::t(&e.body_key), e.body_key, "{} 缺正文", e.id);
-            assert!(matches!(e.level.as_str(), "error" | "warn" | "info"), "{}", e.id);
+            assert!(
+                matches!(e.level.as_str(), "error" | "warn" | "info"),
+                "{}",
+                e.id
+            );
         }
     }
 
     #[test]
     fn a_fixed_entry_never_shows_on_a_fixed_build() {
-        let e = entry(
-            r#"{"id":"x","title_key":"a","body_key":"b","fixed_in":"1.5.5"}"#,
-        );
-        let mut m = Machine { version: "1.5.4".into(), ..Default::default() };
+        let e = entry(r#"{"id":"x","title_key":"a","body_key":"b","fixed_in":"1.5.5"}"#);
+        let mut m = Machine {
+            version: "1.5.4".into(),
+            ..Default::default()
+        };
         assert!(matches(&e, &m), "还没修的版本要报");
         m.version = "1.5.5".into();
         assert!(!matches(&e, &m), "已修版本不能再报");
@@ -201,8 +204,16 @@ mod tests {
             r#"{"id":"x","title_key":"a","body_key":"b",
                 "affects":{"version_min":"1.5.0","version_max":"1.5.4"}}"#,
         );
-        for (v, want) in [("1.4.9", false), ("1.5.0", true), ("1.5.4", true), ("1.5.5", false)] {
-            let m = Machine { version: v.into(), ..Default::default() };
+        for (v, want) in [
+            ("1.4.9", false),
+            ("1.5.0", true),
+            ("1.5.4", true),
+            ("1.5.5", false),
+        ] {
+            let m = Machine {
+                version: v.into(),
+                ..Default::default()
+            };
             assert_eq!(matches(&e, &m), want, "{v}");
         }
     }
@@ -263,7 +274,13 @@ mod tests {
     #[test]
     fn an_entry_with_no_conditions_matches_everything() {
         let e = entry(r#"{"id":"x","title_key":"a","body_key":"b"}"#);
-        assert!(matches(&e, &Machine { version: "1.5.4".into(), ..Default::default() }));
+        assert!(matches(
+            &e,
+            &Machine {
+                version: "1.5.4".into(),
+                ..Default::default()
+            }
+        ));
     }
 
     /// Hit 要把 fixed_in 带出去 —— 界面上的「更新到 x.y.z」按钮靠它写版本号。

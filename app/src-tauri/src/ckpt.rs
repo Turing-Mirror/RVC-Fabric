@@ -216,7 +216,9 @@ fn run_inner(
         }
         emit(app, v);
     }
-    let st = child.wait().map_err(|e| crate::i18n::te("s.d21a4981b7", &(e)))?;
+    let st = child
+        .wait()
+        .map_err(|e| crate::i18n::te("s.d21a4981b7", &(e)))?;
     if let Some(e) = fail {
         return Err(e);
     }

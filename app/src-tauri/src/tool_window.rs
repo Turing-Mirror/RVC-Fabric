@@ -47,7 +47,9 @@ fn claim_open(label: &str) -> bool {
         // 上一次 panic 毒化了锁也不能因此开不出窗口：放行，最坏是回到旧行为。
         Err(poisoned) => poisoned.into_inner(),
     };
-    guard.get_or_insert_with(HashSet::new).insert(label.to_string())
+    guard
+        .get_or_insert_with(HashSet::new)
+        .insert(label.to_string())
 }
 
 /// 建完（成功或失败都要还）。
@@ -227,8 +229,7 @@ pub fn focus_main_audio(app: &AppHandle) -> Result<(), String> {
     let _ = main.unminimize();
     let _ = main.show();
     let _ = main.set_focus();
-    main.emit("open-audio", ())
-        .map_err(|e| e.to_string())?;
+    main.emit("open-audio", ()).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -255,7 +256,10 @@ pub fn open(app: &AppHandle, kind: &str) -> Result<(), String> {
     let mut builder = WebviewWindowBuilder::new(
         app,
         &label,
-        WebviewUrl::CustomProtocol(url.parse().map_err(|e| crate::i18n::te("s.c1c11dd8f6", &(e)))?),
+        WebviewUrl::CustomProtocol(
+            url.parse()
+                .map_err(|e| crate::i18n::te("s.c1c11dd8f6", &(e)))?,
+        ),
     )
     .title(sp.title)
     .inner_size(sp.w, sp.h)
@@ -282,9 +286,7 @@ pub fn open(app: &AppHandle, kind: &str) -> Result<(), String> {
             builder = builder.transparent(true);
         }
     }
-    let win = builder
-        .build()
-    .map_err(|e| {
+    let win = builder.build().map_err(|e| {
         release_open(&label);
         crate::i18n::te("s.79a71841b6", &(e))
     })?;
@@ -407,7 +409,10 @@ mod tests {
         assert_eq!(label_for("tts"), "tool-tts");
         assert!(url_for("tts").ends_with("#/tool/tts"));
         // 三个工具的 label 必须互不相同，否则第二个工具会「复用」第一个的窗口。
-        let labels: Vec<String> = ["separate", "train", "tts"].iter().map(|k| label_for(k)).collect();
+        let labels: Vec<String> = ["separate", "train", "tts"]
+            .iter()
+            .map(|k| label_for(k))
+            .collect();
         let mut uniq = labels.clone();
         uniq.sort();
         uniq.dedup();

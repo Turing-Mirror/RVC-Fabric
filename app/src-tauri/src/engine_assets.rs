@@ -19,8 +19,8 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
-use crate::{download, extract, paths};
 use crate::extra_assets::{check_cancel, DownloadGuard};
+use crate::{download, extract, paths};
 
 pub(crate) const CNB_REPO: &str = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases";
 
@@ -38,7 +38,9 @@ fn pack_lock() -> std::sync::MutexGuard<'static, ()> {
     PACK_LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn cancellable_pack_lock(cancel: &AtomicBool) -> Result<std::sync::MutexGuard<'static, ()>, String> {
+fn cancellable_pack_lock(
+    cancel: &AtomicBool,
+) -> Result<std::sync::MutexGuard<'static, ()>, String> {
     loop {
         check_cancel(cancel)?;
         match PACK_LOCK.try_lock() {
@@ -84,8 +86,7 @@ fn catalog_size_for(root: &Path, cache_name: &str) -> u64 {
 // engine-core
 // ---------------------------------------------------------------------------
 
-const ENGINE_CORE_SHA: &str =
-    "ecb3231c7d26ad553e902ac24d40daf3d3fbe5786a7d8e78af8038fc389cab47";
+const ENGINE_CORE_SHA: &str = "ecb3231c7d26ad553e902ac24d40daf3d3fbe5786a7d8e78af8038fc389cab47";
 const ENGINE_CORE_NAME: &str = "engine-core-260722.zip";
 
 /// (relative path, minimum plausible size) — a truncated download must not
@@ -102,11 +103,20 @@ fn engine_core_files() -> Vec<(&'static str, u64)> {
 
 /// 核心输出、旧包的包裹目录以及下载缓存。共享目录本身不互斥。
 pub(crate) fn engine_core_write_paths(root: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<_> = engine_core_files().into_iter().flat_map(|(rel, _)| {
-        [root.join(rel), root.join("engine-core").join(rel), root.join("engine_core").join(rel)]
-    }).collect();
+    let mut files: Vec<_> = engine_core_files()
+        .into_iter()
+        .flat_map(|(rel, _)| {
+            [
+                root.join(rel),
+                root.join("engine-core").join(rel),
+                root.join("engine_core").join(rel),
+            ]
+        })
+        .collect();
     let cache = paths::update_cache(root);
-    files.extend(["", ".part", ".part.src"].map(|suffix| cache.join(format!("{ENGINE_CORE_NAME}{suffix}"))));
+    files.extend(
+        ["", ".part", ".part.src"].map(|suffix| cache.join(format!("{ENGINE_CORE_NAME}{suffix}"))),
+    );
     files
 }
 
@@ -132,8 +142,7 @@ pub fn engine_core_ready(root: &Path) -> bool {
 // audio-tools
 // ---------------------------------------------------------------------------
 
-const AUDIO_TOOLS_SHA: &str =
-    "cb64b8af7d50c8198cdf8a0adb023ab12e36fddbfd9d5d4b3fbe8ae007bfb1dc";
+const AUDIO_TOOLS_SHA: &str = "cb64b8af7d50c8198cdf8a0adb023ab12e36fddbfd9d5d4b3fbe8ae007bfb1dc";
 const AUDIO_TOOLS_NAME: &str = "audio-tools-261017.zip";
 /// Shown in the download prompt before the request starts.
 pub const AUDIO_TOOLS_SIZE: u64 = 70_906_118;
@@ -153,7 +162,15 @@ pub fn ensure_audio_tools(
     if audio_tools_ready(root) {
         return Ok(());
     }
-    fetch_and_extract(AUDIO_TOOLS_NAME, AUDIO_TOOLS_SHA, root, root, cancel, progress, None)?;
+    fetch_and_extract(
+        AUDIO_TOOLS_NAME,
+        AUDIO_TOOLS_SHA,
+        root,
+        root,
+        cancel,
+        progress,
+        None,
+    )?;
     if !audio_tools_ready(root) {
         hoist_nested(root, "audio-tools");
     }
@@ -168,8 +185,7 @@ pub fn ensure_audio_tools(
 // VB-Cable
 // ---------------------------------------------------------------------------
 
-const VBCABLE_SHA: &str =
-    "0518435a76264856e4e2733ac22143ff16595c763cbf58106ed04d6895c6ddf5";
+const VBCABLE_SHA: &str = "0518435a76264856e4e2733ac22143ff16595c763cbf58106ed04d6895c6ddf5";
 const VBCABLE_NAME: &str = "vbcable-setup.zip";
 
 pub fn vbcable_dir(root: &Path) -> PathBuf {
@@ -198,7 +214,9 @@ fn find_vbcable_setup(dir: &Path) -> Option<PathBuf> {
         .ok()?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| {
-            p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("exe"))
+            p.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.eq_ignore_ascii_case("exe"))
                 == Some(true)
                 && p.file_name()
                     .and_then(|n| n.to_str())
@@ -215,14 +233,13 @@ fn has_driver_files(dir: &Path) -> bool {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return false;
     };
-    rd.filter_map(|e| e.ok())
-        .any(|e| {
-            e.path()
-                .extension()
-                .and_then(|x| x.to_str())
-                .map(|x| x.eq_ignore_ascii_case("inf") || x.eq_ignore_ascii_case("sys"))
-                == Some(true)
-        })
+    rd.filter_map(|e| e.ok()).any(|e| {
+        e.path()
+            .extension()
+            .and_then(|x| x.to_str())
+            .map(|x| x.eq_ignore_ascii_case("inf") || x.eq_ignore_ascii_case("sys"))
+            == Some(true)
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -336,7 +353,11 @@ fn fetch_and_extract(
     if !cached_ok {
         // Passing progress through is what keeps the first-run gate honest:
         // without it the bar sits still while the NIC is busy for minutes.
-        let mut urls = if cache_name == AUDIO_TOOLS_NAME { Vec::new() } else { lfs_urls(root, sha) };
+        let mut urls = if cache_name == AUDIO_TOOLS_NAME {
+            Vec::new()
+        } else {
+            lfs_urls(root, sha)
+        };
         if let Some((tag, file)) = release_ref(cache_name) {
             urls.extend(release_urls(root, tag, file));
         }
@@ -347,7 +368,11 @@ fn fetch_and_extract(
                 root: Some(root.to_path_buf()),
                 dest: archive.clone(),
                 expected_sha256: sha.to_string(),
-                size_hint: if cache_name == AUDIO_TOOLS_NAME { AUDIO_TOOLS_SIZE } else { catalog_size_for(root, cache_name) },
+                size_hint: if cache_name == AUDIO_TOOLS_NAME {
+                    AUDIO_TOOLS_SIZE
+                } else {
+                    catalog_size_for(root, cache_name)
+                },
                 connections: None,
                 kind: download::DownloadKind::Dependency,
             },
@@ -380,7 +405,9 @@ fn archive_write_paths(archive: &Path, root: &Path) -> Result<Vec<PathBuf>, Stri
         if entry.is_dir() || entry.name().replace('\\', "/").ends_with('/') {
             continue;
         }
-        let rel = entry.enclosed_name().ok_or_else(|| crate::i18n::te("s.4a02ebe151", &entry.name()))?;
+        let rel = entry
+            .enclosed_name()
+            .ok_or_else(|| crate::i18n::te("s.4a02ebe151", &entry.name()))?;
         files.push(root.join(rel));
     }
     Ok(files)
@@ -392,7 +419,9 @@ fn hoist_engine_core(root: &Path, name: &str, cancel: &AtomicBool) -> Result<(),
     for (rel, _) in engine_core_files() {
         check_cancel(cancel)?;
         let from = nested.join(rel);
-        if !from.is_file() { continue; }
+        if !from.is_file() {
+            continue;
+        }
         let to = root.join(rel);
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -403,7 +432,9 @@ fn hoist_engine_core(root: &Path, name: &str, cancel: &AtomicBool) -> Result<(),
         std::fs::rename(&from, &to).map_err(|e| crate::i18n::t2("s.538ff61331", &rel, &e))?;
         let mut parent = from.parent();
         while let Some(dir) = parent.filter(|p| p.starts_with(&nested)) {
-            if std::fs::remove_dir(dir).is_err() { break; }
+            if std::fs::remove_dir(dir).is_err() {
+                break;
+            }
             parent = dir.parent();
         }
     }
@@ -458,7 +489,15 @@ pub(crate) fn ensure_engine_core(
     if engine_core_ready(root) {
         return Ok(());
     }
-    fetch_and_extract(ENGINE_CORE_NAME, ENGINE_CORE_SHA, root, root, cancel.clone(), progress, Some(reservation))?;
+    fetch_and_extract(
+        ENGINE_CORE_NAME,
+        ENGINE_CORE_SHA,
+        root,
+        root,
+        cancel.clone(),
+        progress,
+        Some(reservation),
+    )?;
     if !engine_core_ready(root) {
         // Same guard: a single top-level folder in the zip would put
         // assets/ and ffmpeg.exe one level too deep.
@@ -471,7 +510,10 @@ pub(crate) fn ensure_engine_core(
     if missing.is_empty() {
         Ok(())
     } else {
-        Err(crate::i18n::te("s.f36aff2870", &crate::i18n::join_list(&missing)))
+        Err(crate::i18n::te(
+            "s.f36aff2870",
+            &crate::i18n::join_list(&missing),
+        ))
     }
 }
 
@@ -489,7 +531,15 @@ pub fn ensure_vbcable_pack(
         return Ok(());
     }
     let dir = vbcable_dir(root);
-    fetch_and_extract(VBCABLE_NAME, VBCABLE_SHA, &dir, root, cancel, progress, None)?;
+    fetch_and_extract(
+        VBCABLE_NAME,
+        VBCABLE_SHA,
+        &dir,
+        root,
+        cancel,
+        progress,
+        None,
+    )?;
     if !vbcable_pack_ready(root) {
         // Some builds of the pack have a single top-level VBCABLE/ folder.
         hoist_nested(&dir, "VBCABLE");
@@ -555,11 +605,7 @@ fn pick_setup_dir(root: &Path, prefer_system: bool) -> Result<(PathBuf, PathBuf)
 fn run_vbcable_setup(setup: &Path, dir: &Path, uninstall: bool) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
-    let args = if uninstall {
-        "'-u','-h'"
-    } else {
-        "'-i','-h'"
-    };
+    let args = if uninstall { "'-u','-h'" } else { "'-i','-h'" };
     let fail_key = if uninstall {
         "s.vbcableUninstallFailedCode"
     } else {
@@ -602,12 +648,19 @@ fn run_vbcable_setup(setup: &Path, dir: &Path, uninstall: bool) -> Result<(), St
 /// 安装程序失败时带上退出码与程序路径，诊断按「虚拟声卡」归类，而不是笼统的
 /// 「运行环境补全」。VB-Audio 没有公开退出码的含义，这里只如实记录。
 fn vbcable_failure(setup: &Path, uninstall: bool, code: Option<i32>, fail_key: &str) -> String {
-    let mut e = fabric_diagnostics::Evidence::new(fabric_diagnostics::Feature::Provision, crate::diagnostics::error_id());
+    let mut e = fabric_diagnostics::Evidence::new(
+        fabric_diagnostics::Feature::Provision,
+        crate::diagnostics::error_id(),
+    );
     e.stage = Some("vbcable".into());
     e.source_code = Some(fail_key.into());
     e.exit_code = code;
     e.text = match code {
-        Some(c) => format!("VB-Cable setup ({}) exited with code {c} (0x{:08X})", if uninstall { "-u -h" } else { "-i -h" }, c as u32),
+        Some(c) => format!(
+            "VB-Cable setup ({}) exited with code {c} (0x{:08X})",
+            if uninstall { "-u -h" } else { "-i -h" },
+            c as u32
+        ),
         None => "VB-Cable setup ended without an exit code".into(),
     };
     e.context.executable = Some(setup.to_string_lossy().into_owned());
@@ -668,9 +721,18 @@ mod tests {
         std::fs::write(extra.join("model.ckpt"), b"installed").unwrap();
         std::fs::write(extra.join("model.ckpt.part.part"), b"downloading").unwrap();
         hoist_engine_core(&root, "engine-core", &AtomicBool::new(false)).unwrap();
-        assert_eq!(std::fs::read(root.join("assets/rmvpe/rmvpe.pt")).unwrap(), b"core");
-        assert_eq!(std::fs::read(extra.join("model.ckpt")).unwrap(), b"installed");
-        assert_eq!(std::fs::read(extra.join("model.ckpt.part.part")).unwrap(), b"downloading");
+        assert_eq!(
+            std::fs::read(root.join("assets/rmvpe/rmvpe.pt")).unwrap(),
+            b"core"
+        );
+        assert_eq!(
+            std::fs::read(extra.join("model.ckpt")).unwrap(),
+            b"installed"
+        );
+        assert_eq!(
+            std::fs::read(extra.join("model.ckpt.part.part")).unwrap(),
+            b"downloading"
+        );
         assert!(!root.join("engine-core").exists());
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -682,7 +744,11 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let archive = root.join("core.zip");
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
-        zip.start_file("assets/pymss/unexpected.ckpt", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.start_file(
+            "assets/pymss/unexpected.ckpt",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
         zip.write_all(b"core member").unwrap();
         zip.finish().unwrap();
         let paths = archive_write_paths(&archive, &root).unwrap();
@@ -695,11 +761,32 @@ mod tests {
         let cache = paths::update_cache(&root);
         std::fs::create_dir_all(&cache).unwrap();
         std::fs::copy(&archive, cache.join("test-core.zip")).unwrap();
-        assert!(fetch_and_extract("test-core.zip", &sha, &root, &root, core.cancel.clone(), None, Some(&core)).is_err());
+        assert!(fetch_and_extract(
+            "test-core.zip",
+            &sha,
+            &root,
+            &root,
+            core.cancel.clone(),
+            None,
+            Some(&core)
+        )
+        .is_err());
         assert!(!root.join("assets/pymss/unexpected.ckpt").exists());
         drop(extra);
-        fetch_and_extract("test-core.zip", &sha, &root, &root, core.cancel.clone(), None, Some(&core)).unwrap();
-        assert_eq!(std::fs::read(root.join("assets/pymss/unexpected.ckpt")).unwrap(), b"core member");
+        fetch_and_extract(
+            "test-core.zip",
+            &sha,
+            &root,
+            &root,
+            core.cancel.clone(),
+            None,
+            Some(&core),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(root.join("assets/pymss/unexpected.ckpt")).unwrap(),
+            b"core member"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -707,14 +794,25 @@ mod tests {
     fn cancellation_is_observed_before_waiting_for_the_pack_lock() {
         let _lang = crate::i18n::testing::pin("zh-CN");
         let _held = pack_lock();
-        assert_eq!(cancellable_pack_lock(&AtomicBool::new(true)).err(), Some(crate::i18n::t("s.a5ffdc95ee")));
+        assert_eq!(
+            cancellable_pack_lock(&AtomicBool::new(true)).err(),
+            Some(crate::i18n::t("s.a5ffdc95ee"))
+        );
     }
 
     #[test]
     fn cancelled_cached_pack_does_not_start_extraction() {
         let _lang = crate::i18n::testing::pin("zh-CN");
         let root = crate::testutil::scratch("core-cancel-before-extract");
-        let result = fetch_and_extract(ENGINE_CORE_NAME, ENGINE_CORE_SHA, &root, &root, Arc::new(AtomicBool::new(true)), None, None);
+        let result = fetch_and_extract(
+            ENGINE_CORE_NAME,
+            ENGINE_CORE_SHA,
+            &root,
+            &root,
+            Arc::new(AtomicBool::new(true)),
+            None,
+            None,
+        );
         assert_eq!(result, Err(crate::i18n::t("s.a5ffdc95ee")));
         assert!(!root.exists());
     }
@@ -731,7 +829,10 @@ mod tests {
             r#"{"engine_core":{"name":"engine-core-260722.zip","size_bytes":753796337}}"#,
         )
         .unwrap();
-        assert_eq!(catalog_size_for(&root, "engine-core-260722.zip"), 753_796_337);
+        assert_eq!(
+            catalog_size_for(&root, "engine-core-260722.zip"),
+            753_796_337
+        );
         assert_eq!(catalog_size_for(&root, "not-in-catalog.zip"), 0);
         assert_eq!(assets_status(&root)["engine_core_size_bytes"], 753_796_337);
         let _ = std::fs::remove_dir_all(&root);
@@ -768,9 +869,15 @@ mod tests {
         std::fs::write(nested.join("VBCABLE_Setup_x64.exe"), b"x".repeat(60_000)).unwrap();
         std::fs::write(nested.join("vbcable.inf"), b"inf").unwrap();
 
-        assert!(find_vbcable_setup(&base).is_none(), "before hoist: nothing at top");
+        assert!(
+            find_vbcable_setup(&base).is_none(),
+            "before hoist: nothing at top"
+        );
         hoist_nested(&base, "VBCABLE");
-        assert!(find_vbcable_setup(&base).is_some(), "after hoist: setup found");
+        assert!(
+            find_vbcable_setup(&base).is_some(),
+            "after hoist: setup found"
+        );
         assert!(has_driver_files(&base), "after hoist: inf found");
         assert!(!nested.exists(), "nested dir removed");
         let _ = std::fs::remove_dir_all(&base);
@@ -815,7 +922,11 @@ mod tests {
         let u = release_urls(&root, "vcredist", "vcredist-x64.zip");
         assert_eq!(u.len(), 2, "{u:?}");
         assert!(u[0].starts_with(CNB_REPO), "官方仓库必须还是第一个");
-        assert!(u[0].ends_with("/-/releases/download/vcredist/vcredist-x64.zip"), "{}", u[0]);
+        assert!(
+            u[0].ends_with("/-/releases/download/vcredist/vcredist-x64.zip"),
+            "{}",
+            u[0]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -865,6 +976,9 @@ mod tests {
                 failures.push(key);
             }
         }
-        assert!(failures.is_empty(), "ModelScope is not first for: {failures:?}");
+        assert!(
+            failures.is_empty(),
+            "ModelScope is not first for: {failures:?}"
+        );
     }
 }

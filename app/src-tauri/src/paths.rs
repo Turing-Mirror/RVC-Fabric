@@ -252,9 +252,7 @@ pub fn development_package_meta_path(root: &Path) -> Option<PathBuf> {
         return None;
     }
     let src_tauri = target.parent()?;
-    if src_tauri.file_name()?.to_str()? != "src-tauri"
-        || !src_tauri.join("Cargo.toml").is_file()
-    {
+    if src_tauri.file_name()?.to_str()? != "src-tauri" || !src_tauri.join("Cargo.toml").is_file() {
         return None;
     }
     let app = src_tauri.parent()?;
@@ -378,7 +376,8 @@ fn clean_temps_impl(root: &Path, clear_downloads: bool) -> CleanStats {
         if lower.ends_with(".part.src") {
             return !recently_modified(path) && !path.with_extension("").exists();
         }
-        if lower.ends_with(".part") && path.with_extension("part.src").is_file() && !clear_downloads {
+        if lower.ends_with(".part") && path.with_extension("part.src").is_file() && !clear_downloads
+        {
             return false;
         }
         (lower.ends_with(".part")
@@ -388,7 +387,12 @@ fn clean_temps_impl(root: &Path, clear_downloads: bool) -> CleanStats {
             || lower.ends_with(".crdownload"))
             && !recently_modified(path)
     }));
-    for sub in ["gui_stage", "frontend_stage", "runtime_install", "runtime_extract"] {
+    for sub in [
+        "gui_stage",
+        "frontend_stage",
+        "runtime_install",
+        "runtime_extract",
+    ] {
         if installing && sub.starts_with("runtime_") {
             continue;
         }
@@ -604,7 +608,8 @@ pub fn clear_user_cache(root: &Path) -> CleanStats {
 
 /// 存储页上可以按类别勾选清理的几类。每类只删可再生、或用户已明确不要的东西；
 /// 训练实验的中间产物另走 `train::cleanup_apply`，逐个实验勾选。
-pub const STORAGE_CLEAN_KINDS: [&str; 5] = ["temp", "app_logs", "diagnostics", "perf_reports", "trash"];
+pub const STORAGE_CLEAN_KINDS: [&str; 5] =
+    ["temp", "app_logs", "diagnostics", "perf_reports", "trash"];
 
 /// 每一类对应的目录。大小按目录算，清理后重新量一遍得出释放了多少。
 fn storage_clean_dirs(root: &Path, kind: &str) -> Vec<PathBuf> {
@@ -626,10 +631,16 @@ fn storage_clean_dirs(root: &Path, kind: &str) -> Vec<PathBuf> {
 /// - perf_reports：性能报告整批删掉。
 /// - trash：清空音色回收站，已删的音色从此不能恢复。
 pub fn storage_clean(root: &Path, kinds: &[String]) -> Result<CleanStats, String> {
-    if let Some(bad) = kinds.iter().find(|k| !STORAGE_CLEAN_KINDS.contains(&k.as_str())) {
+    if let Some(bad) = kinds
+        .iter()
+        .find(|k| !STORAGE_CLEAN_KINDS.contains(&k.as_str()))
+    {
         return Err(format!("unknown storage kind: {bad}"));
     }
-    let dirs: Vec<PathBuf> = kinds.iter().flat_map(|k| storage_clean_dirs(root, k)).collect();
+    let dirs: Vec<PathBuf> = kinds
+        .iter()
+        .flat_map(|k| storage_clean_dirs(root, k))
+        .collect();
     let before: u64 = dirs.iter().map(|d| dir_size_best_effort(d)).sum();
     let mut stats = CleanStats::default();
     for k in kinds {
@@ -639,11 +650,17 @@ pub fn storage_clean(root: &Path, kinds: &[String]) -> Result<CleanStats, String
                 stats.merge(clear_log_files(&logs_dir(root)));
                 let _ = fs_create_all(&logs_dir(root));
             }
-            "diagnostics" => stats.merge(remove_matching_files(&user_data(root).join("diagnostics"), |name, _| {
-                let lower = name.to_ascii_lowercase();
-                lower.ends_with(".zip") || lower.ends_with(".tmp")
-            })),
-            "perf_reports" => stats.merge(wipe_dir_contents(&user_data(root).join("perf_reports"), true)),
+            "diagnostics" => stats.merge(remove_matching_files(
+                &user_data(root).join("diagnostics"),
+                |name, _| {
+                    let lower = name.to_ascii_lowercase();
+                    lower.ends_with(".zip") || lower.ends_with(".tmp")
+                },
+            )),
+            "perf_reports" => stats.merge(wipe_dir_contents(
+                &user_data(root).join("perf_reports"),
+                true,
+            )),
             "trash" => stats.merge(wipe_dir_contents(&crate::voices::trash_dir(root), true)),
             _ => {}
         }
@@ -779,20 +796,33 @@ mod cache_clear_tests {
         std::fs::create_dir_all(ud.join("models").join("Anon")).unwrap();
         std::fs::write(ud.join("logs").join("shell.log"), b"log").unwrap();
         std::fs::write(ud.join("perf_reports").join("r.json"), vec![0u8; 2048]).unwrap();
-        std::fs::write(ud.join("trash").join("20260801_120000_old").join("a.pth"), b"pth").unwrap();
+        std::fs::write(
+            ud.join("trash").join("20260801_120000_old").join("a.pth"),
+            b"pth",
+        )
+        .unwrap();
         std::fs::write(ud.join("models").join("Anon").join("a.pth"), b"pth").unwrap();
 
         let stats = storage_clean(&td, &["perf_reports".to_string()]).unwrap();
         assert!(stats.freed_bytes >= 2048);
         assert!(!ud.join("perf_reports").join("r.json").exists());
         assert!(ud.join("perf_reports").is_dir(), "folder is recreated");
-        assert!(ud.join("logs").join("shell.log").exists(), "logs untouched when not picked");
-        assert!(ud.join("trash").join("20260801_120000_old").exists(), "trash untouched when not picked");
+        assert!(
+            ud.join("logs").join("shell.log").exists(),
+            "logs untouched when not picked"
+        );
+        assert!(
+            ud.join("trash").join("20260801_120000_old").exists(),
+            "trash untouched when not picked"
+        );
 
         storage_clean(&td, &["trash".to_string(), "app_logs".to_string()]).unwrap();
         assert!(!ud.join("trash").join("20260801_120000_old").exists());
         assert!(!ud.join("logs").join("shell.log").exists());
-        assert!(ud.join("models").join("Anon").join("a.pth").exists(), "models never touched");
+        assert!(
+            ud.join("models").join("Anon").join("a.pth").exists(),
+            "models never touched"
+        );
         let _ = std::fs::remove_dir_all(&td);
     }
 
@@ -805,7 +835,10 @@ mod cache_clear_tests {
         std::fs::write(reports.join("r.json"), b"x").unwrap();
         let err = storage_clean(&td, &["perf_reports".to_string(), "models".to_string()]);
         assert!(err.is_err());
-        assert!(reports.join("r.json").exists(), "nothing deleted when one kind is unknown");
+        assert!(
+            reports.join("r.json").exists(),
+            "nothing deleted when one kind is unknown"
+        );
         let _ = std::fs::remove_dir_all(&td);
     }
 
@@ -822,18 +855,26 @@ mod cache_clear_tests {
 
         clean_temps(&td);
         assert!(part.exists(), "freshly written .part must survive cleanup");
-        std::fs::write(part.with_extension("part.src"), b"https://example.com/archive").unwrap();
+        std::fs::write(
+            part.with_extension("part.src"),
+            b"https://example.com/archive",
+        )
+        .unwrap();
         std::fs::OpenOptions::new()
             .write(true)
             .open(&part)
             .unwrap()
-            .set_times(std::fs::FileTimes::new().set_modified(
-                std::time::SystemTime::now() - std::time::Duration::from_secs(7200),
-            ))
+            .set_times(
+                std::fs::FileTimes::new().set_modified(
+                    std::time::SystemTime::now() - std::time::Duration::from_secs(7200),
+                ),
+            )
             .unwrap();
         clean_temps(&td);
-        assert!(part.exists(), "a tagged partial must survive even after a long pause");
-
+        assert!(
+            part.exists(),
+            "a tagged partial must survive even after a long pause"
+        );
 
         // Runtime 还没就绪时，update_cache/runtime 里下完待解压的 tar 也得留。
         let rt_cache = cache.join("runtime");
@@ -863,7 +904,10 @@ mod cache_clear_tests {
         .unwrap();
         assert!(runtime_ready(&td), "fixture must look installed");
         clean_temps(&td);
-        assert!(tar.exists(), "another installed runtime must not clear the archive");
+        assert!(
+            tar.exists(),
+            "another installed runtime must not clear the archive"
+        );
         // 活跃半截的保护与引擎是否装好无关。
         assert!(part.exists());
         let _ = std::fs::remove_dir_all(&td);

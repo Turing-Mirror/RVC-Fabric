@@ -116,7 +116,9 @@ fn only_wav(dir: &Path) -> Option<PathBuf> {
     let mut found: Option<PathBuf> = None;
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
-        if p.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("wav"))
+        if p.extension()
+            .and_then(|x| x.to_str())
+            .map(|x| x.eq_ignore_ascii_case("wav"))
             != Some(true)
         {
             continue;
@@ -213,14 +215,37 @@ pub fn has_any_recording(root: &Path) -> bool {
 ///
 /// 转换走 `sts::run`（静音模式）：实时 worker 在跑就借它常驻的模型，
 /// 不在就用冷路径的常驻进程。三种语言只付一次冷启动。
-fn convert_all(app: &AppHandle, root: &Path, cfg: &serde_json::Map<String, Value>) -> (Vec<(String, PathBuf)>, Vec<Value>) {
-    let pth = cfg.get("pth_path").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+fn convert_all(
+    app: &AppHandle,
+    root: &Path,
+    cfg: &serde_json::Map<String, Value>,
+) -> (Vec<(String, PathBuf)>, Vec<Value>) {
+    let pth = cfg
+        .get("pth_path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if pth.is_empty() || !Path::new(&pth).is_file() {
         crate::logging::shell_log!("咨询包：没有选音色，跳过变声样本");
-        return (Vec::new(), LANGS.iter().filter(|l| only_wav(&raw_dir(root, l)).is_some()).map(|l| json!({"language": l, "error": "model_not_selected"})).collect());
+        return (
+            Vec::new(),
+            LANGS
+                .iter()
+                .filter(|l| only_wav(&raw_dir(root, l)).is_some())
+                .map(|l| json!({"language": l, "error": "model_not_selected"}))
+                .collect(),
+        );
     }
-    let index = cfg.get("index_path").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let index_rate = cfg.get("index_rate").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let index = cfg
+        .get("index_path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let index_rate = cfg
+        .get("index_rate")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
     let pitch = cfg.get("pitch").and_then(|v| v.as_f64()).unwrap_or(0.0) as i32;
     let f0method = cfg
         .get("f0method")
@@ -247,8 +272,16 @@ fn convert_all(app: &AppHandle, root: &Path, cfg: &serde_json::Map<String, Value
             // 用户点的是「申请专业优化」，不是「语音转换」。
             // 不静音的话那一页会显示一个他没启动过的任务。
             quiet: true,
-            rms_mix_rate: cfg.get("rms_mix_rate").and_then(|v| v.as_f64()).unwrap_or(0.25).clamp(0.0, 1.0),
-            protect: cfg.get("protect").and_then(|v| v.as_f64()).unwrap_or(0.33).clamp(0.0, 0.5),
+            rms_mix_rate: cfg
+                .get("rms_mix_rate")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.25)
+                .clamp(0.0, 1.0),
+            protect: cfg
+                .get("protect")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.33)
+                .clamp(0.0, 0.5),
             ..Default::default()
         };
         let res = crate::sts::run(
@@ -283,7 +316,7 @@ fn convert_all(app: &AppHandle, root: &Path, cfg: &serde_json::Map<String, Value
             Err(e) => {
                 crate::logging::shell_log!("咨询包：{lang} 变声样本失败：{e}");
                 failures.push(json!({"language": lang, "error": e}));
-            },
+            }
         }
     }
     (out, failures)
@@ -344,29 +377,42 @@ pub fn build(app: &AppHandle, root: &Path, note: &str) -> Result<(PathBuf, usize
         },
         "script": script(),
     });
-    zip.start_file("consult.json", opts).map_err(|e| e.to_string())?;
-    zip.write_all(serde_json::to_string_pretty(&meta).unwrap_or_default().as_bytes())
+    zip.start_file("consult.json", opts)
         .map_err(|e| e.to_string())?;
+    zip.write_all(
+        serde_json::to_string_pretty(&meta)
+            .unwrap_or_default()
+            .as_bytes(),
+    )
+    .map_err(|e| e.to_string())?;
 
     // 原声。
     for lang in LANGS {
         if let Some(p) = only_wav(&raw_dir(root, lang)) {
-            let mut source = std::fs::File::open(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-            zip.start_file(format!("raw/{lang}.wav"), opts).map_err(|e| e.to_string())?;
+            let mut source =
+                std::fs::File::open(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            zip.start_file(format!("raw/{lang}.wav"), opts)
+                .map_err(|e| e.to_string())?;
             std::io::copy(&mut source, &mut zip).map_err(|e| e.to_string())?;
         }
     }
     // 用当前参数转过的同一段。
     for (lang, p) in &converted {
         let mut source = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
-        zip.start_file(format!("converted/{lang}.wav"), opts).map_err(|e| e.to_string())?;
+        zip.start_file(format!("converted/{lang}.wav"), opts)
+            .map_err(|e| e.to_string())?;
         std::io::copy(&mut source, &mut zip).map_err(|e| e.to_string())?;
     }
     // 这台机器跑得动什么。
     for p in perf_reports(root) {
-        let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = p
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         if let Ok(text) = std::fs::read_to_string(&p) {
-            zip.start_file(format!("perf/{name}"), opts).map_err(|e| e.to_string())?;
+            zip.start_file(format!("perf/{name}"), opts)
+                .map_err(|e| e.to_string())?;
             zip.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
         }
     }
@@ -378,8 +424,13 @@ pub fn build(app: &AppHandle, root: &Path, note: &str) -> Result<(PathBuf, usize
             let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("");
             if ext == "json" || ext == "tmvp" {
                 if let Ok(text) = std::fs::read_to_string(&p) {
-                    let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-                    zip.start_file(format!("voice/{name}"), opts).map_err(|e| e.to_string())?;
+                    let name = p
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
+                    zip.start_file(format!("voice/{name}"), opts)
+                        .map_err(|e| e.to_string())?;
                     zip.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
                 }
             }

@@ -216,8 +216,15 @@ impl<'a> Package<'a> {
         let descriptor: Value = serde_json::from_str(&body).unwrap_or_default();
         if !status.is_success() {
             let message = descriptor["error"]["message"].as_str().unwrap_or_default();
-            crate::logging::shell_log!(format!("community download {}: HTTP {status} {message}", self.file_id));
-            return Err(if message.is_empty() { refresh_required() } else { message.to_owned() });
+            crate::logging::shell_log!(format!(
+                "community download {}: HTTP {status} {message}",
+                self.file_id
+            ));
+            return Err(if message.is_empty() {
+                refresh_required()
+            } else {
+                message.to_owned()
+            });
         }
         self.verified_url(&descriptor, &api)
     }

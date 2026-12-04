@@ -83,7 +83,11 @@ pub fn test(app: &AppHandle, root: &Path) -> Result<Value, String> {
         *g = true;
     }
     cancel_flag().store(false, Ordering::SeqCst);
-    let log = crate::logging::begin_run(root, crate::logging::CH_STS, &json!({"operation":"mic_test"}));
+    let log = crate::logging::begin_run(
+        root,
+        crate::logging::CH_STS,
+        &json!({"operation":"mic_test"}),
+    );
     let slice = crate::diagnostics::LogSlice::start(&log);
     let out = test_inner(app, root, &log)
         .map_err(|error| slice.finish(fabric_diagnostics::Feature::Recording, error));
@@ -170,7 +174,13 @@ fn test_inner(app: &AppHandle, root: &Path, log: &Path) -> Result<Value, String>
         }
     };
 
-    emit(app, "start", None, Some(0.0), &crate::i18n::t("s.micTestOpening"));
+    emit(
+        app,
+        "start",
+        None,
+        Some(0.0),
+        &crate::i18n::t("s.micTestOpening"),
+    );
 
     let mut top = -90.0_f64;
     let mut secs = 0.0_f64;
@@ -220,7 +230,10 @@ fn test_inner(app: &AppHandle, root: &Path, log: &Path) -> Result<Value, String>
                 if let Some(key) = v.get("code").and_then(|x| x.as_str()).and_then(message_key) {
                     v["message_code"] = json!(key);
                 }
-                fail = Some(crate::diagnostics::worker_error(fabric_diagnostics::Feature::Recording, &v));
+                fail = Some(crate::diagnostics::worker_error(
+                    fabric_diagnostics::Feature::Recording,
+                    &v,
+                ));
             }
             _ => {}
         }
@@ -237,8 +250,10 @@ fn test_inner(app: &AppHandle, root: &Path, log: &Path) -> Result<Value, String>
     // 把一次崩溃说成一只坏麦，用户会去换麦克风。
     let status = status.map_err(|error| error.to_string())?;
     if !status.success() {
-        return Err(crate::diagnostics::worker_error(fabric_diagnostics::Feature::Recording,
-            &json!({"message":crate::i18n::t("s.micErrOpen"),"exit_code":status.code()})));
+        return Err(crate::diagnostics::worker_error(
+            fabric_diagnostics::Feature::Recording,
+            &json!({"message":crate::i18n::t("s.micErrOpen"),"exit_code":status.code()}),
+        ));
     }
 
     let heard = top >= HEARD_PEAK_DB;

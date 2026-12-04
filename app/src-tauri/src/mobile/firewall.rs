@@ -12,9 +12,16 @@ pub fn warning(port: u16) -> Option<String> {
         .creation_flags(0x08000000)
         .output();
     match output {
-        Ok(output) if output.status.success() && String::from_utf8_lossy(&output.stdout).trim()=="allowed"=>None,
-        Ok(output) if output.status.success()=>Some(crate::i18n::te("s.mobileFirewallRuleMissing", &port)),
-        _=>Some(crate::i18n::t("s.mobileFirewallRulesUnavailable"))
+        Ok(output)
+            if output.status.success()
+                && String::from_utf8_lossy(&output.stdout).trim() == "allowed" =>
+        {
+            None
+        }
+        Ok(output) if output.status.success() => {
+            Some(crate::i18n::te("s.mobileFirewallRuleMissing", &port))
+        }
+        _ => Some(crate::i18n::t("s.mobileFirewallRulesUnavailable")),
     }
 }
 #[cfg(not(windows))]

@@ -197,7 +197,10 @@ fn verify_identity(root: &Path, pid: u32) -> bool {
     if base != "python.exe" && base != "pythonw.exe" {
         return false;
     }
-    let root_n = root.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let root_n = root
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     let rt = paths::runtime_dir(root)
         .to_string_lossy()
         .replace('/', "\\")
@@ -353,11 +356,20 @@ pub(crate) fn env_for_runtime(root: &Path) -> HashMap<String, String> {
     apply_main_gpu(root, &mut env);
     env.remove("TM_PORTAUDIO_DLL");
     if cfg.get("audio_compatibility").and_then(|v| v.as_bool()) == Some(true) {
-        env.insert("TM_PORTAUDIO_DLL".into(), crate::audio_recovery::dll_path(root).to_string_lossy().into_owned());
+        env.insert(
+            "TM_PORTAUDIO_DLL".into(),
+            crate::audio_recovery::dll_path(root)
+                .to_string_lossy()
+                .into_owned(),
+        );
     }
     let ignored = if cfg.get("audio_ignore_enabled").and_then(|v| v.as_bool()) == Some(true) {
-        cfg.get("ignored_audio_devices").cloned().unwrap_or_else(|| serde_json::json!([]))
-    } else { serde_json::json!([]) };
+        cfg.get("ignored_audio_devices")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!([]))
+    } else {
+        serde_json::json!([])
+    };
     env.insert("TM_AUDIO_IGNORED".into(), ignored.to_string());
     env
 }
@@ -599,10 +611,7 @@ impl Drop for ToolPidGuard {
 }
 
 fn protected_tool_pids() -> Vec<u32> {
-    TOOL_PIDS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
+    TOOL_PIDS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Live python.exe / pythonw.exe whose image path sits under `dir`.
@@ -741,7 +750,10 @@ pub fn reap_orphan_workers(root: &Path) {
         if pid == keep || !pid_is_our_worker(root, pid) {
             continue;
         }
-        append_log(root, &format!("kill_tree 孤儿 worker pid={pid}（上次启动留下的）"));
+        append_log(
+            root,
+            &format!("kill_tree 孤儿 worker pid={pid}（上次启动留下的）"),
+        );
         kill_tree(pid);
         reaped += 1;
     }
@@ -779,7 +791,10 @@ pub fn start_worker(root: &Path) -> Result<(), String> {
 pub(crate) fn spawn_fingerprint_for(env: &HashMap<String, String>, pyw: &Path) -> String {
     let pick = |k: &str| env.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
     // Windows 路径统一小写+反斜杠再比，同一运行时只因写法不同不算换。
-    let rt = pyw.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let rt = pyw
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     format!(
         "v2|{}|{}|{}|{rt}",
         pick("TM_ACCEL"),
@@ -872,9 +887,8 @@ pub fn start_worker_kind(root: &Path, kind: WorkerKind) -> Result<(), String> {
     if !script.is_file() {
         return Err(crate::i18n::te("s.fd40e2e936", &script.display()));
     }
-    let pyw = paths::runtime_pythonw(root).ok_or_else(|| {
-        crate::i18n::te("s.e8edbd3cce", &root.display())
-    })?;
+    let pyw = paths::runtime_pythonw(root)
+        .ok_or_else(|| crate::i18n::te("s.e8edbd3cce", &root.display()))?;
 
     protocol::ensure_control_dir(root).map_err(|e| e.to_string())?;
 
@@ -913,7 +927,10 @@ pub fn start_worker_kind(root: &Path, kind: WorkerKind) -> Result<(), String> {
         fields.insert("dsp_only".into(), json!(true));
         fields.insert("function".into(), json!("fx"));
         fields.insert("message_code".into(), json!("engine.dsp_starting"));
-        fields.insert("message".into(), json!(crate::i18n::t("msg.engine.dsp_starting")));
+        fields.insert(
+            "message".into(),
+            json!(crate::i18n::t("msg.engine.dsp_starting")),
+        );
     }
     let _ = protocol::write_status_merge(root, fields);
 
@@ -929,7 +946,14 @@ pub fn start_worker_kind(root: &Path, kind: WorkerKind) -> Result<(), String> {
         ),
     );
 
-    crate::diagnostics::worker_request(root, 0, crate::diagnostics::LogSlice::start(&crate::logging::daily_path(root, crate::logging::CH_WORKER)));
+    crate::diagnostics::worker_request(
+        root,
+        0,
+        crate::diagnostics::LogSlice::start(&crate::logging::daily_path(
+            root,
+            crate::logging::CH_WORKER,
+        )),
+    );
     let mut env = env_for_runtime(root);
     env.insert("TM_WORKER_KIND".into(), kind.as_str().into());
     #[cfg(windows)]
@@ -1048,14 +1072,25 @@ fn watch_exit(root: &Path, mut child: std::process::Child) {
                 if status["pid"].as_u64() == Some(pid as u64) {
                     status["state"] = json!("error");
                     status["exit_code"] = json!(code);
-                    if status["error"].as_str().unwrap_or("").is_empty() { status["error"] = json!(format!("worker exited: {code}")); }
-                    let status = crate::diagnostics::worker_status(&root, status, fabric_diagnostics::Feature::EngineStart);
-                    if let Some(fields) = status.as_object() { let _ = protocol::write_status_merge(&root, fields.clone()); }
+                    if status["error"].as_str().unwrap_or("").is_empty() {
+                        status["error"] = json!(format!("worker exited: {code}"));
+                    }
+                    let status = crate::diagnostics::worker_status(
+                        &root,
+                        status,
+                        fabric_diagnostics::Feature::EngineStart,
+                    );
+                    if let Some(fields) = status.as_object() {
+                        let _ = protocol::write_status_merge(&root, fields.clone());
+                    }
                 }
             }
             if crate::crash::is_fatal_status(code) {
                 let desc = crate::crash::describe(code);
-                append_log(&root, &format!("worker pid={pid} 被系统终止，退出码 {desc}"));
+                append_log(
+                    &root,
+                    &format!("worker pid={pid} 被系统终止，退出码 {desc}"),
+                );
                 crate::logging::shell_log!("worker pid={} 被系统终止，退出码 {}", pid, desc);
             } else if code != 0 {
                 append_log(&root, &format!("worker pid={pid} 退出，退出码 {code}"));
@@ -1141,9 +1176,7 @@ static COMMAND_DISPATCH: LazyLock<Mutex<HashMap<PathBuf, std::sync::Arc<Mutex<()
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn dispatch_permit(root: &Path) -> std::sync::Arc<Mutex<()>> {
-    let mut map = COMMAND_DISPATCH
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let mut map = COMMAND_DISPATCH.lock().unwrap_or_else(|e| e.into_inner());
     map.entry(root.to_path_buf())
         .or_insert_with(|| std::sync::Arc::new(Mutex::new(())))
         .clone()
@@ -1230,13 +1263,13 @@ fn send_command_wait(
                     "send_command: previous seq={pending_seq} not acked within {ack_timeout_ms}ms; {cmd} not dispatched (last_ack={last_ack})"
                 ),
             );
-            return Err(format!(
-                "{}: seq={pending_seq}",
-                engine_busy_msg(),
-            ));
+            return Err(format!("{}: seq={pending_seq}", engine_busy_msg(),));
         }
     }
-    let slice = crate::diagnostics::LogSlice::start(&crate::logging::daily_path(root, crate::logging::CH_WORKER));
+    let slice = crate::diagnostics::LogSlice::start(&crate::logging::daily_path(
+        root,
+        crate::logging::CH_WORKER,
+    ));
     let seq = protocol::write_command(root, cmd, payload).map_err(|e| e.to_string())?;
     crate::diagnostics::worker_request(root, seq, slice);
     Ok(seq)
@@ -1311,17 +1344,17 @@ pub fn wait_model_applied(
                 .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|i| i as u64)))
                 .unwrap_or(0);
             let mphase = ma.get("phase").and_then(|v| v.as_str()).unwrap_or("");
-            let mpth = norm_path(
-                ma.get("pth_path").and_then(|v| v.as_str()).unwrap_or(""),
-            );
-            let midx = norm_path(
-                ma.get("index_path").and_then(|v| v.as_str()).unwrap_or(""),
-            );
+            let mpth = norm_path(ma.get("pth_path").and_then(|v| v.as_str()).unwrap_or(""));
+            let midx = norm_path(ma.get("index_path").and_then(|v| v.as_str()).unwrap_or(""));
             if seq > 0 && mseq == seq && mpth == want_pth && midx == want_idx {
                 match mphase {
                     "committed" => return Ok(()),
                     "failed" => {
-                        return Err(crate::diagnostics::status_error(root, st.clone(), fabric_diagnostics::Feature::RealtimeVoiceChange));
+                        return Err(crate::diagnostics::status_error(
+                            root,
+                            st.clone(),
+                            fabric_diagnostics::Feature::RealtimeVoiceChange,
+                        ));
                     }
                     _ => {} // loading/selected 等中间态：继续等
                 }
@@ -1473,9 +1506,8 @@ pub fn start_vc_with_input(
     };
     // 纯 DSP：RVC worker 还在 import torch 时立刻换掉，不要让用户等。
     // RVC worker 已经 idle/running 则复用（里面也有 numpy DSP 路径）。
-    let keep_rvc_for_dsp = dsp_on
-        && worker_kind_of(root) == Some(WorkerKind::Rvc)
-        && worker_ready_for_commands(root);
+    let keep_rvc_for_dsp =
+        dsp_on && worker_kind_of(root) == Some(WorkerKind::Rvc) && worker_ready_for_commands(root);
     let kind = if keep_rvc_for_dsp || mobile_input.is_some() {
         WorkerKind::Rvc
     } else {
@@ -1503,7 +1535,11 @@ pub fn start_vc_with_input(
     };
     let st = wait_worker_ready(root, ready_ms);
     if st.get("state").and_then(|v| v.as_str()) == Some("error") {
-        return Err(crate::diagnostics::status_error(root, st, fabric_diagnostics::Feature::EngineStart));
+        return Err(crate::diagnostics::status_error(
+            root,
+            st,
+            fabric_diagnostics::Feature::EngineStart,
+        ));
     }
     {
         // Soft stop any leftover stream so start is clean. 派发失败和超时都
@@ -1530,7 +1566,9 @@ pub fn start_vc_with_input(
     // worker 听载荷的，于是走纯 DSP，RVC 永远加载不上 —— 这就是「DSP 之后换不
     // 回 RVC，要反复切模型甚至重启」。
     let mut payload = dsp_command_fields(&cfg);
-    if let Some(input)=mobile_input { payload.insert("mobile_input".into(), input.clone()); }
+    if let Some(input) = mobile_input {
+        payload.insert("mobile_input".into(), input.clone());
+    }
     if let Some(bridge) = bridge {
         payload.insert("pcm_bridge_name".into(), json!(bridge.name));
         payload.insert("pcm_bridge_epoch".into(), json!(bridge.epoch));
@@ -1680,7 +1718,11 @@ fn wait_own_stop(root: &Path, seq: u64, pid: u32, timeout_ms: u64) -> Result<(),
             // 错误透出去；否则（idle / 又被新 start 拉起的 running）这条
             // stop 本身已经处理完。
             if st.get("state").and_then(|v| v.as_str()) == Some("error") {
-                return Err(crate::diagnostics::status_error(root, st.clone(), fabric_diagnostics::Feature::RealtimeVoiceChange));
+                return Err(crate::diagnostics::status_error(
+                    root,
+                    st.clone(),
+                    fabric_diagnostics::Feature::RealtimeVoiceChange,
+                ));
             }
             return Ok(());
         }
@@ -1796,13 +1838,19 @@ pub fn drop_model(root: &Path) -> Result<u64, String> {
 
 /// Invalidate idle inference/prewarm references after replacing weights at the same path.
 pub(crate) fn invalidate_model_cache(root: &Path) -> Result<(), String> {
-    if !is_worker_alive(root) { return Ok(()); }
+    if !is_worker_alive(root) {
+        return Ok(());
+    }
     let seq = send_command(root, "invalidate_model", Map::new())?;
     let deadline = Instant::now() + Duration::from_secs(12);
     while Instant::now() < deadline {
-        if !is_worker_alive(root) { return Ok(()); }
+        if !is_worker_alive(root) {
+            return Ok(());
+        }
         let status = protocol::read_status(root);
-        if status["model_cache_seq"].as_u64().unwrap_or(0) >= seq { return Ok(()); }
+        if status["model_cache_seq"].as_u64().unwrap_or(0) >= seq {
+            return Ok(());
+        }
         thread::sleep(Duration::from_millis(50));
     }
     Err(crate::i18n::t("s.modelApplyUnconfirmed"))
@@ -1811,7 +1859,11 @@ pub(crate) fn invalidate_model_cache(root: &Path) -> Result<(), String> {
 /// Snapshot for the UI (status + derived meter 0..1).
 pub fn status_for_ui(root: &Path) -> Value {
     let mut st = protocol::read_status(root);
-    st = crate::diagnostics::worker_status(root, st, fabric_diagnostics::Feature::RealtimeVoiceChange);
+    st = crate::diagnostics::worker_status(
+        root,
+        st,
+        fabric_diagnostics::Feature::RealtimeVoiceChange,
+    );
     // Prefer localized message when worker sent a stable message_code.
     crate::i18n::localize_status(&mut st);
     let alive = is_worker_alive(root);
@@ -1851,8 +1903,8 @@ pub fn status_for_ui(root: &Path) -> Value {
         // 是上一次会话遗留的陈旧 status）才按空闲处理。
         if state == "starting" && !alive {
             let dead_pid = obj.get("pid").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-            let fatal = crate::crash::exit_code_of(dead_pid)
-                .filter(|c| crate::crash::is_fatal_status(*c));
+            let fatal =
+                crate::crash::exit_code_of(dead_pid).filter(|c| crate::crash::is_fatal_status(*c));
             obj.insert("pid".into(), json!(0));
             obj.insert("progress".into(), json!(0));
             match fatal {
@@ -2232,7 +2284,10 @@ mod tests {
         let t0 = Instant::now();
         let seq_c = send_command_wait(&root, "stop", Map::new(), 5_000).unwrap();
         assert!(seq_c > seq_a);
-        assert!(t0.elapsed() < Duration::from_secs(1), "已认领的 pending 不该再挡路");
+        assert!(
+            t0.elapsed() < Duration::from_secs(1),
+            "已认领的 pending 不该再挡路"
+        );
         let cmd = protocol::read_command(&root);
         assert_eq!(cmd.get("seq").and_then(|v| v.as_u64()), Some(seq_c));
         assert_eq!(cmd.get("cmd").and_then(|v| v.as_str()), Some("stop"));
@@ -2482,24 +2537,24 @@ mod tests {
         let _identity_guard = identity_test_lock();
         let root = tmp_root("apply-committed");
         fake_live_worker(&root);
-        write_apply(&root, 7, r"C:\voices\b.pth", r"C:\voices\b.index", "committed", "");
+        write_apply(
+            &root,
+            7,
+            r"C:\voices\b.pth",
+            r"C:\voices\b.index",
+            "committed",
+            "",
+        );
         assert!(
-            wait_model_applied(&root, 7, r"C:\voices\b.pth", r"C:\voices\b.index", 2_000)
-                .is_ok(),
+            wait_model_applied(&root, 7, r"C:\voices\b.pth", r"C:\voices\b.index", 2_000).is_ok(),
             "seq+路径全对上的 committed 必须算应用成功"
         );
         // 同一条 seq 但路径不对 = 另一条请求的记录，不能拿来充数。
         let root2 = tmp_root("apply-wrongpath");
         fake_live_worker(&root2);
         write_apply(&root2, 7, r"C:\voices\other.pth", "", "committed", "");
-        let err = wait_model_applied(
-            &root2,
-            7,
-            r"C:\voices\b.pth",
-            r"C:\voices\b.index",
-            600,
-        )
-        .unwrap_err();
+        let err = wait_model_applied(&root2, 7, r"C:\voices\b.pth", r"C:\voices\b.index", 600)
+            .unwrap_err();
         assert!(!err.is_empty());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&root2);
@@ -2537,7 +2592,10 @@ mod tests {
         write_apply(&root, 11, r"C:\voices\c.pth", "", "loading", "");
         let t0 = Instant::now();
         let err = wait_model_applied(&root, 9, r"C:\voices\b.pth", "", 5_000).unwrap_err();
-        assert!(t0.elapsed() < Duration::from_secs(2), "被顶掉的请求要快速失败");
+        assert!(
+            t0.elapsed() < Duration::from_secs(2),
+            "被顶掉的请求要快速失败"
+        );
         assert!(!err.is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2582,9 +2640,8 @@ mod tests {
                    "phase": "committed", "error": ""}),
         );
         protocol::write_status_merge(&root, f).unwrap();
-        let err =
-            wait_model_applied(&root, 9, r"C:\voices\b.pth", r"C:\voices\new.index", 800)
-                .unwrap_err();
+        let err = wait_model_applied(&root, 9, r"C:\voices\b.pth", r"C:\voices\new.index", 800)
+            .unwrap_err();
         assert!(!err.is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2596,15 +2653,16 @@ mod tests {
         let _identity_guard = identity_test_lock();
         let root = tmp_root("apply-staleseq");
         fake_live_worker(&root);
-        write_apply(&root, 3, r"C:\voices\b.pth", r"C:\voices\b.index", "committed", "");
-        let err = wait_model_applied(
+        write_apply(
             &root,
-            9,
+            3,
             r"C:\voices\b.pth",
             r"C:\voices\b.index",
-            800,
-        )
-        .unwrap_err();
+            "committed",
+            "",
+        );
+        let err = wait_model_applied(&root, 9, r"C:\voices\b.pth", r"C:\voices\b.index", 800)
+            .unwrap_err();
         assert!(!err.is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2629,7 +2687,10 @@ mod tests {
         protocol::write_status_merge(&root, f).unwrap();
         let t0 = Instant::now();
         let _err = wait_model_applied(&root, 9, r"C:\voices\b.pth", "", 30_000).unwrap_err();
-        assert!(t0.elapsed() < Duration::from_secs(2), "死 worker 要立刻失败");
+        assert!(
+            t0.elapsed() < Duration::from_secs(2),
+            "死 worker 要立刻失败"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2658,7 +2719,10 @@ mod tests {
         // 不写 worker.pid：没有活 worker。
         let t0 = Instant::now();
         let err = wait_model_applied(&root, 9, r"C:\voices\b.pth", "", 30_000).unwrap_err();
-        assert!(t0.elapsed() < Duration::from_secs(2), "死 worker 要立刻失败");
+        assert!(
+            t0.elapsed() < Duration::from_secs(2),
+            "死 worker 要立刻失败"
+        );
         assert!(!err.is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2691,7 +2755,10 @@ mod tests {
         protocol::write_worker_pid(&root, DEAD_PID).unwrap();
         let t0 = Instant::now();
         assert!(stop_vc(&root, true).is_ok());
-        assert!(t0.elapsed() < Duration::from_secs(2), "死 worker 的 force 不该等");
+        assert!(
+            t0.elapsed() < Duration::from_secs(2),
+            "死 worker 的 force 不该等"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2962,7 +3029,9 @@ mod tests {
         let st = ensure_worker_and_devices(&root, 5_000);
         claimer.join().unwrap();
         assert_eq!(
-            st.get("input_devices").and_then(|v| v.as_array()).map(|a| a[0].as_str().unwrap_or("")),
+            st.get("input_devices")
+                .and_then(|v| v.as_array())
+                .map(|a| a[0].as_str().unwrap_or("")),
             Some("fresh-mic"),
             "返回的必须是本次枚举的列表，不是认领时的旧数据"
         );

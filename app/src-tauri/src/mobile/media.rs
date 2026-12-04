@@ -94,7 +94,9 @@ pub async fn upload(
         Ok(d) => d,
         Err(c) => return c.into_response(),
     };
-    if s.write_limit.check(&device.id).is_err() {return StatusCode::TOO_MANY_REQUESTS.into_response();}
+    if s.write_limit.check(&device.id).is_err() {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
     let name = format!("{}.input", pairing::secret());
     let path = directory(&s).join(&name);
     let result = async {
@@ -164,7 +166,9 @@ pub async fn create(
     let Some(pitch) = request["pitch"].as_i64().filter(|p| (-24..=24).contains(p)) else {
         return error("invalid_pitch");
     };
-    if s.write_limit.check(&device.id).is_err() {return StatusCode::TOO_MANY_REQUESTS.into_response();}
+    if s.write_limit.check(&device.id).is_err() {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
     let id = pairing::secret();
     {
         let _gate = s.operations.lock().await;
@@ -180,7 +184,20 @@ pub async fn create(
                 jobs.remove(&old);
             }
         }
-        jobs.insert(id.clone(),Job{owner:device.id,value:json!({"id":id,"state":"queued","progress":0.0,"cancel":false,"results":[],"error":""}),files:HashMap::new()});
+        let value = json!({
+            "id": id,
+            "state": "queued",
+            "progress": 0.0,
+            "cancel": false,
+            "results": [],
+            "error": "",
+        });
+        let job = Job {
+            owner: device.id,
+            value,
+            files: HashMap::new(),
+        };
+        jobs.insert(id.clone(), job);
     }
     persist(&s);
     let key = id.clone();

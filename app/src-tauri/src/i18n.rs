@@ -59,11 +59,7 @@ pub fn init_from_config(root: &Path) {
         .get("ui_locale")
         .and_then(|v| v.as_str())
         .unwrap_or("zh-CN");
-    set_locale(if supported(code) {
-        code
-    } else {
-        "zh-CN"
-    });
+    set_locale(if supported(code) { code } else { "zh-CN" });
 }
 
 pub fn set_locale(code: &str) {
@@ -184,7 +180,9 @@ pub fn t_vars(key: &str, vars: &HashMap<String, String>) -> String {
 /// `{name}`, and first `{}`.
 pub fn te(key: &str, e: &impl std::fmt::Display) -> String {
     let v = e.to_string();
-    if crate::diagnostics::decode(&v).is_some() { return v; }
+    if crate::diagnostics::decode(&v).is_some() {
+        return v;
+    }
     t(key)
         .replace("{e}", &v)
         .replace("{a0}", &v)
@@ -199,7 +197,9 @@ pub fn te(key: &str, e: &impl std::fmt::Display) -> String {
 pub fn t2(key: &str, a0: &impl std::fmt::Display, a1: &impl std::fmt::Display) -> String {
     let v0 = a0.to_string();
     let v1 = a1.to_string();
-    if crate::diagnostics::decode(&v1).is_some() { return v1; }
+    if crate::diagnostics::decode(&v1).is_some() {
+        return v1;
+    }
     let mut s = t(key).replace("{a0}", &v0).replace("{a1}", &v1);
     s = s.replacen("{}", &v0, 1);
     s = s.replacen("{}", &v1, 1);
@@ -405,10 +405,14 @@ pub fn t_msg(code: &str) -> String {
 /// 将来新加还没来得及翻译的消息，都该照旧显示中文，而不是变成一片空白或者
 /// 一串 `msg.train.xxx`。
 fn worker_parameter(code: &str, key: &str, value: String) -> String {
-    if code.trim_start_matches("msg.") != "sts.degraded" || !matches!(key, "why" | "rung") { return value; }
+    if code.trim_start_matches("msg.") != "sts.degraded" || !matches!(key, "why" | "rung") {
+        return value;
+    }
     match value.as_str() {
         "显卡内存不足" => t("neptune.fallbackOom"),
-        "显卡不支持这一项处理" | "显卡后端不支持这一步" => t("neptune.fallbackBackend"),
+        "显卡不支持这一项处理" | "显卡后端不支持这一步" => {
+            t("neptune.fallbackBackend")
+        }
         "显卡（降低占用）" => t("neptune.fallbackLow"),
         "显卡" => t("neptune.fallbackGpu"),
         _ => value,
@@ -443,7 +447,11 @@ pub fn t_worker_msg(line: &Value) -> String {
         }
     }
     if matches!(code.as_str(), "sts.all_failed" | "msg.sts.all_failed") {
-        if let Some(first) = line.get("skipped").and_then(|v| v.as_array()).and_then(|v| v.first()) {
+        if let Some(first) = line
+            .get("skipped")
+            .and_then(|v| v.as_array())
+            .and_then(|v| v.first())
+        {
             if first.get("message_code").and_then(|v| v.as_str()).is_some() {
                 vars.insert("first".into(), t_worker_msg(first));
             }
@@ -464,7 +472,11 @@ pub fn t_worker_msg(line: &Value) -> String {
 /// If status has message_code, replace message with localized string.
 pub fn localize_status(status: &mut Value) {
     if let Some(model_apply) = status.get_mut("model_apply") {
-        if model_apply.get("message_code").and_then(|v| v.as_str()).is_some() {
+        if model_apply
+            .get("message_code")
+            .and_then(|v| v.as_str())
+            .is_some()
+        {
             let text = t_worker_msg(model_apply);
             model_apply["message"] = Value::String(text.clone());
             model_apply["error"] = Value::String(text);
@@ -481,10 +493,7 @@ pub fn localize_status(status: &mut Value) {
     // Stale boot code: worker used to leave `engine.starting` in status.json
     // after becoming idle (merge write never cleared message_code). Prefer the
     // free-form `message` / state when the process is clearly past boot.
-    let state = status
-        .get("state")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+    let state = status.get("state").and_then(|v| v.as_str()).unwrap_or("");
     if matches!(
         code.as_str(),
         "engine.launching" | "engine.starting" | "engine.importing" | "engine.dsp_starting"
@@ -583,7 +592,10 @@ mod tests {
             "message": "模型、输入路径与输出路径均不能为空",
             "message_code": "sep.empty_fields",
         });
-        assert_eq!(t_worker_msg(&line), "Model, input path, and output path cannot be empty");
+        assert_eq!(
+            t_worker_msg(&line),
+            "Model, input path, and output path cannot be empty"
+        );
     }
 
     #[test]
@@ -625,8 +637,14 @@ mod tests {
             "message_code": "vc.modelApplyMissing"
         }});
         localize_status(&mut status);
-        assert_eq!(status["model_apply"]["error"], t("msg.vc.modelApplyMissing"));
-        assert_eq!(status["model_apply"]["message"], status["model_apply"]["error"]);
+        assert_eq!(
+            status["model_apply"]["error"],
+            t("msg.vc.modelApplyMissing")
+        );
+        assert_eq!(
+            status["model_apply"]["message"],
+            status["model_apply"]["error"]
+        );
     }
 
     #[test]
@@ -661,7 +679,9 @@ mod tests {
         set_locale("en-US");
         assert_eq!(t("tray.show"), "Open main window");
         assert!(
-            t_msg("engine.starting").to_ascii_lowercase().contains("load"),
+            t_msg("engine.starting")
+                .to_ascii_lowercase()
+                .contains("load"),
             "got {:?}",
             t_msg("engine.starting")
         );
@@ -689,7 +709,10 @@ mod tests {
             "highlights_i18n": { "en-US": ["English bullet"] }
         });
         assert_eq!(pick_str(&obj, "title"), "English title");
-        assert_eq!(pick_str_list(&obj, "highlights"), vec!["English bullet".to_string()]);
+        assert_eq!(
+            pick_str_list(&obj, "highlights"),
+            vec!["English bullet".to_string()]
+        );
         set_locale("zh-CN");
         assert_eq!(pick_str(&obj, "title"), "中文标题");
     }
@@ -725,10 +748,15 @@ mod tests {
         });
         localize_status(&mut st);
         assert_eq!(
-            st.get("message_code").and_then(|v| v.as_str()).unwrap_or("x"),
+            st.get("message_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("x"),
             ""
         );
-        assert_eq!(st.get("message").and_then(|v| v.as_str()).unwrap_or("x"), "");
+        assert_eq!(
+            st.get("message").and_then(|v| v.as_str()).unwrap_or("x"),
+            ""
+        );
     }
 
     #[test]
@@ -750,5 +778,4 @@ mod tests {
         set_locale("en-US");
         assert_eq!(join_list(&items), "hubert, rmvpe");
     }
-
 }

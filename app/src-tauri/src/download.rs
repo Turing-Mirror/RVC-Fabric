@@ -210,13 +210,20 @@ pub fn explain_error(raw: &str) -> Option<&'static str> {
     }
     // 各处报状态码的写法不一：ripget 是「status 404」，reqwest 是「HTTP 404」，
     // 程序更新器是「status: 404」。
-    if e.contains("status 40") || e.contains("status 41") || e.contains("forbidden")
-        || e.contains("http 40") || e.contains("http 41") || e.contains("status: 4")
+    if e.contains("status 40")
+        || e.contains("status 41")
+        || e.contains("forbidden")
+        || e.contains("http 40")
+        || e.contains("http 41")
+        || e.contains("status: 4")
     {
         return Some("s.dlWhyRefused");
     }
-    if e.contains("status 5") || e.contains("bad gateway") || e.contains("service unavailable")
-        || e.contains("http 5") || e.contains("status: 5")
+    if e.contains("status 5")
+        || e.contains("bad gateway")
+        || e.contains("service unavailable")
+        || e.contains("http 5")
+        || e.contains("status: 5")
     {
         return Some("s.dlWhyServer");
     }
@@ -236,19 +243,25 @@ pub fn explain_error(raw: &str) -> Option<&'static str> {
 /// 反馈时从日志里取，不在界面上铺一串地址。
 pub(crate) fn plain_error(raw: &str) -> String {
     let compatibility = (|| -> String {
-    crate::logging::shell_log!(format!("network request failed: {raw}"));
-    let Some(key) = explain_error(raw) else {
-        return crate::i18n::t("s.netUnknown");
-    };
-    let action = match key {
-        "s.dlWhyTimeout" | "s.dlWhyDns" | "s.dlWhyTls" | "s.dlWhyReset" => "s.netCheckNetwork",
-        "s.dlWhyHash" | "s.dlWhyPerm" => "s.netRetryOrManual",
-        _ => return crate::i18n::t(key),
-    };
-    crate::i18n::t2("s.netWithAction", &crate::i18n::t(key), &crate::i18n::t(action))
-
+        crate::logging::shell_log!(format!("network request failed: {raw}"));
+        let Some(key) = explain_error(raw) else {
+            return crate::i18n::t("s.netUnknown");
+        };
+        let action = match key {
+            "s.dlWhyTimeout" | "s.dlWhyDns" | "s.dlWhyTls" | "s.dlWhyReset" => "s.netCheckNetwork",
+            "s.dlWhyHash" | "s.dlWhyPerm" => "s.netRetryOrManual",
+            _ => return crate::i18n::t(key),
+        };
+        crate::i18n::t2(
+            "s.netWithAction",
+            &crate::i18n::t(key),
+            &crate::i18n::t(action),
+        )
     })();
-    let mut evidence = fabric_diagnostics::Evidence::new(fabric_diagnostics::Feature::Download, crate::diagnostics::error_id());
+    let mut evidence = fabric_diagnostics::Evidence::new(
+        fabric_diagnostics::Feature::Download,
+        crate::diagnostics::error_id(),
+    );
     evidence.text = raw.to_owned();
     evidence.context.operation = Some(fabric_diagnostics::Operation::Download);
     evidence.context.retry_safe = Some(true);
@@ -632,7 +645,9 @@ fn verify_download(path: &Path, sha256: &str, expected_size: u64) -> Result<(), 
     if expected_size > 0 {
         let size = path.metadata().map_err(|e| e.to_string())?.len();
         if size != expected_size {
-            return Err(format!("download: size mismatch (expected {expected_size}, got {size})"));
+            return Err(format!(
+                "download: size mismatch (expected {expected_size}, got {size})"
+            ));
         }
     }
     verify_sha256(path, sha256)
@@ -764,7 +779,11 @@ pub fn download_request(
     if req.urls.is_empty() {
         return Err(crate::i18n::t("s.d08e45e275").into());
     }
-    let expected_size = if matches!(req.kind, DownloadKind::Runtime) { req.size_hint } else { 0 };
+    let expected_size = if matches!(req.kind, DownloadKind::Runtime) {
+        req.size_hint
+    } else {
+        0
+    };
     if let Some(parent) = req.dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -822,7 +841,11 @@ pub fn download_request(
 
     // Runtime and dependency mirrors follow catalog priority, including resumed downloads.
     let ordered = matches!(req.kind, DownloadKind::Runtime | DownloadKind::Dependency);
-    let urls = if ordered { req.urls.clone() } else { probe_order(&req.urls, &cancel) };
+    let urls = if ordered {
+        req.urls.clone()
+    } else {
+        probe_order(&req.urls, &cancel)
+    };
 
     let mut last_err = String::new();
     let mut source_errors: Vec<(String, String)> = Vec::new();
@@ -929,7 +952,9 @@ pub fn download_request(
                             let len = part_path.metadata().map(|m| m.len()).unwrap_or(0);
                             cb(len, len.max(1), "verify");
                         }
-                        if let Err(e) = verify_download(&part_path, &req.expected_sha256, expected_size) {
+                        if let Err(e) =
+                            verify_download(&part_path, &req.expected_sha256, expected_size)
+                        {
                             // 拿到的东西不对，续传更没意义 —— 整个丢掉换下一个源。
                             let _ = std::fs::remove_file(&part_path);
                             let _ = std::fs::remove_file(&tag_path);
@@ -993,7 +1018,8 @@ pub fn download_request(
                     // Give a working stream the next retry before trying a slower mirror.
                     record_source_error(&mut source_errors, url, &e);
                     last_err = e;
-                    if !ordered && transient
+                    if !ordered
+                        && transient
                         && (made_progress
                             || (offset > 0 && pinned_this_round == *url && pinned_stalls < 2))
                     {
@@ -1336,10 +1362,21 @@ mod tests {
         let msg = envelope.message;
         assert!(!msg.contains("cnb.cool"));
         assert!(!msg.is_empty());
-        assert_eq!(explain_error("x: HTTP 404 Not Found"), Some("s.dlWhyRefused"));
-        assert_eq!(explain_error("Download request failed with status: 503"), Some("s.dlWhyServer"));
-        assert_eq!(explain_error("signature verification failed"), Some("s.dlWhyHash"));
-        let unknown = crate::diagnostics::decode(&plain_error("something odd")).unwrap().message;
+        assert_eq!(
+            explain_error("x: HTTP 404 Not Found"),
+            Some("s.dlWhyRefused")
+        );
+        assert_eq!(
+            explain_error("Download request failed with status: 503"),
+            Some("s.dlWhyServer")
+        );
+        assert_eq!(
+            explain_error("signature verification failed"),
+            Some("s.dlWhyHash")
+        );
+        let unknown = crate::diagnostics::decode(&plain_error("something odd"))
+            .unwrap()
+            .message;
         assert!(!unknown.contains("something odd"));
     }
 
@@ -1359,15 +1396,19 @@ mod tests {
                 let mut stream = loop {
                     match listener.accept() {
                         Ok((stream, _)) => break stream,
-                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock
-                            && start.elapsed() < Duration::from_secs(5) => {
+                        Err(error)
+                            if error.kind() == std::io::ErrorKind::WouldBlock
+                                && start.elapsed() < Duration::from_secs(5) =>
+                        {
                             std::thread::sleep(Duration::from_millis(10));
                         }
                         Err(error) => panic!("missing request {path}: {error}"),
                     }
                 };
                 stream.set_nonblocking(false).unwrap();
-                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
                 let mut reader = BufReader::new(&stream);
                 let mut first = String::new();
                 reader.read_line(&mut first).unwrap();
@@ -1375,13 +1416,17 @@ mod tests {
                 loop {
                     let mut line = String::new();
                     reader.read_line(&mut line).unwrap();
-                    if line == "\r\n" || line.is_empty() { break; }
+                    if line == "\r\n" || line.is_empty() {
+                        break;
+                    }
                     let lower = line.to_ascii_lowercase();
                     assert!(!["authorization:", "cookie:", "proxy-authorization:"]
-                        .iter().any(|header| lower.starts_with(header)));
+                        .iter()
+                        .any(|header| lower.starts_with(header)));
                 }
                 std::thread::sleep(delay);
-                let response = response.replace("{cdn}", &format!("http://localhost:{}/cdn", address.port()));
+                let response =
+                    response.replace("{cdn}", &format!("http://localhost:{}/cdn", address.port()));
                 // A deliberately timed-out request may already have closed its socket.
                 let _ = stream.write_all(response.as_bytes());
             }
@@ -1413,7 +1458,19 @@ mod tests {
             ("/redirect", "HTTP/1.1 302 Found\r\nLocation: {cdn}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(), empty),
             ("/cdn", "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nhello fabric".into(), empty),
         ]);
-        let req = mirror_request(&base, &["/403", "/404", "/503", "/bad-hash", "/bad-size", "/redirect", "/unused"], "mirror-order");
+        let req = mirror_request(
+            &base,
+            &[
+                "/403",
+                "/404",
+                "/503",
+                "/bad-hash",
+                "/bad-size",
+                "/redirect",
+                "/unused",
+            ],
+            "mirror-order",
+        );
         let dest = req.dest.clone();
         let result = download_request(req, Arc::new(AtomicBool::new(false)), None);
         server.join().unwrap();
@@ -1425,8 +1482,17 @@ mod tests {
     #[test]
     fn first_byte_timeout_tries_the_next_catalog_url() {
         let (base, server) = mirror_fixture(vec![
-            ("/timeout", String::new(), FIRST_BYTE_TIMEOUT + Duration::from_millis(100)),
-            ("/next", "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nhello fabric".into(), Duration::ZERO),
+            (
+                "/timeout",
+                String::new(),
+                FIRST_BYTE_TIMEOUT + Duration::from_millis(100),
+            ),
+            (
+                "/next",
+                "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nhello fabric"
+                    .into(),
+                Duration::ZERO,
+            ),
         ]);
         let req = mirror_request(&base, &["/timeout", "/next"], "mirror-timeout");
         let dest = req.dest.clone();
@@ -1440,11 +1506,29 @@ mod tests {
     #[test]
     fn dependencies_keep_catalog_order_and_verify_hashes_with_a_resumed_fallback() {
         let (base, server) = mirror_fixture(vec![
-            ("/first", "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(), Duration::ZERO),
-            ("/bad-hash", "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nwrong fabric".into(), Duration::ZERO),
-            ("/fallback", "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nhello fabric".into(), Duration::ZERO),
+            (
+                "/first",
+                "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+                Duration::ZERO,
+            ),
+            (
+                "/bad-hash",
+                "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nwrong fabric"
+                    .into(),
+                Duration::ZERO,
+            ),
+            (
+                "/fallback",
+                "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nConnection: close\r\n\r\nhello fabric"
+                    .into(),
+                Duration::ZERO,
+            ),
         ]);
-        let mut req = mirror_request(&base, &["/first", "/bad-hash", "/fallback"], "dependency-priority");
+        let mut req = mirror_request(
+            &base,
+            &["/first", "/bad-hash", "/fallback"],
+            "dependency-priority",
+        );
         req.kind = DownloadKind::Dependency;
         let dest = req.dest.clone();
         std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
@@ -1495,12 +1579,13 @@ mod tests {
         let path = crate::testutil::scratch("download-size");
         std::fs::write(&path, b"hello fabric").unwrap();
         let sha = format!("{:x}", Sha256::digest(b"hello fabric"));
-        assert!(verify_download(&path, &sha, 13).unwrap_err().contains("size mismatch"));
+        assert!(verify_download(&path, &sha, 13)
+            .unwrap_err()
+            .contains("size mismatch"));
         assert!(verify_download(&path, &sha, 12).is_ok());
         assert!(verify_download(&path, &"0".repeat(64), 12).is_err());
         std::fs::remove_file(path).unwrap();
     }
-
 
     #[test]
     fn setup_download_resumes_after_the_first_connection_drops() {

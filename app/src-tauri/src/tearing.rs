@@ -210,7 +210,11 @@ pub fn step(underrun_total: u32, f0: &str, block_time: f64) -> Action {
         .unwrap_or(f64::MAX);
 
     let hot = window_is_hot(w.window_underrun, blocks);
-    w.hot_streak = if hot { w.hot_streak.saturating_add(1) } else { 0 };
+    w.hot_streak = if hot {
+        w.hot_streak.saturating_add(1)
+    } else {
+        0
+    };
 
     let act = decide(&Sample {
         underruns: w.window_underrun,

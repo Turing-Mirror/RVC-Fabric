@@ -117,8 +117,8 @@ fn load_for_write(root: &Path) -> Result<SourcesFile, String> {
         }
         Ok(_) => {}
     }
-    let text = std::fs::read_to_string(&p)
-        .map_err(|e| crate::i18n::te("s.stsStateUnreadable", &e))?;
+    let text =
+        std::fs::read_to_string(&p).map_err(|e| crate::i18n::te("s.stsStateUnreadable", &e))?;
     serde_json::from_str(&text).map_err(|_| crate::i18n::t("s.stsStateCorrupt").into())
 }
 
@@ -136,10 +136,7 @@ fn save(root: &Path, st: &SourcesFile) -> Result<(), String> {
 /// `\\server\share` 拼写。统一折回 `\\` 形态，否则同一份文件在掉线/恢复
 /// 前后拿到两个身份，去重和排除记录会当场失效。
 fn unverbatim_unc(s: &str) -> String {
-    if let Some(rest) = s
-        .strip_prefix("UNC\\")
-        .or_else(|| s.strip_prefix("unc\\"))
-    {
+    if let Some(rest) = s.strip_prefix("UNC\\").or_else(|| s.strip_prefix("unc\\")) {
         format!("\\\\{rest}")
     } else {
         s.to_string()
@@ -295,7 +292,11 @@ pub fn add(root: &Path, raw: &str) -> Result<Value, String> {
     let _g = lock_state();
     let mut st = load_for_write(root)?;
     let key = norm_key(path);
-    if let Some(s) = st.sources.iter().find(|s| norm_key(Path::new(&s.path)) == key) {
+    if let Some(s) = st
+        .sources
+        .iter()
+        .find(|s| norm_key(Path::new(&s.path)) == key)
+    {
         return Ok(json!({ "id": s.id, "dup": true }));
     }
     // 已经在某个目录来源里扫得到的文件不再单独加一条，比如录音存进了已添加的输入目录。
@@ -342,12 +343,7 @@ pub fn remove(root: &Path, id: &str) -> Result<Value, String> {
     let _g = lock_state();
     let mut st = load_for_write(root)?;
     let before = st.sources.len();
-    let removed: Vec<Source> = st
-        .sources
-        .iter()
-        .filter(|s| s.id == id)
-        .cloned()
-        .collect();
+    let removed: Vec<Source> = st.sources.iter().filter(|s| s.id == id).cloned().collect();
     st.sources.retain(|s| s.id != id);
     if st.sources.len() == before {
         return Err(crate::i18n::t("s.stsSourceMissing"));
@@ -364,9 +360,7 @@ pub fn remove(root: &Path, id: &str) -> Result<Value, String> {
             // 排除在存活来源之下（文件/子目录规则），或存活来源在排除之下
             // （祖先目录规则仍罩住剩余子源）都成立。
             let live = remaining.iter().any(|k| {
-                e == k
-                    || e.starts_with(&format!("{k}\\"))
-                    || k.starts_with(&format!("{e}\\"))
+                e == k || e.starts_with(&format!("{k}\\")) || k.starts_with(&format!("{e}\\"))
             });
             if live {
                 return true;
@@ -375,8 +369,7 @@ pub fn remove(root: &Path, id: &str) -> Result<Value, String> {
             !(e == &base || e.starts_with(&format!("{base}\\")))
         });
     }
-    save(root, &st)
-        .map(|_| json!({ "removed": before - st.sources.len() }))
+    save(root, &st).map(|_| json!({ "removed": before - st.sources.len() }))
 }
 
 pub fn set_recursive(root: &Path, id: &str, recursive: bool) -> Result<(), String> {
@@ -456,11 +449,13 @@ pub fn delete_file(root: &Path, path: &str) -> Result<(), String> {
     }
     trash::delete(file).map_err(|e| crate::i18n::te("s.stsDeleteFail", &e))?;
     let key = norm_key(file);
-    let had_source = st.sources.iter().any(|s| {
-        s.kind == "file" && norm_key(Path::new(&s.path)) == key
-    });
+    let had_source = st
+        .sources
+        .iter()
+        .any(|s| s.kind == "file" && norm_key(Path::new(&s.path)) == key);
     if had_source {
-        st.sources.retain(|s| !(s.kind == "file" && norm_key(Path::new(&s.path)) == key));
+        st.sources
+            .retain(|s| !(s.kind == "file" && norm_key(Path::new(&s.path)) == key));
     }
     st.excludes.retain(|e| e != &key);
     save(root, &st)
@@ -600,7 +595,16 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
                 source_in_output = true;
                 continue;
             }
-            push_file(&st, &out_key, &mut items, &mut seen, &mut source_in_output, idx, spath, spath);
+            push_file(
+                &st,
+                &out_key,
+                &mut items,
+                &mut seen,
+                &mut source_in_output,
+                idx,
+                spath,
+                spath,
+            );
             continue;
         }
         if !spath.is_dir() {
@@ -657,7 +661,16 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
                     continue;
                 }
                 // 目录里的文件落在输出树里，只可能是这个来源本身在输出目录下面。
-                push_file(&st, &out_key, &mut items, &mut seen, &mut source_in_output, idx, spath, &p);
+                push_file(
+                    &st,
+                    &out_key,
+                    &mut items,
+                    &mut seen,
+                    &mut source_in_output,
+                    idx,
+                    spath,
+                    &p,
+                );
             }
         }
     }
@@ -744,8 +757,10 @@ fn push_file(
     let ex_dir = {
         // 文件自身不在排除表里、但父目录在 → 目录级排除。
         match file.parent() {
-            Some(par) => is_excluded_dir(&norm_key(par), &st.excludes)
-                && !st.excludes.iter().any(|e| e == &key),
+            Some(par) => {
+                is_excluded_dir(&norm_key(par), &st.excludes)
+                    && !st.excludes.iter().any(|e| e == &key)
+            }
             None => false,
         }
     };
@@ -787,7 +802,11 @@ pub fn snapshot(root: &Path, output: &str) -> Value {
         .and_then(|a| a.as_array())
         .map(|a| {
             a.iter()
-                .filter(|it| !it.get("excluded").and_then(|x| x.as_bool()).unwrap_or(false))
+                .filter(|it| {
+                    !it.get("excluded")
+                        .and_then(|x| x.as_bool())
+                        .unwrap_or(false)
+                })
                 .map(|it| {
                     json!({
                         "src": it.get("path").and_then(|x| x.as_str()).unwrap_or(""),

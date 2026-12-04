@@ -218,7 +218,11 @@ pub struct ArchiveLimits {
 impl Default for ArchiveLimits {
     fn default() -> Self {
         fn configured(name: &str, default: u64) -> u64 {
-            std::env::var(name).ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(default)
+            std::env::var(name)
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .filter(|v| *v > 0)
+                .unwrap_or(default)
         }
         Self {
             total_bytes: configured("TM_ARCHIVE_MAX_TOTAL_BYTES", 8 * 1024 * 1024 * 1024),
@@ -230,11 +234,22 @@ impl Default for ArchiveLimits {
 
 /// Voice import only consumes weights, indexes, config, covers and profiles.
 pub fn voice_member(path: &Path) -> bool {
-    let name = path.file_name().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
-    let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+    let name = path
+        .file_name()
+        .and_then(|v| v.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let ext = path
+        .extension()
+        .and_then(|v| v.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     matches!(ext.as_str(), "pth" | "index" | "tmvp")
         || name == "config.json"
-        || matches!(name.as_str(), "cover.png" | "cover.jpg" | "cover.jpeg" | "cover.webp")
+        || matches!(
+            name.as_str(),
+            "cover.png" | "cover.jpg" | "cover.jpeg" | "cover.webp"
+        )
 }
 
 pub fn extract_zip(archive: &Path, dest_root: &Path) -> Result<(), String> {
@@ -244,35 +259,60 @@ pub fn extract_zip(archive: &Path, dest_root: &Path) -> Result<(), String> {
 /// Always unpack to our own staging folder. Invalid archives never modify the
 /// live destination (engine-core may extract over an existing installation).
 pub fn extract_zip_selected(
-    archive: &Path, dest_root: &Path, limits: ArchiveLimits, keep: impl Fn(&Path) -> bool,
+    archive: &Path,
+    dest_root: &Path,
+    limits: ArchiveLimits,
+    keep: impl Fn(&Path) -> bool,
 ) -> Result<(), String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let parent = dest_root.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let parent = dest_root
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let stage = parent.join(format!(".extract-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let stage = parent.join(format!(
+        ".extract-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     fs::create_dir(&stage).map_err(|e| e.to_string())?;
     let result = (|| {
         let file = fs::File::open(archive).map_err(|e| crate::i18n::te("s.e32a4f9295", &e))?;
-        let mut zip = zip::ZipArchive::new(file).map_err(|e| crate::i18n::te("s.c9aafa74d7", &e))?;
-        if zip.len() > limits.entries { return Err(crate::i18n::t("s.archiveEntryCountLimit")); }
+        let mut zip =
+            zip::ZipArchive::new(file).map_err(|e| crate::i18n::te("s.c9aafa74d7", &e))?;
+        if zip.len() > limits.entries {
+            return Err(crate::i18n::t("s.archiveEntryCountLimit"));
+        }
         let mut total = 0u64;
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
             let name = entry.name().replace('\\', "/");
             check_path_safety(&name).map_err(|e| crate::i18n::te("s.242a3a8640", &e))?;
-            let rel = entry.enclosed_name().ok_or_else(|| crate::i18n::te("s.4a02ebe151", &name))?;
+            let rel = entry
+                .enclosed_name()
+                .ok_or_else(|| crate::i18n::te("s.4a02ebe151", &name))?;
             // No symlink is meaningful in a voice/UI package.
-            if entry.unix_mode().map_or(false, |mode| mode & 0o170000 == 0o120000) {
+            if entry
+                .unix_mode()
+                .map_or(false, |mode| mode & 0o170000 == 0o120000)
+            {
                 return Err(crate::i18n::te("s.4a02ebe151", &name));
             }
-            if entry.is_dir() || name.ends_with('/') || !keep(&rel) { continue; }
-            if entry.size() > limits.entry_bytes { return Err(crate::i18n::t("s.archiveEntrySizeLimit")); }
+            if entry.is_dir() || name.ends_with('/') || !keep(&rel) {
+                continue;
+            }
+            if entry.size() > limits.entry_bytes {
+                return Err(crate::i18n::t("s.archiveEntrySizeLimit"));
+            }
             if entry.size() > limits.total_bytes.saturating_sub(total) {
                 return Err(crate::i18n::t("s.archiveTotalSizeLimit"));
             }
             let out = stage.join(&rel);
-            if let Some(parent) = out.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
-            let mut dst = fs::File::create(&out).map_err(|e| crate::i18n::t2("s.a4462e4266", &out.display(), &e))?;
+            if let Some(parent) = out.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let mut dst = fs::File::create(&out)
+                .map_err(|e| crate::i18n::t2("s.a4462e4266", &out.display(), &e))?;
             copy_bounded(&mut entry, &mut dst, &mut total, limits)?;
         }
         merge_extracted(&stage, dest_root).map_err(|e| e.to_string())
@@ -284,18 +324,35 @@ pub fn extract_zip_selected(
     }
 }
 
-fn copy_bounded(reader: &mut impl Read, writer: &mut impl std::io::Write, total: &mut u64, limits: ArchiveLimits) -> Result<(), String> {
-    let remaining = limits.entry_bytes.min(limits.total_bytes.saturating_sub(*total));
+fn copy_bounded(
+    reader: &mut impl Read,
+    writer: &mut impl std::io::Write,
+    total: &mut u64,
+    limits: ArchiveLimits,
+) -> Result<(), String> {
+    let remaining = limits
+        .entry_bytes
+        .min(limits.total_bytes.saturating_sub(*total));
     let mut reader = reader.take(remaining.saturating_add(1));
     let mut bytes = 0u64;
     let mut buffer = [0u8; 64 * 1024];
     loop {
         let n = reader.read(&mut buffer).map_err(|e| e.to_string())?;
-        if n == 0 { return Ok(()); }
-        bytes = bytes.checked_add(n as u64).ok_or_else(|| crate::i18n::t("s.archiveEntrySizeLimit"))?;
-        if bytes > limits.entry_bytes { return Err(crate::i18n::t("s.archiveEntrySizeLimit")); }
-        *total = total.checked_add(n as u64).ok_or_else(|| crate::i18n::t("s.archiveTotalSizeLimit"))?;
-        if *total > limits.total_bytes { return Err(crate::i18n::t("s.archiveTotalSizeLimit")); }
+        if n == 0 {
+            return Ok(());
+        }
+        bytes = bytes
+            .checked_add(n as u64)
+            .ok_or_else(|| crate::i18n::t("s.archiveEntrySizeLimit"))?;
+        if bytes > limits.entry_bytes {
+            return Err(crate::i18n::t("s.archiveEntrySizeLimit"));
+        }
+        *total = total
+            .checked_add(n as u64)
+            .ok_or_else(|| crate::i18n::t("s.archiveTotalSizeLimit"))?;
+        if *total > limits.total_bytes {
+            return Err(crate::i18n::t("s.archiveTotalSizeLimit"));
+        }
         writer.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
     }
 }
@@ -305,9 +362,12 @@ fn merge_extracted(source: &Path, dest: &Path) -> std::io::Result<()> {
     for entry in fs::read_dir(source)? {
         let entry = entry?;
         let target = dest.join(entry.file_name());
-        if entry.file_type()?.is_dir() { merge_extracted(&entry.path(), &target)?; }
-        else {
-            if target.exists() { fs::remove_file(&target)?; }
+        if entry.file_type()?.is_dir() {
+            merge_extracted(&entry.path(), &target)?;
+        } else {
+            if target.exists() {
+                fs::remove_file(&target)?;
+            }
             fs::rename(entry.path(), target)?;
         }
     }
@@ -387,8 +447,8 @@ mod tests {
         let archive = dir.join("bomb.zip");
         let file = fs::File::create(&archive).unwrap();
         let mut zip = zip::ZipWriter::new(file);
-        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
+        let options: zip::write::FileOptions<'_, ()> =
+            zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         for name in ["one.pth", "two.index"] {
             zip.start_file(name, options).unwrap();
             zip.write_all(&vec![0; 8192]).unwrap();
@@ -399,17 +459,43 @@ mod tests {
         fs::create_dir_all(&out).unwrap();
         fs::write(out.join("keep"), b"existing").unwrap();
         for limits in [
-            ArchiveLimits { total_bytes: 16384, entry_bytes: 4096, entries: 10 },
-            ArchiveLimits { total_bytes: 10000, entry_bytes: 8192, entries: 10 },
-            ArchiveLimits { total_bytes: 16384, entry_bytes: 8192, entries: 1 },
+            ArchiveLimits {
+                total_bytes: 16384,
+                entry_bytes: 4096,
+                entries: 10,
+            },
+            ArchiveLimits {
+                total_bytes: 10000,
+                entry_bytes: 8192,
+                entries: 10,
+            },
+            ArchiveLimits {
+                total_bytes: 16384,
+                entry_bytes: 8192,
+                entries: 1,
+            },
         ] {
             assert!(extract_zip_selected(&archive, &out, limits, |_| true).is_err());
             assert_eq!(fs::read(out.join("keep")).unwrap(), b"existing");
             assert!(!out.join("one.pth").exists());
-            assert!(!fs::read_dir(&dir).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(".extract-")));
+            assert!(!fs::read_dir(&dir).unwrap().any(|e| e
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".extract-")));
         }
         // Unsupported content consumes no expanded bytes and is not written.
-        extract_zip_selected(&archive, &out, ArchiveLimits { total_bytes: 1, entry_bytes: 1, entries: 10 }, |_| false).unwrap();
+        extract_zip_selected(
+            &archive,
+            &out,
+            ArchiveLimits {
+                total_bytes: 1,
+                entry_bytes: 1,
+                entries: 10,
+            },
+            |_| false,
+        )
+        .unwrap();
         assert!(!out.join("one.pth").exists());
         let _ = fs::remove_dir_all(dir);
     }
@@ -419,13 +505,31 @@ mod tests {
         let mut source = std::io::Cursor::new(vec![0; 2048]);
         let mut output = Vec::new();
         let mut total = 0;
-        assert!(copy_bounded(&mut source, &mut output, &mut total,
-            ArchiveLimits { total_bytes: 4096, entry_bytes: 1024, entries: 10 }).is_err());
+        assert!(copy_bounded(
+            &mut source,
+            &mut output,
+            &mut total,
+            ArchiveLimits {
+                total_bytes: 4096,
+                entry_bytes: 1024,
+                entries: 10
+            }
+        )
+        .is_err());
         assert!(output.is_empty());
         let mut source = std::io::Cursor::new(vec![0; 2048]);
         let mut total = 0;
-        assert!(copy_bounded(&mut source, &mut output, &mut total,
-            ArchiveLimits { total_bytes: 1024, entry_bytes: 4096, entries: 10 }).is_err());
+        assert!(copy_bounded(
+            &mut source,
+            &mut output,
+            &mut total,
+            ArchiveLimits {
+                total_bytes: 1024,
+                entry_bytes: 4096,
+                entries: 10
+            }
+        )
+        .is_err());
         assert!(output.is_empty());
         assert!(voice_member(Path::new("voice/MODEL.PTH")));
         assert!(voice_member(Path::new("voice/profiles/default.tmvp")));
@@ -460,7 +564,9 @@ mod tests {
 
     #[test]
     fn streaming_reader_never_consumes_more_than_the_budget_plus_one() {
-        struct Infinite { read: u64 }
+        struct Infinite {
+            read: u64,
+        }
         impl Read for Infinite {
             fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
                 buffer.fill(0);
@@ -472,8 +578,17 @@ mod tests {
             let mut source = Infinite { read: 0 };
             let mut total = already_read;
             let mut output = Vec::new();
-            assert!(copy_bounded(&mut source, &mut output, &mut total,
-                ArchiveLimits { total_bytes: total_limit, entry_bytes: entry_limit, entries: 1 }).is_err());
+            assert!(copy_bounded(
+                &mut source,
+                &mut output,
+                &mut total,
+                ArchiveLimits {
+                    total_bytes: total_limit,
+                    entry_bytes: entry_limit,
+                    entries: 1
+                }
+            )
+            .is_err());
             let budget = entry_limit.min(total_limit - already_read);
             assert_eq!(source.read, budget + 1);
             assert!(output.len() as u64 <= budget);
@@ -486,8 +601,8 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("forged.zip");
         let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
-        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
+        let options: zip::write::FileOptions<'_, ()> =
+            zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         zip.start_file("voice.pth", options).unwrap();
         zip.write_all(&vec![0; 8192]).unwrap();
         zip.finish().unwrap();
@@ -497,12 +612,19 @@ mod tests {
         bytes[22..26].copy_from_slice(&1u32.to_le_bytes());
         fs::write(&path, bytes).unwrap();
         let out = dir.join("out");
-        assert!(extract_zip_selected(&path, &out,
-            ArchiveLimits { total_bytes: 2048, entry_bytes: 1024, entries: 10 }, |_| true).is_err());
+        assert!(extract_zip_selected(
+            &path,
+            &out,
+            ArchiveLimits {
+                total_bytes: 2048,
+                entry_bytes: 1024,
+                entries: 10
+            },
+            |_| true
+        )
+        .is_err());
         assert!(!out.exists());
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         let _ = fs::remove_dir_all(dir);
     }
-
-
 }

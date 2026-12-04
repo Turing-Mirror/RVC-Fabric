@@ -129,9 +129,11 @@ pub fn onboarding(root: &Path) -> Value {
                 a.iter()
                     .map(|d| match d {
                         Value::String(x) => x.clone(),
-                        other => {
-                            other.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string()
-                        }
+                        other => other
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
                     })
                     .collect()
             })
@@ -184,9 +186,11 @@ mod tests {
                     a.iter()
                         .map(|d| match d {
                             Value::String(s) => s.clone(),
-                            other => {
-                                other.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string()
-                            }
+                            other => other
+                                .get("name")
+                                .and_then(|n| n.as_str())
+                                .unwrap_or("")
+                                .to_string(),
                         })
                         .collect::<Vec<_>>()
                 })

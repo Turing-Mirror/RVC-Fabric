@@ -997,7 +997,9 @@ pub(crate) fn realtime_start_guard() -> Result<std::sync::MutexGuard<'static, ()
     Ok(guard)
 }
 
-pub(crate) fn model_version_guard(root: &Path) -> Result<std::sync::MutexGuard<'static, ()>, String> {
+pub(crate) fn model_version_guard(
+    root: &Path,
+) -> Result<std::sync::MutexGuard<'static, ()>, String> {
     let guard = START_GATE.lock().unwrap_or_else(|e| e.into_inner());
     if busy() || realtime_active(root) {
         return Err(crate::i18n::t("modelVersions.engineBusy"));
@@ -1461,18 +1463,21 @@ pub(crate) fn run_queued(
     );
     let log_slice = crate::diagnostics::LogSlice::start(&log);
     let mut progress = Progress::default();
-    let result = run_inner(app, root, &req, &log, &mut progress, job_id, device)
-        .map_err(|raw| {
-            if raw == crate::i18n::t("s.a5ffdc95ee") { return raw; }
-            let raw = if crate::diagnostics::decode(&raw).is_some() { raw } else {
-                let mut value = json!({"phase":"error", "message":raw, "stage":progress.stage});
-                value["detail"] = json!(log_slice.text().unwrap_or_default());
-                training_error(&req, job_id, device, &value)
-            };
-            let mut failure = crate::diagnostics::decode(&raw).expect("training diagnostic");
-            failure.diagnostic.scope.attempt = attempt;
-            log_slice.finish(fabric_diagnostics::Feature::Training, failure.encoded())
-        });
+    let result = run_inner(app, root, &req, &log, &mut progress, job_id, device).map_err(|raw| {
+        if raw == crate::i18n::t("s.a5ffdc95ee") {
+            return raw;
+        }
+        let raw = if crate::diagnostics::decode(&raw).is_some() {
+            raw
+        } else {
+            let mut value = json!({"phase":"error", "message":raw, "stage":progress.stage});
+            value["detail"] = json!(log_slice.text().unwrap_or_default());
+            training_error(&req, job_id, device, &value)
+        };
+        let mut failure = crate::diagnostics::decode(&raw).expect("training diagnostic");
+        failure.diagnostic.scope.attempt = attempt;
+        log_slice.finish(fabric_diagnostics::Feature::Training, failure.encoded())
+    });
     let outcome = match &result {
         Ok(_) => "ok",
         Err(e) if e == &crate::i18n::t("s.a5ffdc95ee") => "cancelled",
@@ -1579,11 +1584,15 @@ fn run_inner(
         };
         note_progress(log, &v, progress);
         match v.get("phase").and_then(|x| x.as_str()).unwrap_or("") {
-            "error" => { fail = Some(v.clone()); }
+            "error" => {
+                fail = Some(v.clone());
+            }
             "done" => done = Some(v.clone()),
             _ => {}
         }
-        if v["phase"] != "error" { emit(app, v, job_id); }
+        if v["phase"] != "error" {
+            emit(app, v, job_id);
+        }
     }
 
     let st = child
@@ -2142,7 +2151,10 @@ mod tests {
         assert!(realtime_requested(&json!({"state":"running"}), &json!({})));
         assert!(realtime_requested(&json!({"state":"starting"}), &json!({})));
         assert!(realtime_requested(&json!({"state":"stopping"}), &json!({})));
-        assert!(realtime_requested(&json!({"state":"restarting"}), &json!({})));
+        assert!(realtime_requested(
+            &json!({"state":"restarting"}),
+            &json!({})
+        ));
         assert!(realtime_requested(
             &json!({"state":"idle","last_cmd_seq":4}),
             &json!({"cmd":"start","seq":5})
@@ -2166,26 +2178,41 @@ mod tests {
         raw["save_every_weights"] = json!(false);
         let disabled: TrainReq = serde_json::from_value(raw).unwrap();
         assert!(!disabled.save_every_weights);
-        let persisted: TrainReq = serde_json::from_value(serde_json::to_value(disabled).unwrap()).unwrap();
+        let persisted: TrainReq =
+            serde_json::from_value(serde_json::to_value(disabled).unwrap()).unwrap();
         assert!(!persisted.save_every_weights);
     }
 }
 
-pub(crate) fn training_error(req: &TrainReq, job_id: Option<&str>, device: &str, value: &Value) -> String {
+pub(crate) fn training_error(
+    req: &TrainReq,
+    job_id: Option<&str>,
+    device: &str,
+    value: &Value,
+) -> String {
     use fabric_diagnostics::{Backend, Feature, Operation};
     let mut e = crate::diagnostics::worker_evidence(Feature::Training, value);
     e.job_id = job_id.map(str::to_owned);
     e.context.retry_safe = Some(job_id.is_some());
-    e.context.batch.get_or_insert_with(|| std::collections::BTreeMap::from([("train".into(), req.batch_size)]));
+    e.context.batch.get_or_insert_with(|| {
+        std::collections::BTreeMap::from([("train".into(), req.batch_size)])
+    });
     if e.context.backend.is_none() {
-        e.context.backend = match device { "cuda" => Some(Backend::Cuda), "cpu" => Some(Backend::Cpu), _ => None };
+        e.context.backend = match device {
+            "cuda" => Some(Backend::Cuda),
+            "cpu" => Some(Backend::Cpu),
+            _ => None,
+        };
     }
     e.context.operation = Some(Operation::Train);
-    e.stage = Some(match e.stage.as_deref() {
-        Some("preprocess" | "f0" | "feature") => "format",
-        Some("train") => "train",
-        _ => "prepare",
-    }.into());
+    e.stage = Some(
+        match e.stage.as_deref() {
+            Some("preprocess" | "f0" | "feature") => "format",
+            Some("train") => "train",
+            _ => "prepare",
+        }
+        .into(),
+    );
     crate::diagnostics::failure(e, crate::i18n::t_worker_msg(value)).encoded()
 }
 
@@ -2193,32 +2220,63 @@ pub(crate) fn training_error(req: &TrainReq, job_id: Option<&str>, device: &str,
 mod diagnostic_tests {
     use super::*;
     fn request() -> TrainReq {
-        TrainReq { exp: "test".into(), dataset: "test".into(), sample_rate: "48k".into(),
-            total_epoch: 10, batch_size: 8, save_every: 5, f0_method: "rmvpe".into(),
-            resume: false, save_every_weights: true, output_dir: String::new() }
+        TrainReq {
+            exp: "test".into(),
+            dataset: "test".into(),
+            sample_rate: "48k".into(),
+            total_epoch: 10,
+            batch_size: 8,
+            save_every: 5,
+            f0_method: "rmvpe".into(),
+            resume: false,
+            save_every_weights: true,
+            output_dir: String::new(),
+        }
     }
     #[test]
     fn oom_uses_effective_stage_batch_and_precision() {
         let value = json!({"stage":"train","message":"failed",
             "detail":"torch.cuda.OutOfMemoryError: CUDA out of memory",
             "context":{"batch":{"train":4},"backend":"cuda","precision":"fp32"}});
-        let failure = crate::diagnostics::decode(&training_error(&request(), Some("job-1"), "cuda", &value)).unwrap();
+        let failure =
+            crate::diagnostics::decode(&training_error(&request(), Some("job-1"), "cuda", &value))
+                .unwrap();
         assert_eq!(failure.diagnostic.code, "diag.oom_gpu");
         assert_eq!(failure.diagnostic.scope.stage.as_deref(), Some("train"));
         assert!(failure.diagnostic.actions.iter().any(|a| matches!(a,
             fabric_diagnostics::Action::EditTrainingCopy { job_id, current: 4, suggested: 2, .. } if job_id == "job-1")));
         assert!(failure.diagnostic.detail.text.contains("fp32"));
-        let value = json!({"stage":"f0","detail":"CUDA out of memory","context":{"batch":{"train":4}}});
-        let failure = crate::diagnostics::decode(&training_error(&request(), Some("job-1"), "cuda", &value)).unwrap();
+        let value =
+            json!({"stage":"f0","detail":"CUDA out of memory","context":{"batch":{"train":4}}});
+        let failure =
+            crate::diagnostics::decode(&training_error(&request(), Some("job-1"), "cuda", &value))
+                .unwrap();
         assert_eq!(failure.diagnostic.title.key, "diag.title.trainingFormat");
-        assert!(!failure.diagnostic.actions.iter().any(|a| matches!(a, fabric_diagnostics::Action::EditTrainingCopy { .. })));
+        assert!(!failure
+            .diagnostic
+            .actions
+            .iter()
+            .any(|a| matches!(a, fabric_diagnostics::Action::EditTrainingCopy { .. })));
     }
     #[test]
     fn unknown_training_failure_can_be_retried_without_guessing() {
-        let failure = crate::diagnostics::decode(&training_error(&request(), Some("job-2"), "cpu",
-            &json!({"stage":"train","detail":"unexpected worker exit","exit_code":1}))).unwrap();
+        let failure = crate::diagnostics::decode(&training_error(
+            &request(),
+            Some("job-2"),
+            "cpu",
+            &json!({"stage":"train","detail":"unexpected worker exit","exit_code":1}),
+        ))
+        .unwrap();
         assert_eq!(failure.diagnostic.code, "diag.unknown");
-        assert!(failure.diagnostic.steps.iter().any(|s| s.key == "diag.step.retry"));
-        assert!(failure.diagnostic.detail.text.contains("unexpected worker exit"));
+        assert!(failure
+            .diagnostic
+            .steps
+            .iter()
+            .any(|s| s.key == "diag.step.retry"));
+        assert!(failure
+            .diagnostic
+            .detail
+            .text
+            .contains("unexpected worker exit"));
     }
 }

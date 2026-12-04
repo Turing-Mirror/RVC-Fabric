@@ -162,7 +162,23 @@ impl Clips {
         retired
     }
     pub fn status(&self) -> Value {
-        json!(self.tracks.iter().map(|(id,c)|json!({"id":id,"name":c.entry.name,"paused":c.paused,"pos":c.position,
-        "position":c.position as f64/48000.0,"duration":c.stream.range.frames()as f64/48000.0,"gain":c.gain,"loop":c.looping.load(Ordering::Acquire)})).collect::<Vec<_>>())
+        const RATE: f64 = 48000.0;
+        let tracks: Vec<Value> = self
+            .tracks
+            .iter()
+            .map(|(id, c)| {
+                json!({
+                    "id": id,
+                    "name": c.entry.name,
+                    "paused": c.paused,
+                    "pos": c.position,
+                    "position": c.position as f64 / RATE,
+                    "duration": c.stream.range.frames() as f64 / RATE,
+                    "gain": c.gain,
+                    "loop": c.looping.load(Ordering::Acquire),
+                })
+            })
+            .collect();
+        json!(tracks)
     }
 }

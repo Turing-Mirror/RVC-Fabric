@@ -108,10 +108,7 @@ pub fn toggle_mute(root: &Path) -> Result<AudioVolumeStatus, String> {
 pub fn audio_voice_volume_get(
     state: State<'_, Mutex<crate::AppState>>,
 ) -> Result<AudioVolumeStatus, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
-    Ok(volume_settings(&crate::root_clone(&state)?))
-
-    })();
+    let result: Result<_, String> = (|| Ok(volume_settings(&crate::root_clone(&state)?)))();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_volume_get", error))
 }
 
@@ -122,10 +119,9 @@ pub fn audio_voice_volume_adjust(
     direction: i8,
 ) -> Result<AudioVolumeStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let status = adjust_volume(&crate::root_clone(&state)?, direction)?;
-    let _ = crate::diagnostics::emit(&app, "audio-volume://changed", status);
-    Ok(status)
-
+        let status = adjust_volume(&crate::root_clone(&state)?, direction)?;
+        let _ = crate::diagnostics::emit(&app, "audio-volume://changed", status);
+        Ok(status)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_volume_adjust", error))
 }
@@ -137,10 +133,9 @@ pub fn audio_voice_volume_set(
     volume: f32,
 ) -> Result<AudioVolumeStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let status = set_volume(&crate::root_clone(&state)?, volume)?;
-    let _ = crate::diagnostics::emit(&app, "audio-volume://changed", status);
-    Ok(status)
-
+        let status = set_volume(&crate::root_clone(&state)?, volume)?;
+        let _ = crate::diagnostics::emit(&app, "audio-volume://changed", status);
+        Ok(status)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_volume_set", error))
 }
@@ -151,10 +146,9 @@ pub fn audio_voice_volume_toggle(
     state: State<'_, Mutex<crate::AppState>>,
 ) -> Result<AudioVolumeStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let status = toggle_mute(&crate::root_clone(&state)?)?;
-    let _ = crate::diagnostics::emit(&app, "audio-volume://changed", status);
-    Ok(status)
-
+        let status = toggle_mute(&crate::root_clone(&state)?)?;
+        let _ = crate::diagnostics::emit(&app, "audio-volume://changed", status);
+        Ok(status)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_volume_toggle", error))
 }
@@ -234,11 +228,15 @@ fn local_output(root: &Path, voice_device: &str) -> Option<String> {
     if let Some(id) = chosen {
         return Some(id.to_string());
     }
-    let name = config.get("monitor_device").and_then(|value| value.as_str())?;
+    let name = config
+        .get("monitor_device")
+        .and_then(|value| value.as_str())?;
     let devices = output::devices().ok()?;
     match_output_name(
         name,
-        devices.iter().map(|device| (device.id.as_str(), device.name.as_str())),
+        devices
+            .iter()
+            .map(|device| (device.id.as_str(), device.name.as_str())),
         voice_device,
     )
 }
@@ -286,18 +284,24 @@ fn match_output_name<'a>(
 /// 变声后的声音和插播的音频在这里混在一起，从这一台出去。没选或对不上时为 None。
 pub fn voice_device(root: &Path) -> Option<String> {
     let config = crate::config::read(root);
-    let name = config.get("sg_output_device").and_then(|value| value.as_str())?;
+    let name = config
+        .get("sg_output_device")
+        .and_then(|value| value.as_str())?;
     let devices = output::devices().ok()?;
     find_output_by_name(
         name,
-        devices.iter().map(|device| (device.id.as_str(), device.name.as_str())),
+        devices
+            .iter()
+            .map(|device| (device.id.as_str(), device.name.as_str())),
         "",
     )
 }
 
 /// Local output that mirrors voice playback, or `None` when music monitoring is off.
 fn monitor_device(root: &Path, voice_device: &str) -> Option<String> {
-    if crate::mobile::computer_route_explicit() {return None;}
+    if crate::mobile::computer_route_explicit() {
+        return None;
+    }
     if crate::config::read(root)
         .get("audio_music_monitor")
         .and_then(serde_json::Value::as_bool)
@@ -314,7 +318,8 @@ fn sync_mic_monitor(voice: &mut VoiceState, root: &Path) {
     let Some(bus) = voice.bus.as_ref() else {
         return;
     };
-    let wanted = !crate::mobile::computer_route_explicit() && voice.shell_mic_monitor
+    let wanted = !crate::mobile::computer_route_explicit()
+        && voice.shell_mic_monitor
         && bus.microphone_attached()
         && crate::config::read(root)
             .get("monitor_self")
@@ -324,7 +329,10 @@ fn sync_mic_monitor(voice: &mut VoiceState, root: &Path) {
         .then(|| local_output(root, bus.device_id()))
         .flatten();
     let source = bus.format();
-    let current = voice.monitor.as_ref().map(|monitor| monitor.device_id().to_string());
+    let current = voice
+        .monitor
+        .as_ref()
+        .map(|monitor| monitor.device_id().to_string());
     let active = bus.has_mic_tee();
     if active && target.is_some() && current == target {
         return;
@@ -427,7 +435,11 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
     if voice.pending != 0 {
         return Err("audio_voice_engine_active".into());
     }
-    let configured = if crate::mobile::computer_route_explicit() {String::new()} else {voice_device(root).unwrap_or_default()};
+    let configured = if crate::mobile::computer_route_explicit() {
+        String::new()
+    } else {
+        voice_device(root).unwrap_or_default()
+    };
     #[cfg(windows)]
     let descriptor = {
         if !configured.is_empty()
@@ -450,10 +462,11 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
             if engine_output_active(root) {
                 return Err(crate::i18n::t("audio.voiceEngineActive"));
             }
-            if !selected.is_empty() && crate::config::read(root)
-                .get("audio_preview_device_id")
-                .and_then(|value| value.as_str())
-                == Some(selected.as_str())
+            if !selected.is_empty()
+                && crate::config::read(root)
+                    .get("audio_preview_device_id")
+                    .and_then(|value| value.as_str())
+                    == Some(selected.as_str())
             {
                 return Err(crate::i18n::t("audio.voiceDeviceInvalid"));
             }
@@ -476,7 +489,8 @@ pub fn begin_engine_start(root: &Path) -> Result<EngineStartGuard, String> {
                 .unwrap_or(0.25);
             match bus.attach_microphone(block_seconds) {
                 Ok(mut descriptor) => {
-                    voice.shell_mic_monitor = crate::mobile::computer_route_explicit() || local_output(root, &selected).is_some();
+                    voice.shell_mic_monitor = crate::mobile::computer_route_explicit()
+                        || local_output(root, &selected).is_some();
                     descriptor.monitor = voice.shell_mic_monitor;
                     sync_mic_monitor(&mut voice, root);
                     Some(descriptor)
@@ -525,7 +539,11 @@ pub fn on_engine_stopped() -> Result<(), String> {
 }
 
 pub fn output_available(id: &str) -> bool {
-    VOICE.lock().unwrap_or_else(|e| e.into_inner()).bus.as_ref()
+    VOICE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .bus
+        .as_ref()
         .is_some_and(|bus| bus.device_id() == id && bus.output_available())
 }
 
@@ -623,17 +641,17 @@ pub async fn audio_voice_start(
     mode: Option<String>,
 ) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let overlay = match mode.as_deref().unwrap_or("replace") {
-        "replace" => false,
-        "overlay" => true,
-        _ => return Err("audio_playback_mode_invalid".into()),
-    };
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || start_entry(&root, entry_id, overlay))
-        .await
-        .map_err(|e| e.to_string())?
-
-    }.await;
+        let overlay = match mode.as_deref().unwrap_or("replace") {
+            "replace" => false,
+            "overlay" => true,
+            _ => return Err("audio_playback_mode_invalid".into()),
+        };
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || start_entry(&root, entry_id, overlay))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_start", error))
 }
 
@@ -644,12 +662,27 @@ pub fn start_entry(
     entry_id: String,
     overlay: bool,
 ) -> Result<VoicePlaybackStatus, String> {
-    let device_id = if crate::mobile::computer_route_explicit() {VOICE.lock().unwrap_or_else(|e|e.into_inner()).bus.as_ref().map(|b|b.device_id().to_string()).unwrap_or_default()} else {voice_device(root).ok_or("audio_voice_device_missing")?};
-    start_entry_placed(root, entry_id, device_id, StartOptions::new(if overlay {
-        MusicPlacement::Overlay
+    let device_id = if crate::mobile::computer_route_explicit() {
+        VOICE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .bus
+            .as_ref()
+            .map(|b| b.device_id().to_string())
+            .unwrap_or_default()
     } else {
-        MusicPlacement::ReplaceAll
-    }))
+        voice_device(root).ok_or("audio_voice_device_missing")?
+    };
+    start_entry_placed(
+        root,
+        entry_id,
+        device_id,
+        StartOptions::new(if overlay {
+            MusicPlacement::Overlay
+        } else {
+            MusicPlacement::ReplaceAll
+        }),
+    )
 }
 
 struct StartOptions {
@@ -685,10 +718,11 @@ fn start_entry_placed(
             return Err("audio_voice_engine_active".into());
         }
         let cfg = crate::config::read(root);
-        if !device_id.is_empty() && cfg
-            .get("audio_preview_device_id")
-            .and_then(|value| value.as_str())
-            == Some(device_id.as_str())
+        if !device_id.is_empty()
+            && cfg
+                .get("audio_preview_device_id")
+                .and_then(|value| value.as_str())
+                == Some(device_id.as_str())
         {
             return Err("audio_voice_device_is_preview".into());
         }
@@ -739,7 +773,10 @@ fn start_entry_placed(
             let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
             match voice.bus.as_ref() {
                 Some(bus) if bus.device_id() == device_id && !bus.failed() => bus.format(),
-                _ if device_id.is_empty()=>fabric_audio::format::PcmFormat{sample_rate:48000,channels:1},
+                _ if device_id.is_empty() => fabric_audio::format::PcmFormat {
+                    sample_rate: 48000,
+                    channels: 1,
+                },
                 _ => output::device_format(&device_id)?,
             }
         };
@@ -765,7 +802,9 @@ fn start_entry_placed(
             let format = {
                 let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
                 match voice.monitor.as_ref() {
-                    Some(bus) if bus.device_id() == monitor_id && !bus.failed() => Some(bus.format()),
+                    Some(bus) if bus.device_id() == monitor_id && !bus.failed() => {
+                        Some(bus.format())
+                    }
                     _ => None,
                 }
             }
@@ -849,16 +888,21 @@ fn start_entry_placed(
         let status = playback_status(voice.bus.as_ref().unwrap(), request);
         voice.last = VoicePlaybackStatus::idle();
         voice.recent = Some((entry_id.clone(), device_id));
-        play_monitor(&mut voice, root, monitor, NewMonitor {
-            id: request,
-            entry_id,
-            name: source.name,
-            looping,
-            paused: options.paused,
-            gain: source.gain,
-            master_gain,
-            placement,
-        });
+        play_monitor(
+            &mut voice,
+            root,
+            monitor,
+            NewMonitor {
+                id: request,
+                entry_id,
+                name: source.name,
+                looping,
+                paused: options.paused,
+                gain: source.gain,
+                master_gain,
+                placement,
+            },
+        );
         watch(request);
         Ok(status)
     })();
@@ -964,10 +1008,7 @@ pub fn audio_voice_monitor_set(
     state: State<'_, Mutex<crate::AppState>>,
     enabled: bool,
 ) -> Result<bool, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
-    set_monitor(&crate::root_clone(&state)?, enabled)
-
-    })();
+    let result: Result<_, String> = (|| set_monitor(&crate::root_clone(&state)?, enabled))();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_monitor_set", error))
 }
 
@@ -976,14 +1017,20 @@ pub fn audio_voice_monitor_set(
 pub fn replay(root: &Path, instance_id: Option<u64>) -> Result<VoicePlaybackStatus, String> {
     let target = {
         let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
-        let active = voice
-            .bus
-            .as_ref()
-            .and_then(|bus| instance_id.or_else(|| bus.latest_music_id()).map(|id| (bus, id)));
+        let active = voice.bus.as_ref().and_then(|bus| {
+            instance_id
+                .or_else(|| bus.latest_music_id())
+                .map(|id| (bus, id))
+        });
         match active {
             Some((bus, id)) => {
                 let music = bus.music_status(id).ok_or("audio_playback_not_playing")?;
-                Some((id, music.entry_id, bus.device_id().to_string(), music.looping))
+                Some((
+                    id,
+                    music.entry_id,
+                    bus.device_id().to_string(),
+                    music.looping,
+                ))
             }
             None if instance_id.is_some() => return Err("audio_playback_not_playing".into()),
             None => None,
@@ -1063,12 +1110,12 @@ pub async fn audio_voice_seek(
     seconds: f64,
 ) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || seek(&root, instance_id, seconds))
-        .await
-        .map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || seek(&root, instance_id, seconds))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_seek", error))
 }
 
@@ -1096,10 +1143,7 @@ pub fn audio_voice_loop(
     instance_id: Option<u64>,
     looping: Option<bool>,
 ) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
-    set_loop(instance_id, looping)
-
-    })();
+    let result: Result<_, String> = (|| set_loop(instance_id, looping))();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_loop", error))
 }
 
@@ -1109,12 +1153,12 @@ pub async fn audio_voice_replay(
     instance_id: Option<u64>,
 ) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || replay(&root, instance_id))
-        .await
-        .map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || replay(&root, instance_id))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_replay", error))
 }
 
@@ -1145,18 +1189,17 @@ pub fn audio_voice_pause(
     instance_id: Option<u64>,
 ) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
-    let bus = voice.bus.as_mut().ok_or("audio_playback_not_playing")?;
-    let id = instance_id
-        .or_else(|| bus.latest_music_id())
-        .ok_or("audio_playback_not_playing")?;
-    bus.pause(id, paused)?;
-    let status = playback_status(bus, id);
-    voice.with_monitor(|monitor| {
-        let _ = monitor.pause(id, paused);
-    });
-    Ok(status)
-
+        let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+        let bus = voice.bus.as_mut().ok_or("audio_playback_not_playing")?;
+        let id = instance_id
+            .or_else(|| bus.latest_music_id())
+            .ok_or("audio_playback_not_playing")?;
+        bus.pause(id, paused)?;
+        let status = playback_status(bus, id);
+        voice.with_monitor(|monitor| {
+            let _ = monitor.pause(id, paused);
+        });
+        Ok(status)
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_pause", error))
 }
@@ -1178,20 +1221,21 @@ pub fn toggle_pause_latest() -> Result<VoicePlaybackStatus, String> {
 }
 
 #[tauri::command]
-pub fn audio_voice_stop_instance(instance_id: u64) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
+pub fn audio_voice_stop_instance(
+    instance_id: u64,
+) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
     let result: Result<_, String> = (|| {
-    let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
-    let bus = voice.bus.as_mut().ok_or("audio_playback_not_playing")?;
-    bus.stop_music(instance_id)?;
-    if !bus.has_music() && !bus.microphone_attached() {
-        voice.bus = None;
-    }
-    voice.with_monitor(|monitor| {
-        let _ = monitor.stop_music(instance_id);
-    });
-    voice.last = VoicePlaybackStatus::idle();
-    Ok(current_status(&voice))
-
+        let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+        let bus = voice.bus.as_mut().ok_or("audio_playback_not_playing")?;
+        bus.stop_music(instance_id)?;
+        if !bus.has_music() && !bus.microphone_attached() {
+            voice.bus = None;
+        }
+        voice.with_monitor(|monitor| {
+            let _ = monitor.stop_music(instance_id);
+        });
+        voice.last = VoicePlaybackStatus::idle();
+        Ok(current_status(&voice))
     })();
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_stop_instance", error))
 }
@@ -1255,10 +1299,14 @@ mod tests {
             ("phones", "耳机 (Realtek(R) Audio Headphones Output)"),
             ("speakers", "Speakers"),
         ];
-        let find = |name: &str, voice: &str| match_output_name(name, devices.iter().copied(), voice);
+        let find =
+            |name: &str, voice: &str| match_output_name(name, devices.iter().copied(), voice);
         assert_eq!(find("speakers", "cable").as_deref(), Some("speakers"));
         // MME truncates to 31 characters.
-        assert_eq!(find("耳机 (Realtek(R) Audio Headphones", "cable").as_deref(), Some("phones"));
+        assert_eq!(
+            find("耳机 (Realtek(R) Audio Headphones", "cable").as_deref(),
+            Some("phones")
+        );
         assert_eq!(find("Speak", "cable"), None);
         assert_eq!(find("CABLE Input (VB-Audio Virtual Cable)", "phones"), None);
         assert_eq!(find("Speakers", "speakers"), None);
@@ -1274,9 +1322,15 @@ mod tests {
         ];
         let find = |name: &str| find_output_by_name(name, devices.iter().copied(), "");
         // 变声的输出就是虚拟声卡，不能像本地监听那样把 cable 排除掉。
-        assert_eq!(find("CABLE Input (VB-Audio Virtual Cable)").as_deref(), Some("cable"));
+        assert_eq!(
+            find("CABLE Input (VB-Audio Virtual Cable)").as_deref(),
+            Some("cable")
+        );
         // MME 截到 31 个字符。
-        assert_eq!(find("CABLE Input (VB-Audio Virtual C").as_deref(), Some("cable"));
+        assert_eq!(
+            find("CABLE Input (VB-Audio Virtual C").as_deref(),
+            Some("cable")
+        );
         // 名字完全相同的优先于前缀相同的。
         assert_eq!(find("speakers").as_deref(), Some("speakers"));
         assert_eq!(find("Unknown device name here"), None);

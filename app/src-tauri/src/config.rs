@@ -793,8 +793,7 @@ pub fn update(root: &Path, patch: Map<String, Value>) -> Result<Value, String> {
         } else {
             match crate::worker::set_hot(root, p) {
                 Ok(_) => {
-                    needs_restart
-                        .retain(|k| k != "monitor_self" && k != "monitor_device");
+                    needs_restart.retain(|k| k != "monitor_self" && k != "monitor_device");
                 }
                 Err(e) => {
                     crate::logging::shell_log!("monitor hot-apply dispatch failed: {e}");

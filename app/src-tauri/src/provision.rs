@@ -388,9 +388,7 @@ pub fn cpu_name() -> String {
 /// 物理内存总量（GB，一位小数）。读不出来就给 0，界面把它当「未知」。
 #[cfg(windows)]
 pub fn memory_gb() -> f64 {
-    use windows_sys::Win32::System::SystemInformation::{
-        GlobalMemoryStatusEx, MEMORYSTATUSEX,
-    };
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     unsafe {
         let mut st: MEMORYSTATUSEX = std::mem::zeroed();
         st.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
@@ -689,18 +687,20 @@ fn format_speed(bps: u64) -> String {
 /// 一遍还是同样的错，真正要动的是杀软白名单或者磁盘空间。
 fn extract_error_text(raw: &str) -> String {
     let compatibility = (|| -> String {
-    let why = crate::download::explain_error(raw)
-        .map(crate::i18n::t)
-        .unwrap_or_else(|| crate::i18n::t("s.rtExtractFailed"));
-    format!(
-        "{}\n\n{}\n\n{}",
-        why,
-        crate::i18n::t("s.rtExtractHelp"),
-        crate::i18n::te("s.dlDetail", &raw),
-    )
-
+        let why = crate::download::explain_error(raw)
+            .map(crate::i18n::t)
+            .unwrap_or_else(|| crate::i18n::t("s.rtExtractFailed"));
+        format!(
+            "{}\n\n{}\n\n{}",
+            why,
+            crate::i18n::t("s.rtExtractHelp"),
+            crate::i18n::te("s.dlDetail", &raw),
+        )
     })();
-    let mut evidence = fabric_diagnostics::Evidence::new(fabric_diagnostics::Feature::Provision, crate::diagnostics::error_id());
+    let mut evidence = fabric_diagnostics::Evidence::new(
+        fabric_diagnostics::Feature::Provision,
+        crate::diagnostics::error_id(),
+    );
     evidence.text = raw.to_owned();
     evidence.context.operation = Some(fabric_diagnostics::Operation::Extract);
     evidence.context.retry_safe = Some(false);
@@ -723,7 +723,8 @@ fn emit_progress_speed(
     // Keep a fractional percent so multi-GB downloads do not sit at "0%" until
     // hundreds of MB have landed (round(0.4) == 0).
     let pct = ((done as f64 / total as f64) * 100.0).clamp(0.0, 100.0);
-    let _ = crate::diagnostics::emit(&app, 
+    let _ = crate::diagnostics::emit(
+        &app,
         "provision-progress",
         json!({
             "phase": phase,
@@ -870,7 +871,13 @@ pub fn run_provision(
         }
 
         let size = spec.size_bytes.max(part.size_bytes);
-        emit_progress(&app, "connecting:", 0, size.max(1), &crate::i18n::t("s.setupConnecting"));
+        emit_progress(
+            &app,
+            "connecting:",
+            0,
+            size.max(1),
+            &crate::i18n::t("s.setupConnecting"),
+        );
 
         let cache = cache_dir(&root);
         let dest_file = cache.join(if part.name.is_empty() {

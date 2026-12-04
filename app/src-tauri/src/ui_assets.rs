@@ -45,9 +45,7 @@ fn resolve_external_dir() -> Option<PathBuf> {
         candidates.push(cwd.join("frontend"));
         candidates.push(cwd.join("..").join("frontend"));
     }
-    candidates
-        .into_iter()
-        .find(|p| p.join(INDEX).is_file())
+    candidates.into_iter().find(|p| p.join(INDEX).is_file())
 }
 
 /// Very small extension → MIME map. Enough for a Vite build output.
@@ -220,7 +218,8 @@ pub fn serve(app: &AppHandle, req: Request<Vec<u8>>) -> Response<Vec<u8>> {
         }
     }
 
-    crate::logging::shell_log!("界面资源缺失 404 rel={rel:?} uri={:?} 外部目录={:?}",
+    crate::logging::shell_log!(
+        "界面资源缺失 404 rel={rel:?} uri={:?} 外部目录={:?}",
         req.uri(),
         external_dir()
     );
@@ -302,7 +301,10 @@ mod tests {
     fn finds_the_swappable_dir_when_built() {
         // Repo has app/frontend/ after `npm run build`; tests run from src-tauri.
         if std::path::Path::new("../frontend/index.html").is_file() {
-            assert!(external_dir().is_some(), "external frontend should be found");
+            assert!(
+                external_dir().is_some(),
+                "external frontend should be found"
+            );
         }
     }
 }

@@ -95,7 +95,8 @@ pub fn status(root: &Path) -> Value {
 }
 
 fn emit(app: &AppHandle, phase: &str, message: String, percent: u8) {
-    let _ = crate::diagnostics::emit(&app, 
+    let _ = crate::diagnostics::emit(
+        &app,
         "runtime-migration-progress",
         json!({
             "phase": phase,
@@ -219,11 +220,7 @@ mod tests {
         let root = crate::testutil::scratch("runtime-migration-meta");
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
-        fs::write(
-            paths::package_meta_path(&root),
-            r#"{"variant":"nvidia"}"#,
-        )
-        .unwrap();
+        fs::write(paths::package_meta_path(&root), r#"{"variant":"nvidia"}"#).unwrap();
         assert_eq!(metadata_variant(&root).as_deref(), Some("nvidia"));
         let _ = fs::remove_dir_all(&root);
     }
@@ -243,10 +240,18 @@ mod tests {
         let base = crate::testutil::scratch("runtime-migration-dev-meta");
         let _ = fs::remove_dir_all(&base);
         let repo = base.join("repo");
-        let root = repo.join("app").join("src-tauri").join("target").join("debug");
+        let root = repo
+            .join("app")
+            .join("src-tauri")
+            .join("target")
+            .join("debug");
         fs::create_dir_all(&root).unwrap();
         fs::create_dir_all(repo.join(".git")).unwrap();
-        fs::write(repo.join("app").join("src-tauri").join("Cargo.toml"), b"[package]").unwrap();
+        fs::write(
+            repo.join("app").join("src-tauri").join("Cargo.toml"),
+            b"[package]",
+        )
+        .unwrap();
         fs::write(repo.join("package_meta.json"), r#"{"variant":"nvidia50"}"#).unwrap();
 
         assert_eq!(metadata_variant(&root).as_deref(), Some("nvidia50"));

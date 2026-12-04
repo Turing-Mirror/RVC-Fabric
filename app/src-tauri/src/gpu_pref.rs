@@ -49,8 +49,7 @@ fn is_virtual(name: &str) -> bool {
 /// 独显。有独显才谈得上「独显被训练占满、界面退回集显」这件事。
 fn is_discrete(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    if n.contains("nvidia") || n.contains("geforce") || n.contains("quadro") || n.contains("rtx")
-    {
+    if n.contains("nvidia") || n.contains("geforce") || n.contains("quadro") || n.contains("rtx") {
         return true;
     }
     // AMD 的集显叫 Radeon(TM) 610M / 780M / Graphics，独显是 RX 系列和 Pro。
@@ -77,11 +76,16 @@ mod imp {
     };
 
     fn wide(s: &str) -> Vec<u16> {
-        OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+        OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
     }
 
     fn exe_path() -> Option<String> {
-        std::env::current_exe().ok().map(|p| p.display().to_string())
+        std::env::current_exe()
+            .ok()
+            .map(|p| p.display().to_string())
     }
 
     /// 注册表里这个 exe 现在的首选项。没有键 / 没有值都返回 None。
@@ -109,7 +113,9 @@ mod imp {
                 return None;
             }
             let chars = (cb as usize / 2).saturating_sub(1).min(buf.len());
-            let s = OsString::from_wide(&buf[..chars]).to_string_lossy().to_string();
+            let s = OsString::from_wide(&buf[..chars])
+                .to_string_lossy()
+                .to_string();
             if s.is_empty() {
                 None
             } else {
@@ -206,7 +212,9 @@ mod tests {
     fn single_gpu_is_left_alone() {
         // 台机一块独显：没有第二块卡可退，写了只是白改用户的系统设置。
         assert!(!should_prefer_low_power(&v(&["NVIDIA GeForce RTX 4090"])));
-        assert!(!should_prefer_low_power(&v(&["Intel(R) Iris(R) Xe Graphics"])));
+        assert!(!should_prefer_low_power(&v(&[
+            "Intel(R) Iris(R) Xe Graphics"
+        ])));
     }
 
     #[test]

@@ -32,7 +32,10 @@ mod imp {
     };
 
     fn wide(s: &str) -> Vec<u16> {
-        OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+        OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
     }
 
     fn last_win_error() -> String {
@@ -44,11 +47,19 @@ mod imp {
 
     /// 读 Run 值；键不存在 / 值不存在 / 读失败一律当未开启。
     pub fn read_value() -> AutostartStatus {
-        let mut out = AutostartStatus { enabled: false, path: String::new() };
+        let mut out = AutostartStatus {
+            enabled: false,
+            path: String::new(),
+        };
         unsafe {
             let mut key: HKEY = std::ptr::null_mut();
-            if RegOpenKeyExW(HKEY_CURRENT_USER, wide(RUN_KEY).as_ptr(), 0, KEY_READ, &mut key)
-                != ERROR_SUCCESS
+            if RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                wide(RUN_KEY).as_ptr(),
+                0,
+                KEY_READ,
+                &mut key,
+            ) != ERROR_SUCCESS
             {
                 return out;
             }
@@ -96,8 +107,7 @@ mod imp {
                 return Err(crate::i18n::t("s.autostartReadFail"));
             }
             let rc = if enabled {
-                let exe = std::env::current_exe()
-                    .map_err(|e| format!("current_exe: {e}"))?;
+                let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
                 let quoted = format!("\"{}\"", exe.display());
                 let mut val = wide(&quoted);
                 RegSetValueExW(
@@ -113,7 +123,10 @@ mod imp {
             };
             RegCloseKey(key);
             if rc != ERROR_SUCCESS {
-                crate::logging::shell_log!("autostart write Run value failed: {}", last_win_error());
+                crate::logging::shell_log!(
+                    "autostart write Run value failed: {}",
+                    last_win_error()
+                );
                 return Err(crate::i18n::t("s.autostartWriteFail"));
             }
         }
@@ -125,7 +138,10 @@ mod imp {
 mod imp {
     use super::AutostartStatus;
     pub fn read_value() -> AutostartStatus {
-        AutostartStatus { enabled: false, path: String::new() }
+        AutostartStatus {
+            enabled: false,
+            path: String::new(),
+        }
     }
     pub fn write_value(_enabled: bool) -> Result<(), String> {
         Err(crate::i18n::t("s.autostartWindowsOnly"))

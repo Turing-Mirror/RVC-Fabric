@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
@@ -41,6 +41,7 @@ export function VoiceIso({
   const [level, setLevel] = useState<number | undefined>(undefined);
   const [sec, setSec] = useState(0);
   const [err, setErr] = useState("");
+  useErrorNoticeEffect(err, { key: "voice-iso", feature: "recording" });
   // 录音事件和语音转换页共用一个通道，只在本组件发起录制时处理。
   const mine = useRef(false);
 
@@ -173,11 +174,9 @@ export function VoiceIso({
               </Btn>
             )}
           </div>
-          {err ? (
-            <ErrorNote text={err} feature="recording" />
-          ) : (
+          {note ? (
             <p className="m-0 mt-1.5 text-[12.5px] leading-relaxed text-[var(--meta)]">{note}</p>
-          )}
+          ) : null}
         </div>
       </div>
     </>

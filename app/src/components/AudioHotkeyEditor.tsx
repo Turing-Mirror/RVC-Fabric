@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { invoke } from "../lib/invoke";
@@ -39,6 +39,7 @@ export function AudioHotkeyEditor({ entries, entryId, group, title, query = "" }
   const [busy, setBusy] = useState(false);
   const [arming, setArming] = useState(false);
   const [error, setError] = useState("");
+  useErrorNoticeEffect(error, { key: `audio-hotkeys-${entryId ?? group ?? "all"}`, feature: "settings" });
   const [recording, setRecording] = useState<string | null>(null);
   const recordingRef = useRef<string | null>(null);
   const armingRef = useRef<string | null>(null);
@@ -200,7 +201,6 @@ export function AudioHotkeyEditor({ entries, entryId, group, title, query = "" }
       <span className="text-[13px] text-[var(--ink)]">{title ?? t("audio.hotkeySection")}</span>
       <Btn disabled={busy || arming || (group === "entries" && available.length === 0)} onClick={add}>{t("audio.hotkeyAdd")}</Btn>
     </div>
-    {error ? <ErrorNote text={error} feature="settings" /> : null}
     {shown.length === 0 ? <p>{t(needle ? "audio.hotkeyNoMatch" : "audio.hotkeyEmpty")}</p> : shown.map((binding) => <div key={binding.binding_id}
       className="flex flex-wrap items-end gap-2 rounded-[var(--rs)] bg-[var(--group)] px-3 py-2">
       {!entryId && group !== "entries" ? <label>{t("audio.hotkeyAction")}

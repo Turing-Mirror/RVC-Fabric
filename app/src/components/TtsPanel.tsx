@@ -10,7 +10,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Icon, SearchBox, TextArea, TextInput } from "trm-ui";
 import { Btn, HelpMark } from "./ui";
 import { Collapse, Leave } from "./Presence";
-import { ErrorNote } from "./ErrorNote";
+import { ErrorDialog, InlineRowError, useErrorNotice } from "./ErrorNote";
 import { Field, RangeBar, Select, SliderValue, Toggle } from "./controls";
 import { CatalogTransition } from "./CatalogTransition";
 import { SegmentControl } from "./SegmentControl";
@@ -523,18 +523,16 @@ function StsSection() {
   // 码）、invoke 拒绝一次（只剩文本）。后到的没带码时不能把先到的抹掉，否则
   // 错误码上配的动作按钮会闪一下就消失。
   const errRef = useRef({ text: "", code: "" });
-  const [msgCode, setMsgCode] = useState("");
+  const { report: reportNotice } = useErrorNotice();
   const showErr = useCallback((v: string, code?: string | null) => {
     const c = code ?? (v === errRef.current.text ? errRef.current.code : "");
     errRef.current = { text: v, code: c };
     setMsgErr(true);
     setMsg(v);
-    setMsgCode(c);
   }, []);
   const showInfo = useCallback((v: string) => {
     setMsgErr(false);
     setMsg(v);
-    setMsgCode("");
   }, []);
 
   // 批量里转失败被跳过的文件。整批不再因为一个坏文件中止，所以得有地方交代
@@ -1084,7 +1082,7 @@ function StsSection() {
       el.onerror = () => {
         if (audioRef.current !== el) return;
         stopPlay();
-        showErr(errorWithTitle("", "s.stsPlayFail", "voicechange"));
+        reportNotice({ key: "sts-preview", text: errorWithTitle("", "s.stsPlayFail", "voicechange"), feature: "voicechange" });
       };
       if (at > 0) {
         el.onloadedmetadata = () => {
@@ -1098,11 +1096,11 @@ function StsSection() {
       void el.play().catch((error) => {
         if (audioRef.current !== el) return;
         stopPlay();
-        showErr(errorWithTitle(error, "s.stsPlayFail", "voicechange"));
+        reportNotice({ key: "sts-preview", text: errorWithTitle(error, "s.stsPlayFail", "voicechange"), feature: "voicechange" });
       });
     } catch (e) {
       stopPlay();
-      showErr(errorWithTitle(e, "s.stsPlayFail", "voicechange"));
+      reportNotice({ key: "sts-preview", text: errorWithTitle(e, "s.stsPlayFail", "voicechange"), feature: "voicechange" });
     }
   };
 
@@ -2232,7 +2230,15 @@ function StsSection() {
         </div>
       ) : null}
 
-      {msg ? <ErrorNote feature="voicechange" text={msg} error={msgErr} code={msgCode} /> : null}
+      {msg && !msgErr ? (
+        <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] break-all leading-relaxed whitespace-pre-wrap">{msg}</p>
+      ) : null}
+      <ErrorDialog
+        open={Boolean(msg && msgErr)}
+        onClose={() => { setMsg(""); setMsgErr(false); }}
+        feature="voicechange"
+        text={msg}
+      />
 
       {retryable.length && !running ? (
         <div className="mt-3">
@@ -2253,7 +2259,7 @@ function StsSection() {
                 className="py-0.5 text-[12.5px] text-[var(--meta)] break-all"
               >
                 {s.tag ? t("s.labelWithDetail", { v0: s.name, v1: s.tag }) : s.name}
-                <ErrorNote text={s.reason} feature="voicechange" />
+                <InlineRowError text={s.reason} feature="voicechange" className="mt-0.5" />
               </li>
             ))}
           </ul>
@@ -2533,7 +2539,15 @@ function TtsSection({ draft }: { draft: ReturnType<typeof useTtsDraft> }) {
         </div>
       ) : null}
 
-      {msg ? <ErrorNote feature="tts" text={msg} error={msgErr} /> : null}
+      {msg && !msgErr ? (
+        <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] break-all leading-relaxed whitespace-pre-wrap">{msg}</p>
+      ) : null}
+      <ErrorDialog
+        open={Boolean(msg && msgErr)}
+        onClose={() => { setMsg(""); setMsgErr(false); }}
+        feature="tts"
+        text={msg}
+      />
 
       <ToolActions>
         <div className="ml-auto flex items-center gap-2.5">

@@ -41,7 +41,6 @@
     "ignoreEnabled": "問題のあるデバイスを無視する",
     "input": "入力",
     "output": "出力",
-    "close": "閉じる",
     "deviceCheckFailed": "音声デバイスの確認を完了できませんでした。互換モードを試すか、音声設定で別のデバイスを選択してください。",
     "trim": "音声をトリミング",
     "trimStart": "開始（秒）",
@@ -2266,7 +2265,6 @@
     },
     "guideStart": "セットアップガイドを開始",
     "trouble": {
-      "title": "変声を開始できませんでした",
       "dismiss": "閉じる",
       "check": "自己診断",
       "voice": {
@@ -2477,7 +2475,9 @@
     "archiveEntrySizeLimit": "アーカイブ内のファイルの展開後サイズが上限を超えたため、展開を中止しました。",
     "archiveTotalSizeLimit": "アーカイブの展開後の合計サイズが上限を超えたため、展開を中止しました。",
     "updateSignatureInvalid": "更新パッケージの発行元署名またはリリース情報が無効なため、インストールできません。正式なインストーラーをダウンロードしてください。",
-    "updateVersionRejected": "この更新はこの PC のバージョン要件を満たしていないか、バージョンを下げるため、インストールできません。"
+    "updateVersionRejected": "この更新はこの PC のバージョン要件を満たしていないか、バージョンを下げるため、インストールできません。",
+    "errCommunityUnavailable": "コミュニティサービスは一時的に利用できません。しばらくしてからもう一度お試しください。",
+    "errCommunityLoadFailed": "コミュニティのボイス一覧を読み込めませんでした。"
   },
   "extras": {
     "engineTitle": "エンジンリソース",

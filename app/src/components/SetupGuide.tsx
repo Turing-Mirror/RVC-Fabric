@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { ErrorDialog } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "../lib/invoke";
@@ -231,6 +231,8 @@ function CableStep({ status, onReloadDevices }: Props) {
   const routes = useMemo(buildRoutes, [locale]);
   const virtual = detectRoutes(names, routes).filter((r) => r.kind === "virtual");
   const note = oneClick.busy ? oneClick.cableMsg : oneClick.msg;
+  const cableErr = !oneClick.busy && diagnosticOf(oneClick.cableMsg) ? oneClick.cableMsg : "";
+  const [dismissedCableErr, setDismissedCableErr] = useState("");
   return (
     <div>
       <Title>{t("s.guide.cable.title")}</Title>
@@ -246,12 +248,16 @@ function CableStep({ status, onReloadDevices }: Props) {
         <Btn primary={!virtual.length} busy={oneClick.busy} onClick={() => void oneClick.run()}>
           {t("s.devAutoBtn")}
         </Btn>
-        {!oneClick.busy && diagnosticOf(oneClick.cableMsg) ? (
-          <ErrorNote text={oneClick.cableMsg} feature="provision" />
-        ) : note ? (
+        {!cableErr && note ? (
           <span className="text-[12.5px] text-[var(--help)]">{note}</span>
         ) : null}
       </div>
+      <ErrorDialog
+        open={Boolean(cableErr && cableErr !== dismissedCableErr)}
+        onClose={() => setDismissedCableErr(cableErr)}
+        text={cableErr}
+        feature="provision"
+      />
       {vb.installed && !virtual.length ? (
         <p className="text-[12.5px] text-[var(--meta)] m-0 mt-5 leading-relaxed">{t("s.guide.cable.restart")}</p>
       ) : null}

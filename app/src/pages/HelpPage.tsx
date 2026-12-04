@@ -1,4 +1,4 @@
-import { ErrorNote } from "../components/ErrorNote";
+import { ErrorDialog } from "../components/ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import { SearchBox } from "trm-ui";
@@ -298,6 +298,8 @@ function HelpPageImpl({
   const vbRemoved = vb.removed;
   const vbMsg = vb.msg;
   const vbBusy = vb.busy;
+  const vbErr = diagnosticOf(vbMsg) ? vbMsg : "";
+  const [dismissedVbErr, setDismissedVbErr] = useState("");
 
   // 页面常驻，每次回来副作用都会重新执行：已处理过的跳转记下来，不再重复展开和滚动。
   const focusDone = useRef(0);
@@ -499,7 +501,12 @@ function HelpPageImpl({
                 </>
               }
             />
-            {diagnosticOf(vbMsg) ? <ErrorNote text={vbMsg} feature="provision" /> : null}
+            <ErrorDialog
+              open={Boolean(vbErr && vbErr !== dismissedVbErr)}
+              onClose={() => setDismissedVbErr(vbErr)}
+              text={vbErr}
+              feature="provision"
+            />
           </Group>
           <DonateNote />
   

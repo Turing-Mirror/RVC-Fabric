@@ -1,4 +1,5 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
+import { errorWithTitle } from "../lib/diagnostics";
 import {
   useCallback,
   useEffect,
@@ -207,9 +208,9 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
         c = await fetchStoreCatalog(true);
       }
       setCat(c);
-      if (c.fetch_error) setErr(c.fetch_error);
+      if (c.fetch_error) setErr(errorWithTitle(c.fetch_error, "s.errCommunityLoadFailed", "store"));
     } catch (e) {
-      setErr(String(e));
+      setErr(errorWithTitle(e, "s.errCommunityLoadFailed", "store"));
     } finally {
       setLoading(false);
     }
@@ -515,10 +516,21 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
   const hasVoices = Boolean(cat?.voices?.length || cat?.thirdparty_voices?.length);
   const gridStyle = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` };
 
+  useErrorNoticeEffect(err, {
+    key: detail ? `store-detail-${assetId ?? ""}` : "store-catalog",
+    feature: "store",
+    active,
+    extraAction: { label: t("s.38108eaa1d"), run: () => refresh(true) },
+  });
+  useErrorNoticeEffect(jobs.error, {
+    key: "store-download",
+    feature: "store",
+    active,
+  });
+
   if (detail) {
     const model = list[0];
     return <>
-      {(err || jobs.error) && <Warn className="mb-4"><ErrorNote text={err || jobs.error} feature="store" /></Warn>}
       {model ? <VoiceCard {...cardProps(model)} detail />
         : !err && <p className="text-[13px] text-[var(--help)]">{t(loading ? "s.f950213ab7" : "store.voiceNotFound")}</p>}
     </>;
@@ -612,10 +624,6 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
 
       {source !== "community" && cat?.thirdparty_voices?.some((voice) => !voice.community_version_id) ? (
         <Warn className="mb-3">{t("s.7fe9bcf336")}</Warn>
-      ) : null}
-
-      {err || jobs.error ? (
-        <ErrorNote text={err || jobs.error} feature="store" />
       ) : null}
 
       {/* gridRef 挂在网格上，宽度是从它的父级量的 —— 系列视图下网格有好几个，

@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "../lib/invoke";
@@ -134,6 +134,9 @@ export function ExtrasPanel({
   const [removeKey, setRemoveKey] = useState("");
   const [category, setCategory] = useState<Category>(initialCategory(filter));
   const [page, setPage] = useState(0);
+  const errText = diagnosticOf(msg) ? msg : (!msg && jobs.hasError ? jobs.msg : "");
+  const infoText = errText ? "" : (msg || jobs.msg);
+  useErrorNoticeEffect(errText, { key: "extras-download", feature: "download" });
 
   /** null = 还在查；false = 缺引擎资源；true = 已就绪 */
   const engineReady: boolean | null =
@@ -388,8 +391,8 @@ export function ExtrasPanel({
             )}
         </> : null}
 
-        {msg || jobs.msg ? (
-          <ErrorNote text={msg || jobs.msg} error={!!diagnosticOf(msg) || (!msg && jobs.hasError)} feature="download" />
+        {infoText ? (
+          <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] break-all leading-relaxed whitespace-pre-wrap">{infoText}</p>
         ) : null}
 
         {onClose ? (

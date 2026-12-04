@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "../lib/invoke";
@@ -39,6 +39,9 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
+  const mobileErr = error || mobile.error;
+  useErrorNoticeEffect(status.enabled ? status.firewallWarning : "", { key: "mobile-firewall", feature: "other" });
+  useErrorNoticeEffect(mobileErr ? errorWithTitle(mobileErr, "mobile.failed", "other") : "", { key: "mobile-lan", feature: "other" });
   const [copied, setCopied] = useState(false);
   const [page, setPage] = useState(0);
   const [routeDevice, setRouteDevice] = useState({ monitor: "", output: "" });
@@ -109,14 +112,12 @@ export function MobileSection({ mobile }: { mobile: MobileController }) {
       </>}
       {holder && <ListItem title={t("mobile.control")} desc={t("mobile.controlHeld", { name: holder.name })}
         right={<Btn disabled={busy} onClick={() => void action({ type: "reclaim" })}>{t("mobile.reclaim")}</Btn>} />}
-      {status.enabled && status.firewallWarning && <ErrorNote text={status.firewallWarning} feature="other" />}
       {devices.slice(currentPage * 5, (currentPage + 1) * 5).map(device => <ListItem key={device.id} title={device.name}
         desc={t(device.id === holder?.id ? "mobile.controlling" : device.online ? "mobile.online" : "mobile.offline")}
         right={<Btn disabled={busy} onClick={() => void action({ type: "revoke", id: device.id })}>{t("mobile.forget")}</Btn>} />)}
       {pages > 1 && <div className="flex justify-end gap-2 p-3" aria-label={t("mobile.devices")}>
         {Array.from({ length: pages }, (_, i) => <Btn key={i} disabled={i === currentPage} onClick={() => setPage(i)}>{i + 1}</Btn>)}
       </div>}
-      {(error || mobile.error) && <ErrorNote text={errorWithTitle(error || mobile.error, "mobile.failed", "other")} feature="other" />}
     </Group>
   </Block>;
 }

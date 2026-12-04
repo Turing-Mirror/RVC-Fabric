@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { diagnosticOf, errorSummary } from "../lib/diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { useI18n as useUiI18n, Modal, SegmentControl, useMenu, useNotify, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
@@ -11,7 +11,7 @@ import { Pager } from "./Pager";
 import { CommunityModelList, useCommunityModels } from "./CommunityModelList";
 import { CommunityPublicationCard, CommunityPublicationCards, publicationGroups } from "./CommunityPublicationCard";
 import { useSubmissionCover } from "../hooks/useSubmissionCover";
-import { Btn, PageHead, PagePad, Warn } from "./ui";
+import { Btn, PageHead, PagePad } from "./ui";
 
 const states = ["overview", "draft", "pending", "rejected", "published", "withdrawn"] as const;
 type State = "overview" | "draft" | ReviewState;
@@ -121,6 +121,14 @@ export function CommunitySubmissions({ auth, drafts, recent, onAuthor, onBack, o
     }
   }
 
+  const showError = Boolean(error && account !== null && filter !== "draft" && !publishedModels);
+  useErrorNoticeEffect(showError ? error : "", {
+    key: "community-submissions",
+    feature: "store",
+    active,
+    extraAction: { label: t("s.38108eaa1d"), run: () => refresh() },
+  });
+
   return (
     <PagePad width="wide">
       <PageHead title={t("community.submissions")} back={onBack} actions={
@@ -138,7 +146,6 @@ export function CommunitySubmissions({ auth, drafts, recent, onAuthor, onBack, o
       <SegmentControl className="mb-4 mt-3" value={filter} options={states.map((id) => ({ id, label: labels[id] }))}
         onChange={(next) => { setFilter(next); setPage(1); }} />
       {batch && filter !== "draft" && <Btn onClick={() => { setBatch(undefined); setPage(1); }}>{uiText("ui.common.clear")}</Btn>}
-      {error && account !== null && filter !== "draft" && !publishedModels && <Warn className="mb-3">{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error}</Warn>}
       <CatalogTransition scope={filter} order={states} page={current}>
         {filter !== "draft" && account === null ? (
           <div className="flex items-center gap-3">

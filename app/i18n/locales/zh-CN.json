@@ -47,7 +47,6 @@
     "ignoreEnabled": "忽略已标记的故障设备",
     "input": "输入",
     "output": "输出",
-    "close": "关闭",
     "deviceCheckFailed": "音频设备检查未能完成。请尝试兼容模式，或在设备与音频设置中重新选择设备。",
     "trim": "裁剪音频",
     "trimStart": "开始时间（秒）",
@@ -2272,7 +2271,6 @@
     },
     "guideStart": "开始新手引导",
     "trouble": {
-      "title": "变声未能启动",
       "dismiss": "知道了",
       "check": "运行自检",
       "voice": {
@@ -2483,7 +2481,9 @@
     "archiveEntrySizeLimit": "压缩包单个文件的解压大小超过允许上限，已停止解压。",
     "archiveTotalSizeLimit": "压缩包总解压大小超过允许上限，已停止解压。",
     "updateSignatureInvalid": "更新包的发布者签名或发布信息无效，无法安装。请下载正式安装包。",
-    "updateVersionRejected": "此更新不满足本机版本要求，或会使版本降级，无法安装。"
+    "updateVersionRejected": "此更新不满足本机版本要求，或会使版本降级，无法安装。",
+    "errCommunityUnavailable": "社区服务暂时不可用，请稍后再试。",
+    "errCommunityLoadFailed": "社区音色列表加载失败。"
   },
   "extras": {
     "engineTitle": "引擎资源",

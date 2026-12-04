@@ -70,9 +70,11 @@ describe("首页使用中徽标", () => {
     mounts.push(m);
     await tick();
     await tick();
-    const alert = m.container.querySelector('[role="alert"]');
-    expect(alert).not.toBeNull();
-    expect(alert!.querySelector("p")?.textContent).toBe(t("s.voicesReadFailed"));
+    const notice = m.container.querySelector(".notice-card:not(.notice-out)") as HTMLElement | null;
+    expect(notice).not.toBeNull();
+    expect(notice!.textContent).toContain(t("s.voicesReadFailed"));
+    act(() => notice!.click());
+    expect(document.body.textContent).toContain(t("s.voicesReadFailed"));
   });
 
   it("currentId 为空：不贴任何卡的「使用中」，主角位显示占位文案", async () => {
@@ -151,8 +153,10 @@ describe("首页使用中徽标", () => {
       card!.click();
     });
     await tick();
-    const alert = m.container.querySelector('[role="alert"]');
-    expect(alert).not.toBeNull();
-    expect(alert!.querySelector("p")?.textContent).toBe(t("home.switchFailed"));
+    const notice = m.container.querySelector(".notice-card:not(.notice-out)") as HTMLElement | null;
+    expect(notice).not.toBeNull();
+    expect(notice!.textContent).toContain(t("home.switchFailed"));
+    act(() => notice!.click());
+    expect(document.body.textContent).toContain(t("home.switchFailed"));
   });
 });

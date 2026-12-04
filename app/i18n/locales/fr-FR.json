@@ -41,7 +41,6 @@
     "ignoreEnabled": "Ignorer les périphériques signalés",
     "input": "Entrée",
     "output": "Sortie",
-    "close": "Fermer",
     "deviceCheckFailed": "La vérification audio n’a pas pu aboutir. Essayez le mode de compatibilité ou choisissez un autre périphérique dans les réglages audio.",
     "trim": "Découper l’audio",
     "trimStart": "Début (secondes)",
@@ -2266,7 +2265,6 @@
     },
     "guideStart": "Lancer le guide",
     "trouble": {
-      "title": "La transformation de voix n’a pas démarré",
       "dismiss": "Fermer",
       "check": "Vérifier",
       "voice": {
@@ -2477,7 +2475,9 @@
     "archiveEntrySizeLimit": "Un fichier de l'archive dépasse la taille décompressée autorisée. L'extraction a été arrêtée.",
     "archiveTotalSizeLimit": "La taille totale décompressée de l'archive dépasse la limite autorisée. L'extraction a été arrêtée.",
     "updateSignatureInvalid": "La signature de l'éditeur ou les informations de version du paquet de mise à jour ne sont pas valides. Installation impossible. Téléchargez le programme d'installation officiel.",
-    "updateVersionRejected": "Cette mise à jour ne remplit pas les conditions de version de cette installation ou la rétrograderait. Installation impossible."
+    "updateVersionRejected": "Cette mise à jour ne remplit pas les conditions de version de cette installation ou la rétrograderait. Installation impossible.",
+    "errCommunityUnavailable": "Le service communautaire est temporairement indisponible. Réessayez plus tard.",
+    "errCommunityLoadFailed": "Impossible de charger la liste des voix de la communauté."
   },
   "extras": {
     "engineTitle": "Ressources moteur",

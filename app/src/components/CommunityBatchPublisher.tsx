@@ -1,5 +1,5 @@
-import { ErrorNote } from "./ErrorNote";
-import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
+import { InlineRowError, useErrorNoticeEffect } from "./ErrorNote";
+import { errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { useI18n as useUiI18n, Field, Pane, Panes, SearchBox, SegmentControl, TextArea, TextInput, useNotify, usePaged } from "trm-ui";
 import { useI18n } from "../i18n";
@@ -8,7 +8,7 @@ import { chooseManifest, choosePacks, newBatch, readBatch, resolveBatchDraft, sa
   batchRequest, matchesSnapshot, uniqueMatches, suggestedTitle, fillPackDetails, type BatchDraft, type BatchRow, type Pack } from "../lib/communityBatch";
 import { AUTHOR_URL_LABEL_LIMIT, authorLinkName, isSha256, newDraft, prepareSubmission, providerHash, publication,
   publicationError, validUrl, type Draft, type Source, type SourceFile, type Submission, type PublisherRole } from "../lib/communityPublication";
-import { Btn, PageHead, PagePad, Warn } from "./ui";
+import { Btn, PageHead, PagePad } from "./ui";
 import { CatalogTransition } from "./CatalogTransition";
 import { CommunityCategories } from "./CommunityCategories";
 import { CommunityCover } from "./CommunityCover";
@@ -264,6 +264,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
   const sharedField = (key: "originalAuthor" | "authorUrl" | "authorUrlLabel" | "description", label: string, multiline = false) =>
     field(label, batch.shared[key] ?? "", (value) => update({ shared: { ...batch.shared, [key]: value } }),
       { multiline, limit: key === "authorUrlLabel" ? AUTHOR_URL_LABEL_LIMIT : undefined });
+  useErrorNoticeEffect(error, { key: "community-batch", feature: "store" });
 
   return <PagePad width="wide">
     <PageHead title={t("publication.batch")} actions={<>
@@ -272,7 +273,6 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
     </>} />
     <SegmentControl value={step} options={steps.map((id) => ({ id, label: labels[id], disabled: id !== "source" && !rows.length }))}
       onChange={(value) => { if (!busy) setStep(value as Step); }} />
-    {error && <Warn className="my-3">{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error}</Warn>}
     <Panes value={step} order={steps} transition="slide" className="mt-4" keepScroll>
       <Pane id="source">
         <div className="space-y-4 py-3">
@@ -365,7 +365,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
               <CommunityCover value={row.draft.cover} original={row.draft.coverPath} name={row.draft.title}
                 onChange={(cover, coverPath) => updateRow(active, { cover, coverPath })} disabled={Boolean(busy)} />
             </>}
-            {row?.error && <Warn>{diagnosticOf(row.error) ? <ErrorNote text={row.error} feature="store" /> : row.error}</Warn>}
+            {row?.error && <InlineRowError text={row.error} feature="store" />}
             {details && (row?.submitted || row?.draft.pending) && <p className="text-[13px]">{t(row.submitted ? "publication.sent" : "publication.retryQueued")}</p>}
           </div>
         </div>
@@ -389,7 +389,7 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
                   ])}</div>
                   {draft.publisherRole !== "original_author" && draft.authorUrl && <div className="break-words text-[var(--help)]"
                     title={draft.authorUrl}>{authorLinkName(draft.authorUrl, draft.authorUrlLabel)}</div>}
-                  {item.error && (diagnosticOf(item.error) ? <ErrorNote text={item.error} feature="store" /> : <div className="text-[var(--warn)]">{item.error}</div>)}
+                  {item.error && <InlineRowError text={item.error} feature="store" />}
                 </div>
                 {item.submitted ? <span className="text-[var(--help)]">{t("publication.pending")}</span> :
                   <Btn disabled={Boolean(busy)} onClick={() => { setActive(id); setStep("details"); }}>

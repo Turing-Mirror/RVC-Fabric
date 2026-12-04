@@ -41,7 +41,6 @@
     "ignoreEnabled": "문제가 있는 장치 무시",
     "input": "입력",
     "output": "출력",
-    "close": "닫기",
     "deviceCheckFailed": "오디오 검사를 완료하지 못했습니다. 호환 모드를 사용하거나 오디오 설정에서 다른 장치를 선택하십시오.",
     "trim": "오디오 자르기",
     "trimStart": "시작(초)",
@@ -2266,7 +2265,6 @@
     },
     "guideStart": "시작 안내 열기",
     "trouble": {
-      "title": "변성을 시작하지 못했습니다",
       "dismiss": "닫기",
       "check": "자가 점검",
       "voice": {
@@ -2477,7 +2475,9 @@
     "archiveEntrySizeLimit": "압축 파일 안의 파일 하나가 허용된 압축 해제 크기를 초과하여 압축 해제를 중단했습니다.",
     "archiveTotalSizeLimit": "압축 파일의 전체 압축 해제 크기가 허용 한도를 초과하여 압축 해제를 중단했습니다.",
     "updateSignatureInvalid": "업데이트 패키지의 게시자 서명 또는 릴리스 정보가 유효하지 않아 설치할 수 없습니다. 공식 설치 파일을 다운로드하세요.",
-    "updateVersionRejected": "이 업데이트는 이 PC의 버전 요구 사항을 충족하지 않거나 버전을 낮추게 되어 설치할 수 없습니다."
+    "updateVersionRejected": "이 업데이트는 이 PC의 버전 요구 사항을 충족하지 않거나 버전을 낮추게 되어 설치할 수 없습니다.",
+    "errCommunityUnavailable": "커뮤니티 서비스를 일시적으로 이용할 수 없습니다. 잠시 후 다시 시도하십시오.",
+    "errCommunityLoadFailed": "커뮤니티 보이스 목록을 불러오지 못했습니다."
   },
   "extras": {
     "engineTitle": "엔진 리소스",

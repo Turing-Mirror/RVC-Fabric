@@ -1,5 +1,5 @@
-import { ErrorNote } from "../components/ErrorNote";
-import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
+import { useErrorNoticeEffect } from "../components/ErrorNote";
+import { errorWithTitle } from "../lib/diagnostics";
 import { useCallback, useEffect, useRef, useState, memo } from "react";
 import { CoverPlaceholder, ThumbImage, usePageLeave } from "trm-ui";
 import { Btn, Block, PagePad } from "../components/ui";
@@ -190,6 +190,8 @@ function HomePageImpl({ currentId, onOpenModels, onOpenDsp, onOpenAudio, onOpenP
   // something they may already have.
   const [loadError, setLoadError] = useState("");
   const [msg, setMsg] = useState("");
+  useErrorNoticeEffect(loadError, { key: "home-voices-load", feature: "other" });
+  useErrorNoticeEffect(msg, { key: "home-voice-switch", feature: "realtimevoicechange" });
   // 与模型页同一个派发器：按下即置 pending，重复点同一目标去重，
   // 快速点不同目标只留最新意图。
   const pendingKey = useVoiceSwitchPending();
@@ -294,13 +296,11 @@ function HomePageImpl({ currentId, onOpenModels, onOpenDsp, onOpenAudio, onOpenP
           style={{ background: STAGE_BG }}
         >
           <h2 className="text-[25px] font-semibold tracking-tight m-0 mb-4 max-[860px]:text-2xl">{bannerTexts.ready ? bannerTexts.title || t("s.9d835868b4") : ""}</h2>
-          {loadError ? (
-            <ErrorNote text={loadError} feature="other" />
-          ) : (
+          {!loadError ? (
             <p className="text-[12.5px] text-[var(--ink-muted)] m-0">
               {t("s.2a26295b90")}
             </p>
-          )}
+          ) : null}
           <HeroEmblem />
         </div>
         <PagePad>
@@ -340,13 +340,6 @@ function HomePageImpl({ currentId, onOpenModels, onOpenDsp, onOpenAudio, onOpenP
           title={t("s.71265fc4cb")}
           action={<Btn onClick={onOpenModels}>{t("s.35e4afb47d")}</Btn>}
         >
-          {msg ? (
-            diagnosticOf(msg) ? (
-              <ErrorNote text={msg} feature="realtimevoicechange" />
-            ) : (
-              <p className="text-[12.5px] text-[var(--danger-text)] m-0 mb-3">{msg}</p>
-            )
-          ) : null}
           <div
             ref={flipRowRef}
             className="relative flex gap-5 items-center justify-center flex-wrap max-[520px]:flex-col max-[720px]:gap-3"

@@ -1,8 +1,8 @@
-import { ErrorNote } from "../components/ErrorNote";
+import { useErrorNotice } from "../components/ErrorNote";
 import { diagnosticOf, errorSummary, isCancelledError } from "../lib/diagnostics";
 import { ExportVoicePackages } from "../components/ExportVoicePackages";
 import { configSnapshot } from "../lib/configSnapshot";
-import { useCallback, useEffect, useMemo, useRef, useState, memo, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo, type MouseEvent } from "react";
 import { CoverPlaceholder, SearchBox, ThumbImage, usePageActive } from "trm-ui";
 import { SegmentControl } from "../components/SegmentControl";
 import { Pager } from "../components/Pager";
@@ -112,6 +112,24 @@ function ModelsPageImpl({
   const panelRequest = useRef(0);
   const panelsFor = useRef("");
   const dspRequest = useRef(0);
+  const { report, tip: notifyTip, dismiss } = useErrorNotice();
+  const errorNoticeId = useRef("");
+  const setMsg = useCallback((value: string, error = true) => {
+    if (!value) {
+      if (errorNoticeId.current) {
+        dismiss(errorNoticeId.current);
+        errorNoticeId.current = "";
+      }
+      return;
+    }
+    if (error) {
+      const id = report({ key: "models-action", text: value, feature: "importexport" });
+      if (id) errorNoticeId.current = id;
+      return;
+    }
+    notifyTip(value);
+  }, [report, notifyTip, dismiss]);
+
   const [exportOpen, setExportOpen] = useState(false);
   const [exportInstance, setExportInstance] = useState(0);
   const [models, setModels] = useState<VoiceModel[]>(() => peekVoices()?.models ?? []);
@@ -158,7 +176,7 @@ function ModelsPageImpl({
         model: { name: "", path: "", dir: "", file: "" },
       });
     }
-  }, [dspId, dspActive, onVoiceChange, onDspChange]);
+  }, [dspId, dspActive, onVoiceChange, onDspChange, setMsg]);
 
   useEffect(() => {
     if (focusKind === "rvc" || focusKind === "dsp") setKind(focusKind);
@@ -181,26 +199,8 @@ function ModelsPageImpl({
   const [page, setPage] = useState(0);
   const [cols, setCols] = useState(5);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsgState] = useState("");
-  const [msgErr, setMsgErr] = useState(false);
-  const setMsg = (value: string, error = true) => {
-    if (error && value) {
-      const code = diagnosticOf(value)?.code;
-      if (code === "diag.cancelled" || code === "diag.recovered") return;
-    }
-    setMsgState(value);
-    setMsgErr(error);
-  };
   // 与首页同一个派发器：pendingKey 是切换中/排队中的目标，按卡片即时反馈。
   const pendingKey = useVoiceSwitchPending();
-
-  // 非报错页面消息（刷新/导出/删除等结果）4 秒后自动消失；
-  // 报错消息带有原因、步骤与操作按钮，不自动消失，留给用户查看并手动关闭。
-  useEffect(() => {
-    if (!msg || msgErr) return;
-    const id = window.setTimeout(() => setMsg("", false), 4000);
-    return () => window.clearTimeout(id);
-  }, [msg, msgErr]);
 
   const dropVoice = useCallback(async () => {
     if (!dspId) {
@@ -217,7 +217,7 @@ function ModelsPageImpl({
     } catch (e) {
       setMsg(String(e));
     }
-  }, [dspId, onVoiceChange]);
+  }, [dspId, onVoiceChange, setMsg]);
   const [indexItems, setIndexItems] = useState<IndexItem[]>([]);
   const [profiles, setProfiles] = useState<ProfileItem[]>([]);
   const [modelVersions, setModelVersions] = useState<ModelVersions | null>(null);
@@ -245,7 +245,7 @@ function ModelsPageImpl({
     const panel = panelRequest;
     const dsp = dspRequest;
     return () => { on.current = false; list.current++; panel.current++; dsp.current++; };
-  }, [active]);
+  }, [active, setMsg]);
 
   const selected = useMemo(
     () => models.find((m) => modelKey(m) === selectedKey) || null,
@@ -295,7 +295,7 @@ function ModelsPageImpl({
     } catch (e) {
       if (request === listRequest.current) setMsg(String(e));
     }
-  }, []);
+  }, [setMsg]);
 
   // 「使用中」徽标只认总控已提交的身份（换模型被引擎确认后才更新），不按
   // 目录的 selected_idx —— 那是持久化的选择意图，上次切换失败时它会撒谎。
@@ -408,7 +408,7 @@ function ModelsPageImpl({
       window.removeEventListener("click", close);
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [setMsg]);
 
   /**
    * 「⋯」按钮打开菜单。位置从按钮量，不是从鼠标量。
@@ -543,32 +543,6 @@ function ModelsPageImpl({
 
       <ExportVoicePackages key={exportInstance} open={active && exportOpen} onClose={() => setExportOpen(false)}
         voices={models.filter((model) => model.dir && !model.missing).map((model) => ({ id: model.dir, name: model.name }))} />
-      {msg ? (
-        <div
-          role={msgErr ? undefined : "status"}
-          className={[
-            "fixed top-4 left-1/2 -translate-x-1/2 z-[300] max-w-[72vw] px-4 py-2.5 rounded-[var(--rs)] text-[13px] leading-relaxed whitespace-pre-wrap bg-[var(--ink)] text-[var(--surface)] shadow-[0_10px_30px_rgba(0,0,0,0.28)]",
-            msgErr ? "text-left" : "text-center",
-          ].join(" ")}
-        >
-          {msgErr ? (
-            <div
-              className="flex items-start gap-3 [&>div]:mt-0"
-              style={{
-                "--ink": "var(--surface)",
-                "--ink-muted": "color-mix(in srgb, var(--surface) 82%, transparent)",
-                "--line": "color-mix(in srgb, var(--surface) 28%, transparent)",
-                "--danger-text": "var(--surface)",
-              } as CSSProperties}
-            >
-              <ErrorNote text={msg} error={msgErr} feature="importexport" />
-              <Btn text onClick={() => setMsg("", false)}>{t("s.6c14bd7f6f")}</Btn>
-            </div>
-          ) : (
-            msg
-          )}
-        </div>
-      ) : null}
 
       <AdBanner banner={banner} />
 

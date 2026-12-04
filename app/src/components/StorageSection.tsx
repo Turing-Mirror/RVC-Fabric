@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invokeFor } from "../lib/invoke";
@@ -80,6 +80,8 @@ export function StorageSection() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  useErrorNoticeEffect(scanError, { key: "storage-scan", feature: "other" });
+  useErrorNoticeEffect(diagnosticOf(msg) ? msg : "", { key: "storage-cleanup", feature: "other" });
   const [direct, setDirect] = useState<Set<string>>(new Set());
   const [train, setTrain] = useState<Record<string, Set<string>>>({});
   const [page, setPage] = useState(1);
@@ -187,7 +189,6 @@ export function StorageSection() {
         </Btn>
       }
     >
-      {scanError ? <ErrorNote text={scanError} /> : null}
       <div className="bg-[var(--group)] rounded-[var(--r)] px-5 py-4">
         {usage ? (
           <Ring segments={segments} center={human(usage.total_bytes)} sub={t("s.storageTitle")} size={132} />
@@ -254,7 +255,7 @@ export function StorageSection() {
 
           <div className="mt-3 pt-3 flex items-center gap-3 shadow-[0_-1px_0_var(--hairline)]">
             <span className="text-[12.5px] text-[var(--meta)]" role="status">
-              {diagnosticOf(msg) ? <ErrorNote text={msg} /> : msg || (pickedCount ? t("s.cleanPicked", { n: pickedCount, size: human(pickedBytes) }) : t("s.cleanNonePicked"))}
+              {(!diagnosticOf(msg) && msg) || (pickedCount ? t("s.cleanPicked", { n: pickedCount, size: human(pickedBytes) }) : t("s.cleanNonePicked"))}
             </span>
             <span className="ml-auto">
               <Btn danger onClick={() => void apply()} busy={busy} disabled={busy || pickedCount === 0}>{t("s.cleanupApply")}</Btn>

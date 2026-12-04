@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invokeFor } from "../lib/invoke";
@@ -106,6 +106,7 @@ export function DspPresetEditor({
   const [saveAs, setSaveAs] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  useErrorNoticeEffect(diagnosticOf(msg) ? msg : "", { key: "dsp-preset-save", feature: "settings" });
 
   useEffect(() => {
     setParams(preset.params);
@@ -300,8 +301,8 @@ export function DspPresetEditor({
         <Btn disabled={busy || !saveAs.trim()} onClick={() => void save()}>
           {t("s.dspSaveAs")}
         </Btn>
-        {msg ? (
-          diagnosticOf(msg) ? <ErrorNote text={msg} feature="settings" /> : <span className="text-[12.5px] text-[var(--meta)] truncate">{msg}</span>
+        {msg && !diagnosticOf(msg) ? (
+          <span className="text-[12.5px] text-[var(--meta)] truncate">{msg}</span>
         ) : null}
       </div>
     </div>

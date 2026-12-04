@@ -3,7 +3,7 @@ import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { dropListen } from "../lib/tauriListen";
 import { Btn, HelpMark } from "./ui";
-import { ErrorNote } from "./ErrorNote";
+import { ErrorDialog } from "./ErrorNote";
 import { RangeBar, Select, SliderValue } from "./controls";
 import { openDownloadModels } from "../lib/downloadModels";
 import { openHelpSection } from "../lib/helpNav";
@@ -243,9 +243,15 @@ export function SeparatePanel() {
           </div>
         ) : null}
 
-        {msg ? (
-          <ErrorNote feature="separation" text={msg} error={msgErr} />
+        {msg && !msgErr ? (
+          <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] break-all leading-relaxed whitespace-pre-wrap">{msg}</p>
         ) : null}
+        <ErrorDialog
+          open={Boolean(msg && msgErr)}
+          onClose={() => { setMsg(""); setMsgErr(false); }}
+          feature="separation"
+          text={msg}
+        />
 
         <ToolActions>
           <div className="ml-auto flex items-center gap-2.5">

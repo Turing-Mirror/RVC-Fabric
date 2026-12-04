@@ -41,7 +41,6 @@
     "ignoreEnabled": "Ignore flagged devices",
     "input": "Input",
     "output": "Output",
-    "close": "Close",
     "deviceCheckFailed": "The audio check could not complete. Try compatibility mode or choose another device in Devices & audio.",
     "trim": "Trim audio",
     "trimStart": "Start (seconds)",
@@ -2266,7 +2265,6 @@
     },
     "guideStart": "Start the setup guide",
     "trouble": {
-      "title": "The voice changer did not start",
       "dismiss": "Dismiss",
       "check": "Run a check",
       "voice": {
@@ -2477,7 +2475,9 @@
     "archiveEntrySizeLimit": "A file in the archive exceeds the allowed extracted size. Extraction stopped.",
     "archiveTotalSizeLimit": "The total extracted size of the archive exceeds the allowed limit. Extraction stopped.",
     "updateSignatureInvalid": "The publisher signature or release information of the update package is invalid, so it cannot be installed. Download the official installer.",
-    "updateVersionRejected": "This update does not meet the version requirements of this installation or would downgrade it, so it cannot be installed."
+    "updateVersionRejected": "This update does not meet the version requirements of this installation or would downgrade it, so it cannot be installed.",
+    "errCommunityUnavailable": "The community service is temporarily unavailable. Try again later.",
+    "errCommunityLoadFailed": "Failed to load the community voice list."
   },
   "extras": {
     "engineTitle": "Engine resources",

@@ -6,15 +6,22 @@ import { invoke, invokeFor } from "./invoke";
 const bridge = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: bridge.invoke }));
 beforeEach(() => { setTLocale("zh-CN"); bridge.invoke.mockReset(); });
-it("keeps raw legacy evidence out of the primary copy", () => {
+it("keeps raw legacy evidence out of the primary copy and omits unknown cause", () => {
   const raw = "train.py exited 1\nValueError: unknown failure";
   const content = contentFor(raw, "training");
   expect(content.title).toBe("训练未能完成。");
-  expect(content.cause).toBe(t("diag.cause.unknown"));
+  expect(content.cause).toBe("");
   expect(content.steps?.length).toBeGreaterThan(0);
   expect(content.detail).toBe(raw);
   expect(content.copy).toContain(raw);
   expect(content.title).not.toContain("train.py");
+});
+it("infers concrete causes for HTTP 503 community failures", () => {
+  const raw = "GET /api/voices failed: HTTP 503 Service Unavailable";
+  const content = contentFor(raw, "store");
+  expect(content.cause).toBe(t("s.errCommunityUnavailable"));
+  expect(content.steps?.[0]).toBe(t("diag.step.wait"));
+  expect(content.detail).toBe(raw);
 });
 it("wraps a failed bridge locally and preserves a diagnostic from Rust", async () => {
   bridge.invoke.mockRejectedValueOnce("runtime failed");

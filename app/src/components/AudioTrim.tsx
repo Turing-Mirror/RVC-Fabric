@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { invokeFor } from "../lib/invoke";
@@ -53,6 +53,7 @@ export function AudioTrimEditor({ input, disabled, onApply, onBusyChange }: Audi
   const [mode, setMode] = useState<EditMode>("keep");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useErrorNoticeEffect(error, { key: "audio-trim", feature: "other" });
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
 
@@ -181,7 +182,7 @@ export function AudioTrimEditor({ input, disabled, onApply, onBusyChange }: Audi
       }}>{t("neptune.previewSelection")}</Btn>
       <Btn busy={busy} disabled={!canApply || disabled} onClick={() => void apply()}>{t(busy ? "neptune.trimming" : "neptune.applyTrim")}</Btn>
     </div>
-    {error ? <ErrorNote text={error} feature="other" /> : <p className="m-0 text-[12.5px] text-[var(--help)]">{removingEverything && mode === "remove" ? t("neptune.selectionInvalid") : duration > 0 && !valid ? t("neptune.trimInvalid") : null}</p>}
+    {removingEverything && mode === "remove" ? <p role="alert" className="m-0 text-[12.5px] text-[var(--danger-text)]">{t("neptune.selectionInvalid")}</p> : duration > 0 && !valid ? <p role="alert" className="m-0 text-[12.5px] text-[var(--danger-text)]">{t("neptune.trimInvalid")}</p> : null}
   </div>;
 }
 

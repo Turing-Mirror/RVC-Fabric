@@ -1,5 +1,5 @@
 import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
-import { ErrorNote } from "../components/ErrorNote";
+import { ErrorDialog, useErrorNoticeEffect } from "../components/ErrorNote";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import { SearchBox, TextInput, usePageLeave } from "trm-ui";
 import { invoke, invokeFor } from "../lib/invoke";
@@ -154,6 +154,9 @@ function SettingsPageImpl({
     onTabChange?.(next);
   };
   const c = useConfig();
+  useErrorNoticeEffect(c.error, { key: "settings-config", feature: "settings" });
+  useErrorNoticeEffect(diagnosticOf(updateLine) ? updateLine : "", { key: "settings-update", feature: "update" });
+  const [dismissedCableErr, setDismissedCableErr] = useState("");
   // 开机自启：状态以注册表为准（autostart_get），不进 app_config。
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartBusy, setAutoStartBusy] = useState(false);
@@ -285,10 +288,6 @@ function SettingsPageImpl({
       </div>
 
       <PagePad>
-        {c.error ? (
-          <ErrorNote text={c.error} feature="settings" />
-        ) : null}
-
         {c.restartKeys.length ? (
           <Warn
             className="mt-4"
@@ -438,11 +437,15 @@ function SettingsPageImpl({
               ) : null}
               {autoDevShown && oneClick.busy && oneClick.cableMsg ? (
                 <div className="text-[12.5px] text-[var(--help)]">{oneClick.cableMsg}</div>
-              ) : autoDevShown && diagnosticOf(oneClick.cableMsg) ? (
-                <ErrorNote text={oneClick.cableMsg} feature="provision" />
               ) : autoDevMsg ? (
                 <div className="text-[12.5px] text-[var(--help)]">{autoDevMsg}</div>
               ) : null}
+              <ErrorDialog
+                open={Boolean(autoDevShown && !oneClick.busy && diagnosticOf(oneClick.cableMsg) && oneClick.cableMsg !== dismissedCableErr)}
+                onClose={() => setDismissedCableErr(oneClick.cableMsg)}
+                text={oneClick.cableMsg}
+                feature="provision"
+              />
               <MicTest deviceReady={devicesReady} />
             </div>
           </Block>
@@ -1199,7 +1202,6 @@ function SettingsPageImpl({
                   </Btn>
                 }
               />
-              {diagnosticOf(updateLine) ? <ErrorNote text={updateLine} feature="update" /> : null}
               <p className="text-xs text-[var(--help)] m-0 leading-[1.75]">{t("s.5fe7a5211b")}<br />{t("s.6c26ecbfb3")}</p>
             </div>
           </Block>
@@ -1335,6 +1337,7 @@ function HotkeyRow({
   const [arming, setArming] = useState(false);
   const [recordError, setRecordError] = useState(false);
   const [saveError, setSaveError] = useState("");
+  useErrorNoticeEffect(saveError, { key: `settings-hotkey-${label}`, feature: "settings" });
   const recordingRef = useRef(false);
   const armingRef = useRef(false);
   const restoreRef = useRef(onRecording);
@@ -1433,8 +1436,7 @@ function HotkeyRow({
         {recording || arming ? t("s.31469944aa") : value ? prettyCombo(value) : t("audio.hotkeyRecord")}
       </button>
       {status ? <span className="ml-2 text-[12.5px] text-[var(--meta)]">{hotkeyStatusLabel(status)}</span> : null}
-      {recordError ? <span role="alert" className="text-[var(--danger-text)]">{t("audio.hotkeySuspendFailed")}</span> : null}
-      {saveError ? <ErrorNote text={saveError} feature="settings" /> : null}
+      {recordError ? <span role="alert" className="mx-2 text-[12.5px] text-[var(--danger-text)]">{t("audio.hotkeySuspendFailed")}</span> : null}
       {value ? <Btn onClick={() => commit("")}>{t("audio.hotkeyClear")}</Btn> : null}
     </div>
   );

@@ -6,7 +6,7 @@ import { t } from "../i18n/t";
 
 /** MCP 客户端配置里使用的服务名。 */
 const SERVER_NAME = "rvc-fabric";
-const DOCS_URL = "https://github.com/Turing-Mirror/RVC-Fabric/blob/tm-release/docs/api-v1.md";
+const DOCS_URL = "https://github.com/Turing-Mirror/RVC-Fabric/blob/main/docs/api-v1.md";
 
 /** 「其他」页的 API 与 MCP：让 AI 助手调用本机已安装的音色。 */
 export function ApiSection() {

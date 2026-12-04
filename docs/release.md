@@ -4,11 +4,11 @@
 
 ## 1. 准备版本
 
-将 `app/package.json`、`app/src-tauri/Cargo.toml`、`app/src-tauri/tauri.conf.json`、`scripts/installer/RVC_Fabric_Setup.iss` 及 `scripts/shell_version.py` 同步到新版本，同时更新 npm 和 Cargo 锁文件中的应用版本。在 `docs/releases/X.Y.Z.md` 写用户能看到的变化，每行一条。运行 `python -m unittest tests.test_version_sync` 后推送 `tm-release`。
+将 `app/package.json`、`app/src-tauri/Cargo.toml`、`app/src-tauri/tauri.conf.json`、`scripts/installer/RVC_Fabric_Setup.iss` 及 `scripts/shell_version.py` 同步到新版本，同时更新 npm 和 Cargo 锁文件中的应用版本。在 `docs/releases/X.Y.Z.md` 写用户能看到的变化，每行一条。运行 `python -m unittest tests.test_version_sync` 后推送 `main`。
 
 ## 2. 构建安装包
 
-打开 [Build RVC Fabric](https://github.com/Turing-Mirror/RVC-Fabric/actions/workflows/windows-release.yml)，点 **Run workflow**，选择 `tm-release`，勾选 **Prepare release**。Actions 用项目私钥签名，并用客户端内置的公钥验证，然后在 [Releases](https://github.com/Turing-Mirror/RVC-Fabric/releases) 生成本版草稿。附件应有 `RVC-Fabric-Setup-X.Y.Z.exe`、同名的 `.sig`、`.sha256` 和 `updater.json`。
+打开 [Build RVC Fabric](https://github.com/Turing-Mirror/RVC-Fabric/actions/workflows/windows-release.yml)，点 **Run workflow**，选择 `main`，勾选 **Prepare release**。Actions 用项目私钥签名，并用客户端内置的公钥验证，然后在 [Releases](https://github.com/Turing-Mirror/RVC-Fabric/releases) 生成本版草稿。附件应有 `RVC-Fabric-Setup-X.Y.Z.exe`、同名的 `.sig`、`.sha256` 和 `updater.json`。
 
 只想试装时取消勾选 **Prepare release**，在本次运行的 **Artifacts** 下载 **RVC Fabric Setup x64**。
 

@@ -291,9 +291,12 @@ async fn health(
     headers: HeaderMap,
 ) -> Result<Json<Value>, StatusCode> {
     authorize(&s, &headers)?;
-    Ok(Json(
-        json!({"version":env!("CARGO_PKG_VERSION"),"protocol":2,"session_id":s.session,"running":s.running()}),
-    ))
+    Ok(Json(json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "protocol": 2,
+        "session_id": s.session,
+        "running": s.running(),
+    })))
 }
 async fn websocket(
     State(s): State<Arc<Service>>,
@@ -318,6 +321,93 @@ fn upgrade(s: Arc<Service>, headers: HeaderMap, ws: WebSocketUpgrade, rpc: bool)
     ws.max_message_size(64 * 1024)
         .on_upgrade(move |socket| connected(s, socket, device, token, rpc))
 }
+/// What the socket writer does with the next broadcast item.
+enum Next {
+    Send(Message),
+    Skip,
+    Stop,
+}
+
+/// A broadcast event as this connection should see it. Control state is marked `mine`
+/// for the holder; replies and closes addressed to other connections are skipped.
+fn event_message(
+    event: Result<Outgoing, broadcast::error::RecvError>,
+    rpc: bool,
+    nonce: &str,
+    holder: &Holder,
+    service: &Service,
+) -> Next {
+    match event {
+        Ok(Outgoing::Json(mut value)) => {
+            if rpc && value["jsonrpc"] != "2.0" {
+                return Next::Skip;
+            }
+            let control = match string(&value, "method") {
+                "control.changed" => value.get_mut("params"),
+                "rvc.session.changed" => value["params"].get_mut("control"),
+                _ => None,
+            };
+            if let Some(control) = control {
+                let active = &control["holder"];
+                let mine = active["device_id"] == holder.device_id
+                    && active["session_id"] == holder.session_id;
+                control["mine"] = json!(mine);
+            }
+            Next::Send(Message::Text(value.to_string().into()))
+        }
+        Ok(Outgoing::Reply(target, value)) if target == nonce => {
+            Next::Send(Message::Text(value.to_string().into()))
+        }
+        Ok(Outgoing::Reply(..)) => Next::Skip,
+        Ok(Outgoing::Close(target)) if target == nonce => Next::Stop,
+        Ok(Outgoing::Close(_)) => Next::Skip,
+        // Missed events: send a full snapshot instead.
+        Err(broadcast::error::RecvError::Lagged(_)) => {
+            let snapshot = json!({
+                "jsonrpc": "2.0",
+                "method": "rvc.session.changed",
+                "params": service.snapshot(Some(holder)),
+            });
+            Next::Send(Message::Text(snapshot.to_string().into()))
+        }
+        Err(_) => Next::Stop,
+    }
+}
+
+/// Encodes a converted audio frame for this phone, if it is routed here and ready to play.
+fn audio_message(packet: &AudioPacket, nonce: &str, service: &Service) -> Next {
+    if packet.generation != service.audio_generation.load(Ordering::Acquire) {
+        return Next::Skip;
+    }
+    let settings = {
+        let inner = lock(&service.inner);
+        inner.online.get(nonce).and_then(|c| {
+            // An unrouted phone still hears the mix when it is the implicit input.
+            let implicit =
+                !inner.route_explicit && inner.route.mobile_input() == Some(c.id.as_str());
+            let gain = inner
+                .route
+                .mobile_gain(&c.id)
+                .or_else(|| implicit.then_some(1.0))?;
+            let ready = c.downlink_ready() || c.stream.version == 0;
+            ready.then_some((c.stream.version, gain))
+        })
+    };
+    let Some((version, gain)) = settings else {
+        return Next::Skip;
+    };
+    let bytes = stream::encode(
+        &packet.pcm,
+        version,
+        service.stream_id,
+        packet.generation,
+        packet.sequence,
+        packet.sample_time,
+        gain,
+    );
+    Next::Send(Message::Binary(bytes.into()))
+}
+
 async fn connected(
     s: Arc<Service>,
     socket: WebSocket,
@@ -356,7 +446,15 @@ async fn connected(
         session_id: nonce.clone(),
     };
     let welcome = if rpc {
-        json!({"jsonrpc":"2.0","method":"session.ready","params":{"sessionId":nonce,"bootId":s.session,"renewIntervalMs":s.settings.renew_interval_ms}})
+        json!({
+            "jsonrpc": "2.0",
+            "method": "session.ready",
+            "params": {
+                "sessionId": nonce,
+                "bootId": s.session,
+                "renewIntervalMs": s.settings.renew_interval_ms,
+            },
+        })
     } else {
         let service = s.clone();
         let mut welcome = tokio::task::spawn_blocking(move || service.refresh())
@@ -386,53 +484,21 @@ async fn connected(
     let writer_holder = holder.clone();
     let mut writer = tokio::spawn(async move {
         loop {
-            let message = tokio::select! {
+            let next = tokio::select! {
                 biased;
-                event=events.recv()=>match event {
-                    Ok(Outgoing::Json(mut value))=>{
-                        if rpc && value["jsonrpc"]!="2.0" {continue;}
-                        let control = match string(&value, "method") {
-                            "control.changed" => value.get_mut("params"),
-                            "rvc.session.changed" => value["params"].get_mut("control"),
-                            _ => None,
-                        };
-                        if let Some(control) = control {
-                            let active = &control["holder"];
-                            let mine = active["device_id"] == writer_holder.device_id
-                                && active["session_id"] == writer_holder.session_id;
-                            control["mine"] = json!(mine);
-                        }
-                        Message::Text(value.to_string().into())
-                    }
-                    Ok(Outgoing::Reply(target,value))=>{
-                        if target!=writer_nonce {continue;}
-                        Message::Text(value.to_string().into())
-                    }
-                    Ok(Outgoing::Close(target))=>{if target==writer_nonce{break;}else{continue;}}
-                    Err(broadcast::error::RecvError::Lagged(_))=>{
-                        Message::Text(json!({"jsonrpc":"2.0","method":"rvc.session.changed","params":writer_service.snapshot(Some(&writer_holder))}).to_string().into())
-                    }
-                    Err(_)=>break
-                },
-                frame=audio.recv(),if !rpc=>match frame {
-                    Ok(packet)=>{
-                        if packet.generation!=writer_service.audio_generation.load(Ordering::Acquire){continue;}
-                        let settings={
-                            let inner=lock(&writer_service.inner);
-                            inner.online.get(&writer_nonce).and_then(|c|{
-                                let gain=inner.route.mobile_gain(&c.id).or_else(||(!inner.route_explicit&&inner.route.mobile_input()==Some(c.id.as_str())).then_some(1.0))?;
-                                let ready = c.downlink_ready() || c.stream.version == 0;
-                                ready.then_some((c.stream.version,gain))
-                            })
-                        };
-                        let Some((version,gain))=settings else {continue};
-                        let bytes=stream::encode(&packet.pcm,version,writer_service.stream_id,
-                            packet.generation,packet.sequence,packet.sample_time,gain);
-                        Message::Binary(bytes.into())
-                    }
-                    Err(broadcast::error::RecvError::Lagged(_))=>continue,
-                    Err(_)=>break
+                event = events.recv() => {
+                    event_message(event, rpc, &writer_nonce, &writer_holder, &writer_service)
                 }
+                frame = audio.recv(), if !rpc => match frame {
+                    Ok(packet) => audio_message(&packet, &writer_nonce, &writer_service),
+                    Err(broadcast::error::RecvError::Lagged(_)) => Next::Skip,
+                    Err(_) => Next::Stop,
+                },
+            };
+            let message = match next {
+                Next::Send(message) => message,
+                Next::Skip => continue,
+                Next::Stop => break,
             };
             if !matches!(
                 tokio::time::timeout(Duration::from_secs(2), sender.send(message)).await,
@@ -474,8 +540,14 @@ async fn connected(
     let mut writer_done = false;
     loop {
         let message = tokio::select! {
-            message=receiver.next()=>match message {Some(Ok(message))=>message,_=>break},
-            _=&mut writer=>{writer_done = true; break;},
+            message = receiver.next() => match message {
+                Some(Ok(message)) => message,
+                _ => break,
+            },
+            _ = &mut writer => {
+                writer_done = true;
+                break;
+            },
         };
         {
             let mut inner = lock(&s.inner);
@@ -516,12 +588,13 @@ async fn connected(
                         } else {
                             Value::Null
                         };
-                        let reply = json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"command_busy"}});
+                        let reply = rpc_error(id, -32000, "command_busy");
                         let _ = s.events.send(Outgoing::Reply(nonce.clone(), reply));
                     }
                 }
                 Err(_) => {
-                    let _=s.events.send(Outgoing::Reply(nonce.clone(),json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"parse_error"}})));
+                    let reply = rpc_error(Value::Null, -32700, "parse_error");
+                    let _ = s.events.send(Outgoing::Reply(nonce.clone(), reply));
                 }
             },
             Message::Binary(bytes) if !rpc => {

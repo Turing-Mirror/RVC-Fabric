@@ -38,6 +38,10 @@ enum Outgoing {
     Reply(String, Value),
     Close(String),
 }
+/// A JSON-RPC 2.0 error reply.
+fn rpc_error(id: Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
 #[derive(Clone)]
 struct AudioPacket {
     pcm: Vec<u8>,
@@ -733,12 +737,24 @@ fn pairing_host(host: Option<String>, addresses: &[String]) -> Result<String, St
 pub async fn mobile_pairing(
     host: Option<String>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = async {
+    pairing_invitation(host)
+        .await
+        .map_err(|error| crate::diagnostics::command_error("mobile_pairing", error))
+}
+
+/// Starts listening on the chosen address and returns a one-time pairing invitation and its QR code.
+async fn pairing_invitation(host: Option<String>) -> Result<Value, String> {
     let s = service()?;
     let addresses = gateway::addresses();
     let host = pairing_host(host, &addresses)?;
     s.listen(&host).await?;
-    let endpoint = format!("{}://{}:{}", if s.settings.allow_http {"http"} else {"https"},gateway::url_host(&host), s.port.load(Ordering::Acquire));
+    let scheme = if s.settings.allow_http {
+        "http"
+    } else {
+        "https"
+    };
+    let port = s.port.load(Ordering::Acquire);
+    let endpoint = format!("{scheme}://{}:{port}", gateway::url_host(&host));
     let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "RVC Fabric".into());
     let invitation = lock(&s.inner).pairing.invite(&endpoint, &name)?;
     let mut uri = reqwest::Url::parse("rvcfabric://pair").map_err(|e| e.to_string())?;
@@ -750,12 +766,19 @@ pub async fn mobile_pairing(
         .render::<qrcode::render::svg::Color>()
         .min_dimensions(256, 256)
         .build();
-    Ok(
-        json!({"payload":payload,"svg":svg,"code":invitation["code"],"fingerprint":invitation["fingerprint"],"tls":!s.settings.allow_http,"firewallWarning":*lock(&s.firewall),"expires_at":invitation["expires_at"],"endpoint":endpoint,"addresses":addresses,"host":host}),
-    )
-
-    }.await;
-    result.map_err(|error| crate::diagnostics::command_error("mobile_pairing", error))
+    let firewall_warning = lock(&s.firewall).clone();
+    Ok(json!({
+        "payload": payload,
+        "svg": svg,
+        "code": invitation["code"],
+        "fingerprint": invitation["fingerprint"],
+        "tls": !s.settings.allow_http,
+        "firewallWarning": firewall_warning,
+        "expires_at": invitation["expires_at"],
+        "endpoint": endpoint,
+        "addresses": addresses,
+        "host": host,
+    }))
 }
 #[tauri::command]
 pub async fn mobile_action(action: Value) -> Result<Value, crate::diagnostics::CommandError> {

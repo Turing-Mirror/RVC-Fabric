@@ -37,7 +37,13 @@ pub const CARRIED: &[&str] = &[
 ];
 
 /// 改路径时不进的目录：运行环境和缓存里没有设置，文件又多。
-const SKIP_DIRS: &[&str] = &["runtimes", "downloads", "update_cache", "cover_cache", "logs"];
+const SKIP_DIRS: &[&str] = &[
+    "runtimes",
+    "downloads",
+    "update_cache",
+    "cover_cache",
+    "logs",
+];
 
 /// 跨盘复制时，在所需空间之外再留的余量。
 const SPACE_MARGIN: u64 = 512 * 1024 * 1024;
@@ -49,7 +55,8 @@ pub const SAME_PLACE: i32 = 2;
 pub fn from_args() -> Option<i32> {
     let args: Vec<String> = std::env::args().collect();
     let at = args.iter().position(|a| a == "--move-install")?;
-    let (Some(old), Some(new), Some(report)) = (args.get(at + 1), args.get(at + 2), args.get(at + 3))
+    let (Some(old), Some(new), Some(report)) =
+        (args.get(at + 1), args.get(at + 2), args.get(at + 3))
     else {
         return Some(1);
     };
@@ -93,7 +100,9 @@ fn same_or_inside(a: &str, b: &str) -> bool {
 /// 空目录当作不存在：安装程序可能已经建好了新目录。
 fn occupied(p: &Path) -> bool {
     if p.is_dir() {
-        fs::read_dir(p).map(|mut d| d.next().is_some()).unwrap_or(true)
+        fs::read_dir(p)
+            .map(|mut d| d.next().is_some())
+            .unwrap_or(true)
     } else {
         p.exists()
     }
@@ -159,7 +168,11 @@ pub fn move_install(old: &Path, new: &Path) -> Result<(), String> {
     if same_or_inside(&new_s, &old_s) || same_or_inside(&old_s, &new_s) {
         return Err(crate::i18n::t2("s.installMoveOverlap", &new_s, &old_s));
     }
-    let items: Vec<&str> = CARRIED.iter().copied().filter(|i| old.join(i).exists()).collect();
+    let items: Vec<&str> = CARRIED
+        .iter()
+        .copied()
+        .filter(|i| old.join(i).exists())
+        .collect();
     if items.is_empty() {
         return Ok(());
     }
@@ -182,10 +195,9 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
     let mut sizes = Vec::new();
     if !same_volume {
         for i in items {
-            sizes.push(
-                tree_size(&old.join(i))
-                    .map_err(|e| crate::i18n::t2("s.installMoveReadFail", &old.join(i).display(), &e))?,
-            );
+            sizes.push(tree_size(&old.join(i)).map_err(|e| {
+                crate::i18n::t2("s.installMoveReadFail", &old.join(i).display(), &e)
+            })?);
         }
         let need: u64 = sizes.iter().map(|s| s.1).sum::<u64>() + SPACE_MARGIN;
         let probe = new.ancestors().find(|a| a.exists()).unwrap_or(new);
@@ -220,7 +232,9 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
                 if tree_size(&to)? == sizes[k] {
                     Ok(false)
                 } else {
-                    Err(io::Error::other(crate::i18n::t("s.installMoveSizeMismatch")))
+                    Err(io::Error::other(crate::i18n::t(
+                        "s.installMoveSizeMismatch",
+                    )))
                 }
             })
         };
@@ -232,7 +246,11 @@ fn move_items(old: &Path, new: &Path, items: &[&str], same_volume: bool) -> Resu
                     let _ = remove_tree(&to);
                 }
                 undo(&done);
-                return Err(crate::i18n::t2("s.installMoveCopyFail", &from.display(), &e));
+                return Err(crate::i18n::t2(
+                    "s.installMoveCopyFail",
+                    &from.display(),
+                    &e,
+                ));
             }
         }
     }
@@ -348,10 +366,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "tm_install_move_{name}_{}",
-            std::process::id()
-        ));
+        let d = std::env::temp_dir().join(format!("tm_install_move_{name}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -369,7 +384,10 @@ mod tests {
             moved_path(r"e:\rvc fabric\User_Data\a.pth", o, n).as_deref(),
             Some(r"F:\RVCFabric\User_Data\a.pth")
         );
-        assert_eq!(moved_path("E:/RVC Fabric/x", o, n).as_deref(), Some("F:\\RVCFabric/x"));
+        assert_eq!(
+            moved_path("E:/RVC Fabric/x", o, n).as_deref(),
+            Some("F:\\RVCFabric/x")
+        );
         assert_eq!(moved_path(o, o, n).as_deref(), Some(n));
         assert_eq!(
             moved_path(r"\\?\E:\RVC Fabric\User_Data\k.index", o, n).as_deref(),
@@ -392,7 +410,10 @@ mod tests {
                 serde_json::to_string(&format!(r"{o}\User_Data\models\a.pth")).unwrap()
             ),
         );
-        put(&old.join("User_Data").join("runtimes").join("x.json"), &format!("{:?}", o));
+        put(
+            &old.join("User_Data").join("runtimes").join("x.json"),
+            &format!("{:?}", o),
+        );
         put(&old.join("assets").join("rmvpe").join("rmvpe.pt"), "w");
         put(&old.join("ffmpeg.exe"), "f");
         put(&old.join("rvc-fabric.exe"), "program");
@@ -414,7 +435,10 @@ mod tests {
         );
         assert_eq!(cfg["last_sts_output"], r"D:\out");
         let bom = fs::read_to_string(new.join("User_Data").join("bom.json")).unwrap();
-        assert!(bom.contains(&serde_json::to_string(&clean(&new)).unwrap()), "{bom}");
+        assert!(
+            bom.contains(&serde_json::to_string(&clean(&new)).unwrap()),
+            "{bom}"
+        );
         assert!(new.join("assets").join("rmvpe").join("rmvpe.pt").is_file());
         assert!(new.join("ffmpeg.exe").is_file());
         assert!(!old.join("User_Data").exists());
@@ -427,10 +451,21 @@ mod tests {
     fn copying_to_another_drive_carries_data_and_cleans_up() {
         let base = tmp("copy");
         let (old, new) = (base.join("old"), base.join("new"));
-        put(&old.join("User_Data").join("models").join("a").join("config.json"), "{}");
+        put(
+            &old.join("User_Data")
+                .join("models")
+                .join("a")
+                .join("config.json"),
+            "{}",
+        );
         put(&old.join("ffmpeg.exe"), "f");
         move_items(&old, &new, &["User_Data", "ffmpeg.exe"], false).unwrap();
-        assert!(new.join("User_Data").join("models").join("a").join("config.json").is_file());
+        assert!(new
+            .join("User_Data")
+            .join("models")
+            .join("a")
+            .join("config.json")
+            .is_file());
         assert!(new.join("ffmpeg.exe").is_file());
         assert!(!old.join("User_Data").exists() && !old.join("ffmpeg.exe").exists());
         let _ = fs::remove_dir_all(&base);

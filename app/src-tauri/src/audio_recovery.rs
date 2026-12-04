@@ -17,42 +17,72 @@ fn prepare_backend(root: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let wheel = dir.join("sounddevice-0.5.2.whl");
     // Official PyPI wheel. This does not replace the installed Python bindings.
-    crate::download::download_file(&["https://files.pythonhosted.org/packages/e1/3e/61d88e6b0a7383127cdc779195cb9d83ebcf11d39bc961de5777e457075e/sounddevice-0.5.2-py3-none-win_amd64.whl".into()],
-        &wheel, "e18944b767d2dac3771a7771bdd7ff7d3acd7d334e72c4bedab17d1aed5dbc22", Arc::new(AtomicBool::new(false)), None)?;
+    crate::download::download_file(
+        &[SOUNDDEVICE_WHEEL_URL.into()],
+        &wheel,
+        SOUNDDEVICE_WHEEL_SHA256,
+        Arc::new(AtomicBool::new(false)),
+        None,
+    )?;
     extract_backend(&wheel, &dll, crate::extract::ArchiveLimits::default())
 }
 
-fn extract_backend(wheel: &Path, dll: &Path, limits: crate::extract::ArchiveLimits) -> Result<(), String> {
+const SOUNDDEVICE_WHEEL_URL: &str = "https://files.pythonhosted.org/packages/e1/3e/\
+    61d88e6b0a7383127cdc779195cb9d83ebcf11d39bc961de5777e457075e/sounddevice-0.5.2-py3-none-win_amd64.whl";
+const SOUNDDEVICE_WHEEL_SHA256: &str =
+    "e18944b767d2dac3771a7771bdd7ff7d3acd7d334e72c4bedab17d1aed5dbc22";
+
+fn extract_backend(
+    wheel: &Path,
+    dll: &Path,
+    limits: crate::extract::ArchiveLimits,
+) -> Result<(), String> {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(wheel).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    if zip.len() > limits.entries { return Err(crate::i18n::t("s.archiveEntryCountLimit")); }
+    if zip.len() > limits.entries {
+        return Err(crate::i18n::t("s.archiveEntryCountLimit"));
+    }
     let mut licenses = Vec::new();
     for i in 0..zip.len() {
         let entry = zip.by_index(i).map_err(|e| e.to_string())?;
         if (entry.name().to_ascii_lowercase().contains("license")
-            || entry.name() == "_sounddevice_data/portaudio-binaries/README.md") && !entry.is_dir() {
-            let path = entry.enclosed_name().ok_or_else(|| crate::i18n::te("s.4a02ebe151", &entry.name()))?;
+            || entry.name() == "_sounddevice_data/portaudio-binaries/README.md")
+            && !entry.is_dir()
+        {
+            let path = entry
+                .enclosed_name()
+                .ok_or_else(|| crate::i18n::te("s.4a02ebe151", &entry.name()))?;
             licenses.push((path, format!("LICENSE-{i}.txt")));
         }
     }
     drop(zip);
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let dir = dll.parent().ok_or_else(|| crate::i18n::t("neptune.compatibilityFailed"))?;
-    let stage = dir.join(format!("portaudio-{}-{}", std::process::id(),
-        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let dir = dll
+        .parent()
+        .ok_or_else(|| crate::i18n::t("neptune.compatibilityFailed"))?;
+    let stage = dir.join(format!(
+        "portaudio-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
     let member = Path::new("_sounddevice_data/portaudio-binaries/libportaudio64bit.dll");
     std::fs::create_dir(&stage).map_err(|e| e.to_string())?;
     let result = (|| {
-        crate::extract::extract_zip_selected(wheel, &stage, limits,
-            |path| path == member || licenses.iter().any(|(source, _)| source == path))?;
-        if !stage.join(member).is_file() { return Err(crate::i18n::t("neptune.compatibilityFailed")); }
+        crate::extract::extract_zip_selected(wheel, &stage, limits, |path| {
+            path == member || licenses.iter().any(|(source, _)| source == path)
+        })?;
+        if !stage.join(member).is_file() {
+            return Err(crate::i18n::t("neptune.compatibilityFailed"));
+        }
         for (source, name) in &licenses {
             std::fs::copy(stage.join(source), dir.join(name)).map_err(|e| e.to_string())?;
         }
         std::fs::rename(stage.join(member), dll).map_err(|e| e.to_string())
     })();
     if let Err(error) = std::fs::remove_dir_all(&stage) {
-        if error.kind() != std::io::ErrorKind::NotFound { return Err(error.to_string()); }
+        if error.kind() != std::io::ErrorKind::NotFound {
+            return Err(error.to_string());
+        }
     }
     result
 }
@@ -105,85 +135,85 @@ pub async fn audio_recover(
     enabled: Option<bool>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        static LOCK: Mutex<()> = Mutex::new(());
-        let _lock = LOCK
-            .try_lock()
-            .map_err(|_| crate::i18n::t("neptune.deviceRecovery"))?;
-        if !matches!(
-            action.as_str(),
-            "check" | "compatibility" | "restore" | "ignore"
-        ) {
-            return Err("unknown audio action".into());
-        }
-        if action == "compatibility" && enabled == Some(true) {
-            if !cfg!(windows) {
-                return Err(crate::i18n::t("neptune.compatibilityFailed"));
+        let root = crate::root_clone(&state)?;
+        tauri::async_runtime::spawn_blocking(move || {
+            static LOCK: Mutex<()> = Mutex::new(());
+            let _lock = LOCK
+                .try_lock()
+                .map_err(|_| crate::i18n::t("neptune.deviceRecovery"))?;
+            if !matches!(
+                action.as_str(),
+                "check" | "compatibility" | "restore" | "ignore"
+            ) {
+                return Err("unknown audio action".into());
             }
-            prepare_backend(&root)?;
-        }
-        crate::worker::stop_vc(&root, true)?;
-        let cfg = crate::config::read(&root);
-        let old = cfg
-            .get("ignored_audio_devices")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
-        let mut patch = serde_json::Map::new();
-        if action == "compatibility" {
-            patch.insert(
-                "audio_compatibility".into(),
-                json!(enabled.unwrap_or(false)),
-            );
-            patch.insert("sg_hostapi".into(), json!("MME"));
-            patch.insert("sg_input_device".into(), json!(""));
-            patch.insert("sg_output_device".into(), json!(""));
-        } else if action == "ignore" {
-            patch.insert(
-                "audio_ignore_enabled".into(),
-                json!(enabled.unwrap_or(false)),
-            );
-        } else if action == "restore" {
-            patch.insert(
-                "ignored_audio_devices".into(),
-                json!(old
-                    .into_iter()
-                    .filter(|v| Some(v) != device.as_ref())
-                    .collect::<Vec<_>>()),
-            );
-        } else {
-            let report = checked_devices(&root)?;
-            let failed = report["failed"].as_array().cloned().unwrap_or_default();
-            patch.insert("audio_ignore_enabled".into(), json!(true));
-            patch.insert(
-                "ignored_audio_devices".into(),
-                json!(merge_failed(&old, &failed)),
-            );
-            for item in failed {
-                if let Some(dir) = item["direction"]
-                    .as_str()
-                    .filter(|v| matches!(*v, "input" | "output"))
-                {
-                    patch.insert(format!("sg_{dir}_device"), json!(""));
+            if action == "compatibility" && enabled == Some(true) {
+                if !cfg!(windows) {
+                    return Err(crate::i18n::t("neptune.compatibilityFailed"));
+                }
+                prepare_backend(&root)?;
+            }
+            crate::worker::stop_vc(&root, true)?;
+            let cfg = crate::config::read(&root);
+            let old = cfg
+                .get("ignored_audio_devices")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            let mut patch = serde_json::Map::new();
+            if action == "compatibility" {
+                patch.insert(
+                    "audio_compatibility".into(),
+                    json!(enabled.unwrap_or(false)),
+                );
+                patch.insert("sg_hostapi".into(), json!("MME"));
+                patch.insert("sg_input_device".into(), json!(""));
+                patch.insert("sg_output_device".into(), json!(""));
+            } else if action == "ignore" {
+                patch.insert(
+                    "audio_ignore_enabled".into(),
+                    json!(enabled.unwrap_or(false)),
+                );
+            } else if action == "restore" {
+                patch.insert(
+                    "ignored_audio_devices".into(),
+                    json!(old
+                        .into_iter()
+                        .filter(|v| Some(v) != device.as_ref())
+                        .collect::<Vec<_>>()),
+                );
+            } else {
+                let report = checked_devices(&root)?;
+                let failed = report["failed"].as_array().cloned().unwrap_or_default();
+                patch.insert("audio_ignore_enabled".into(), json!(true));
+                patch.insert(
+                    "ignored_audio_devices".into(),
+                    json!(merge_failed(&old, &failed)),
+                );
+                for item in failed {
+                    if let Some(dir) = item["direction"]
+                        .as_str()
+                        .filter(|v| matches!(*v, "input" | "output"))
+                    {
+                        patch.insert(format!("sg_{dir}_device"), json!(""));
+                    }
                 }
             }
-        }
-        crate::config::update(&root, patch)?;
-        crate::audio_probe::reset();
-        let cfg = crate::config::read(&root);
-        let _ = app.emit("config-changed", json!({"config": cfg}));
-        // Start only the idle worker. Conversion remains an explicit user action.
-        let status = crate::worker::ensure_worker_and_devices(&root, 120_000);
-        if status["state"] == "error" {
-            return Err(status["error"].as_str().unwrap_or("").to_string());
-        }
-        Ok(json!({"config": cfg, "status": status}))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-
-    }.await;
+            crate::config::update(&root, patch)?;
+            crate::audio_probe::reset();
+            let cfg = crate::config::read(&root);
+            let _ = app.emit("config-changed", json!({"config": cfg}));
+            // Start only the idle worker. Conversion remains an explicit user action.
+            let status = crate::worker::ensure_worker_and_devices(&root, 120_000);
+            if status["state"] == "error" {
+                return Err(status["error"].as_str().unwrap_or("").to_string());
+            }
+            Ok(json!({"config": cfg, "status": status}))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_recover", error))
 }
 
@@ -196,14 +226,22 @@ mod tests {
         std::fs::create_dir_all(dir).unwrap();
         let path = dir.join("backend.whl");
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
-        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
-        for name in ["sounddevice.dist-info/LICENSE", "_sounddevice_data/portaudio-binaries/README.md", "unused.bin"] {
+        let options: zip::write::FileOptions<'_, ()> =
+            zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for name in [
+            "sounddevice.dist-info/LICENSE",
+            "_sounddevice_data/portaudio-binaries/README.md",
+            "unused.bin",
+        ] {
             zip.start_file(name, options).unwrap();
             zip.write_all(b"license").unwrap();
         }
         if dll {
-            zip.start_file("_sounddevice_data/portaudio-binaries/libportaudio64bit.dll", options).unwrap();
+            zip.start_file(
+                "_sounddevice_data/portaudio-binaries/libportaudio64bit.dll",
+                options,
+            )
+            .unwrap();
             zip.write_all(&vec![0; 8192]).unwrap();
         }
         zip.finish().unwrap();
@@ -215,8 +253,16 @@ mod tests {
         let dir = crate::testutil::scratch("backend-bounded-success");
         let archive = wheel(&dir, true);
         let dll = dir.join("libportaudio64bit.dll");
-        extract_backend(&archive, &dll,
-            crate::extract::ArchiveLimits { total_bytes: 9000, entry_bytes: 8192, entries: 4 }).unwrap();
+        extract_backend(
+            &archive,
+            &dll,
+            crate::extract::ArchiveLimits {
+                total_bytes: 9000,
+                entry_bytes: 8192,
+                entries: 4,
+            },
+        )
+        .unwrap();
         assert_eq!(std::fs::read(&dll).unwrap(), vec![0; 8192]);
         for name in ["LICENSE-0.txt", "LICENSE-1.txt"] {
             assert_eq!(std::fs::read(dir.join(name)).unwrap(), b"license");
@@ -232,9 +278,21 @@ mod tests {
         let archive = wheel(&dir, true);
         let dll = dir.join("libportaudio64bit.dll");
         for limits in [
-            crate::extract::ArchiveLimits { total_bytes: 9000, entry_bytes: 1024, entries: 4 },
-            crate::extract::ArchiveLimits { total_bytes: 8192, entry_bytes: 8192, entries: 4 },
-            crate::extract::ArchiveLimits { total_bytes: 9000, entry_bytes: 8192, entries: 3 },
+            crate::extract::ArchiveLimits {
+                total_bytes: 9000,
+                entry_bytes: 1024,
+                entries: 4,
+            },
+            crate::extract::ArchiveLimits {
+                total_bytes: 8192,
+                entry_bytes: 8192,
+                entries: 4,
+            },
+            crate::extract::ArchiveLimits {
+                total_bytes: 9000,
+                entry_bytes: 8192,
+                entries: 3,
+            },
         ] {
             assert!(extract_backend(&archive, &dll, limits).is_err());
             assert!(!dll.exists());

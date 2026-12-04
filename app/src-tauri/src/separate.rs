@@ -123,13 +123,16 @@ pub fn cancel_for(owner: Option<&str>) -> bool {
 fn emit(app: &AppHandle, phase: &str, done: u64, total: u64, message: &str) {
     let _ = app.emit(
         "separate-progress",
-        crate::diagnostics::event(json!({
-            "owner": OWNER.lock().unwrap_or_else(|e| e.into_inner()).clone(),
-            "phase": phase,
-            "done": done,
-            "total": total.max(1),
-            "message": message,
-        }), fabric_diagnostics::Feature::Separation),
+        crate::diagnostics::event(
+            json!({
+                "owner": OWNER.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+                "phase": phase,
+                "done": done,
+                "total": total.max(1),
+                "message": message,
+            }),
+            fabric_diagnostics::Feature::Separation,
+        ),
     );
 }
 
@@ -186,7 +189,8 @@ pub fn run_owned(
     let started = std::time::Instant::now();
     let result = run_inner(
         app, root, input, output, model, format, aggression, &mut trace,
-    ).map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Separation, raw));
+    )
+    .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Separation, raw));
     let outcome = match &result {
         Ok(_) => "ok",
         Err(e) if e == &crate::i18n::t("s.a5ffdc95ee") => "cancelled",
@@ -384,7 +388,10 @@ fn run_inner(
             }
             "error" => {
                 trace.note(&format!("raw worker error {v}"));
-                fail = Some(crate::diagnostics::worker_error(fabric_diagnostics::Feature::Separation, &v));
+                fail = Some(crate::diagnostics::worker_error(
+                    fabric_diagnostics::Feature::Separation,
+                    &v,
+                ));
             }
             _ => {}
         }

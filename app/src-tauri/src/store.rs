@@ -182,7 +182,10 @@ fn parse_voice_entry(d: &Value, force_official: Option<bool>) -> Option<Value> {
         if let Some(b) = v.as_bool() {
             official = b;
         } else if let Some(s) = v.as_str() {
-            official = !matches!(s.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "n" | "");
+            official = !matches!(
+                s.to_ascii_lowercase().as_str(),
+                "0" | "false" | "no" | "n" | ""
+            );
         }
     }
     let author = d
@@ -356,16 +359,11 @@ fn merge_catalog_i18n(data: &mut Value, bundled: &Value) {
         ("voices", "models"),
         ("thirdparty_voices", "third_party_voices"),
     ] {
-        let fallback_by_id: HashMap<String, &Map<String, Value>> = catalog_section(
-            bundled,
-            section,
-            alternate,
-        )
-        .iter()
-        .filter_map(|entry| {
-            Some((catalog_entry_id(entry)?, entry.as_object()?))
-        })
-        .collect();
+        let fallback_by_id: HashMap<String, &Map<String, Value>> =
+            catalog_section(bundled, section, alternate)
+                .iter()
+                .filter_map(|entry| Some((catalog_entry_id(entry)?, entry.as_object()?)))
+                .collect();
         if fallback_by_id.is_empty() {
             continue;
         }
@@ -503,9 +501,16 @@ fn merge_store_catalogs(mut community: Value, legacy: Value) -> Value {
         .map(str::to_owned)
         .collect();
     if let Some(thirdparty) = legacy["thirdparty_voices"].as_array() {
-        entries.extend(thirdparty.iter().filter(|entry| {
-            entry["id"].as_str().is_some_and(|id| identities.insert(id.to_owned()))
-        }).cloned());
+        entries.extend(
+            thirdparty
+                .iter()
+                .filter(|entry| {
+                    entry["id"]
+                        .as_str()
+                        .is_some_and(|id| identities.insert(id.to_owned()))
+                })
+                .cloned(),
+        );
     }
     // Legacy official packs remain in the starter catalog. Community versions
     // take precedence over their former manifest entries.
@@ -603,10 +608,7 @@ pub(crate) fn fetch_legacy_store_catalog(root: &Path, prefer_remote: bool) -> Va
                         .and_then(|x| x.as_str())
                         .unwrap_or("")
                         .to_string();
-                    obj.insert(
-                        "installed".into(),
-                        json!(is_voice_installed(root, &id)),
-                    );
+                    obj.insert("installed".into(), json!(is_voice_installed(root, &id)));
                     let origin = obj
                         .get("origin")
                         .and_then(|x| x.as_str())
@@ -786,9 +788,7 @@ fn resolve_cover_url(
 fn write_cover_atomic(dir: &Path, dest: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = dir.join(format!(
         "{}.{}.tmp",
-        dest.file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("cover"),
+        dest.file_stem().and_then(|s| s.to_str()).unwrap_or("cover"),
         std::process::id()
     ));
     fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
@@ -803,18 +803,14 @@ fn download_cover(
 ) -> Result<(), String> {
     for cand in cover_download_candidates(url) {
         if let Ok(bytes) = fetch_cover_bytes(client, &cand) {
-            return write_cover_atomic(dest.parent().unwrap_or(dest), dest, &bytes)
-                .map(|_| ());
+            return write_cover_atomic(dest.parent().unwrap_or(dest), dest, &bytes).map(|_| ());
         }
     }
     let _ = root;
     Err("revalidate failed".into())
 }
 
-fn fetch_cover_bytes(
-    client: &reqwest::blocking::Client,
-    url: &str,
-) -> Result<Vec<u8>, String> {
+fn fetch_cover_bytes(client: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>, String> {
     let resp = client.get(url).send().map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
@@ -840,12 +836,7 @@ fn cover_download_candidates(url: &str) -> Vec<String> {
 }
 
 fn banner_file_name(hint: &str) -> Option<String> {
-    let name = hint
-        .rsplit(['/', '\\'])
-        .next()?
-        .split('?')
-        .next()?
-        .trim();
+    let name = hint.rsplit(['/', '\\']).next()?.split('?').next()?.trim();
     if name.is_empty() || name.contains("..") {
         return None;
     }
@@ -900,8 +891,13 @@ pub(crate) fn format_size(n: u64) -> String {
 /// path-safety check is one copy too many — the one in `extract` is the one
 /// with tests.
 fn safe_extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
-    crate::extract::extract_zip_selected(zip_path, dest, crate::extract::ArchiveLimits::default(), crate::extract::voice_member)
-        .map_err(|e| crate::i18n::te("s.007e8f085e", &(e)))
+    crate::extract::extract_zip_selected(
+        zip_path,
+        dest,
+        crate::extract::ArchiveLimits::default(),
+        crate::extract::voice_member,
+    )
+    .map_err(|e| crate::i18n::te("s.007e8f085e", &(e)))
 }
 
 fn find_content_root(tmp: &Path) -> PathBuf {
@@ -1111,10 +1107,7 @@ fn unique_voice_extract_dir(root: &Path, voice_id: &str) -> PathBuf {
     } else {
         safe
     };
-    paths::update_cache(root).join(format!(
-        "voice_extract_{safe}_{}_{seq}",
-        std::process::id()
-    ))
+    paths::update_cache(root).join(format!("voice_extract_{safe}_{}_{seq}", std::process::id()))
 }
 
 fn retain_voice_files(
@@ -1137,7 +1130,9 @@ fn retain_voice_files(
             fs::hard_link(entry.path(), &destination)
                 .or_else(|_| fs::copy(entry.path(), &destination).map(|_| ()))?;
         } else {
-            return Err(std::io::Error::other("Could not retain the existing voice files."));
+            return Err(std::io::Error::other(
+                "Could not retain the existing voice files.",
+            ));
         }
     }
     Ok(())
@@ -1196,13 +1191,14 @@ pub fn install_voice_pack_zip(
         safe_extract_zip(zip_path, &unpacked)?;
         let content = find_content_root(&unpacked);
         let package = entry.map(Package::from_entry).transpose()?.flatten();
-        let known_voices = package.as_ref().map(|_| community_catalog::installed_voices(root));
+        let known_voices = package
+            .as_ref()
+            .map(|_| community_catalog::installed_voices(root));
         let installed = package
             .as_ref()
             .zip(known_voices.as_deref())
             .and_then(|(package, known)| package.installed(known));
-        let pth = find_first(&content, "pth")
-            .ok_or_else(|| crate::i18n::t("s.41e7454584"))?;
+        let pth = find_first(&content, "pth").ok_or_else(|| crate::i18n::t("s.41e7454584"))?;
         let size = pth.metadata().map(|m| m.len()).unwrap_or(0);
         if size < MIN_PTH_BYTES {
             return Err(crate::i18n::t("s.713173a2d7").into());
@@ -1245,7 +1241,11 @@ pub fn install_voice_pack_zip(
         let online_id = installed
             .map(|voice| voice.config_text("online_id"))
             .filter(|id| !id.is_empty())
-            .unwrap_or_else(|| package.as_ref().map_or(vid.as_str(), |package| package.asset_id));
+            .unwrap_or_else(|| {
+                package
+                    .as_ref()
+                    .map_or(vid.as_str(), |package| package.asset_id)
+            });
         let name = if let Some(previous_name) = installed
             .map(|voice| voice.config_text("name"))
             .filter(|name| !name.is_empty())
@@ -1306,7 +1306,10 @@ pub fn install_voice_pack_zip(
         }
         .map_err(|e| crate::i18n::te("s.8c8dade1e1", &e))?;
 
-        let previous_index = extra.get("index").and_then(Value::as_str).map(str::to_owned);
+        let previous_index = extra
+            .get("index")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         let mut index_path = previous_index.clone().unwrap_or_default();
         if let Some(idx) = find_first(&content, "index") {
             if idx.metadata().map(|m| m.len()).unwrap_or(0) > 1000 {
@@ -1324,9 +1327,7 @@ pub fn install_voice_pack_zip(
                     if previous_index.is_none() {
                         index_path = binding.clone();
                     }
-                    let files = extra
-                        .entry("index_files")
-                        .or_insert_with(|| json!([]));
+                    let files = extra.entry("index_files").or_insert_with(|| json!([]));
                     if let Some(files) = files.as_array_mut() {
                         if !files.iter().any(|path| path.as_str() == Some(&binding)) {
                             files.push(json!(binding));
@@ -1408,7 +1409,14 @@ pub fn install_voice_pack_zip(
             }
         }
         let info = write_voice_config(
-            &work_dir, &dest_pth, &name, online_id, &index_path, source, official, &extra,
+            &work_dir,
+            &dest_pth,
+            &name,
+            online_id,
+            &index_path,
+            source,
+            official,
+            &extra,
         )?;
         if package.is_some() {
             let backup = tmp.with_extension("previous");
@@ -1439,11 +1447,7 @@ pub(crate) fn install_community_voice(
 }
 
 /// Download + install one catalog voice entry.
-pub fn install_voice_entry(
-    app: AppHandle,
-    root: PathBuf,
-    entry: Value,
-) -> Result<Value, String> {
+pub fn install_voice_entry(app: AppHandle, root: PathBuf, entry: Value) -> Result<Value, String> {
     let id = entry
         .get("id")
         .and_then(|v| v.as_str())
@@ -1461,7 +1465,9 @@ pub fn install_voice_entry(
         .map(|_| CommunityJob::start(&id))
         .transpose()?;
     let pack_url = if let Some(package) = &package {
-        package.download_url().inspect_err(|_| package.report_failure())?
+        package
+            .download_url()
+            .inspect_err(|_| package.report_failure())?
     } else {
         entry["pack_url"].as_str().unwrap_or_default().to_owned()
     };
@@ -1490,17 +1496,27 @@ pub fn install_voice_entry(
 
     crate::logging::shell_log!(format!(
         "store install start id={id} official={official} form={} size={size}",
-        if !pack_url.is_empty() { "pack" } else { "files" }
+        if !pack_url.is_empty() {
+            "pack"
+        } else {
+            "files"
+        }
     ));
 
     let emit = |phase: &str, done: u64, total: u64, message: &str| {
-        let _ = crate::diagnostics::emit(&app, 
+        let _ = crate::diagnostics::emit(
+            &app,
             "store-progress",
             store_progress_payload(&id, phase, done, total, message),
         );
     };
 
-    emit("start", 0, size.max(1), &crate::i18n::te("s.1cf582864a", &(name)));
+    emit(
+        "start",
+        0,
+        size.max(1),
+        &crate::i18n::te("s.1cf582864a", &(name)),
+    );
 
     // 第三方一律先落暂存区，下完不装 —— .pth 是 pickle，加载即执行代码，
     // 而它来自社区站点不是我们的仓库。哈希只能证明「下到的就是清单里那个」，
@@ -1774,7 +1790,11 @@ fn staged_payload(dir: &Path) -> Option<PathBuf> {
     let mut pth = None;
     for e in rd.flatten() {
         let p = e.path();
-        match p.extension().and_then(|s| s.to_str()).map(str::to_ascii_lowercase) {
+        match p
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(str::to_ascii_lowercase)
+        {
             Some(ref x) if x == "zip" => zip = Some(p),
             Some(ref x) if x == "pth" => pth = Some(p),
             _ => {}
@@ -1833,13 +1853,17 @@ pub fn discard_staged(root: &Path, voice_id: &str) -> Result<(), String> {
 /// 把暂存的文件真正装进音色库。
 ///
 /// `entry` 还是清单里那一条 —— 名字、标签、index 地址都在里面，装的时候要用。
-pub fn install_staged(
-    app: AppHandle,
-    root: PathBuf,
-    entry: Value,
-) -> Result<Value, String> {
-    let id = entry.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let name = entry.get("name").and_then(|v| v.as_str()).unwrap_or(&id).to_string();
+pub fn install_staged(app: AppHandle, root: PathBuf, entry: Value) -> Result<Value, String> {
+    let id = entry
+        .get("id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let name = entry
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&id)
+        .to_string();
 
     let package = Package::from_entry(&entry)?;
     let official = package.is_none() && entry["official"].as_bool().unwrap_or(false);
@@ -1863,7 +1887,8 @@ pub fn install_staged(
     };
 
     let emit = |phase: &str, message: &str| {
-        let _ = crate::diagnostics::emit(&app, 
+        let _ = crate::diagnostics::emit(
+            &app,
             "store-progress",
             json!({ "voice_id": id, "phase": phase, "done": 1, "total": 1,
                     "percent": 100, "message": message }),
@@ -1907,7 +1932,11 @@ fn install_staged_files(
     if let Ok(rd) = fs::read_dir(&dest_dir) {
         for e in rd.flatten() {
             let p = e.path();
-            if p.extension().and_then(|s| s.to_str()).unwrap_or("").eq_ignore_ascii_case("pth") {
+            if p.extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .eq_ignore_ascii_case("pth")
+            {
                 let _ = fs::remove_file(p);
             }
         }
@@ -1919,7 +1948,11 @@ fn install_staged_files(
     if let Ok(rd) = fs::read_dir(dir) {
         for e in rd.flatten() {
             let p = e.path();
-            if p.extension().and_then(|s| s.to_str()).unwrap_or("").eq_ignore_ascii_case("index") {
+            if p.extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .eq_ignore_ascii_case("index")
+            {
                 let dest_idx = dest_dir.join(format!("{vid}.index"));
                 if fs::copy(&p, &dest_idx).is_ok() {
                     index_path = dest_idx.to_string_lossy().into_owned();
@@ -1948,9 +1981,20 @@ fn install_staged_files(
     if let Some(v) = entry_cover(entry) {
         extra.insert("cover".into(), v);
     }
-    let source = if official { "online_files" } else { "thirdparty_files" };
+    let source = if official {
+        "online_files"
+    } else {
+        "thirdparty_files"
+    };
     write_voice_config(
-        &dest_dir, &dest_pth, name, &vid, &index_path, source, official, &extra,
+        &dest_dir,
+        &dest_pth,
+        name,
+        &vid,
+        &index_path,
+        source,
+        official,
+        &extra,
     )
 }
 
@@ -1966,9 +2010,6 @@ pub fn cancel_store_download(id: &str) {
         f.store(true, Ordering::SeqCst);
     }
 }
-
-
-
 
 #[cfg(test)]
 mod tests {
@@ -2021,7 +2062,12 @@ mod tests {
             "sha256": format!("{:x}", sha2::Sha256::digest(fs::read(&archive).unwrap())),
         });
         let info = install_voice_pack_zip(
-            &root, &archive, "public-asset", "Catalog name", false, Some(&entry),
+            &root,
+            &archive,
+            "public-asset",
+            "Catalog name",
+            false,
+            Some(&entry),
         )
         .unwrap();
         assert_eq!(info["path"], original.to_string_lossy().as_ref());
@@ -2048,11 +2094,19 @@ mod tests {
         entry["community_version_id"] = json!("release-v3");
         fs::write(&archive, b"invalid ZIP").unwrap();
         assert!(install_voice_pack_zip(
-            &root, &archive, "public-asset", "Catalog name", false, Some(&entry),
+            &root,
+            &archive,
+            "public-asset",
+            "Catalog name",
+            false,
+            Some(&entry),
         )
         .is_err());
         assert_eq!(fs::read(&original).unwrap(), bytes);
-        assert_eq!(crate::voices::read_sidecar(&model_dir)["community_version_id"], "release-v2");
+        assert_eq!(
+            crate::voices::read_sidecar(&model_dir)["community_version_id"],
+            "release-v2"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -2113,7 +2167,10 @@ mod tests {
             }),
         );
         assert_eq!(combined["voices"], json!([]));
-        assert_eq!(combined["thirdparty_voices"], json!([community_entry, thirdparty_entry]));
+        assert_eq!(
+            combined["thirdparty_voices"],
+            json!([community_entry, thirdparty_entry])
+        );
         assert_eq!(combined["fetch_error"], "");
     }
 
@@ -2127,7 +2184,10 @@ mod tests {
             }),
         );
         assert_eq!(combined["thirdparty_voices"][0]["id"], "tp-cached");
-        assert_eq!(combined["fetch_error"], "Community unavailable\nThird-party catalog could not refresh");
+        assert_eq!(
+            combined["fetch_error"],
+            "Community unavailable\nThird-party catalog could not refresh"
+        );
     }
 
     #[test]
@@ -2269,7 +2329,10 @@ mod tests {
             Some("https://huggingface.co/ArkanDash"),
         );
         assert_eq!(extra.get("date").and_then(|v| v.as_str()), Some("260731"));
-        let arr = extra.get("authors").and_then(|v| v.as_array()).expect("authors");
+        let arr = extra
+            .get("authors")
+            .and_then(|v| v.as_array())
+            .expect("authors");
         assert_eq!(arr.len(), 1);
     }
 
@@ -2301,7 +2364,10 @@ mod tests {
         });
         let mut extra = Map::new();
         merge_voice_meta(&mut extra, &catalog);
-        let arr = extra.get("authors").and_then(|v| v.as_array()).expect("authors");
+        let arr = extra
+            .get("authors")
+            .and_then(|v| v.as_array())
+            .expect("authors");
         assert_eq!(arr.len(), 2);
     }
 
@@ -2321,9 +2387,15 @@ mod tests {
             None,
         )
         .expect("entry should parse");
-        let arr = with.get("authors").and_then(|v| v.as_array()).expect("authors kept");
+        let arr = with
+            .get("authors")
+            .and_then(|v| v.as_array())
+            .expect("authors kept");
         assert_eq!(arr.len(), 2);
-        assert_eq!(arr[0].get("url").and_then(|x| x.as_str()), Some("https://example.invalid/a"));
+        assert_eq!(
+            arr[0].get("url").and_then(|x| x.as_str()),
+            Some("https://example.invalid/a")
+        );
 
         let without = parse_voice_entry(
             &json!({
@@ -2407,7 +2479,10 @@ mod tests {
             "Тихая Анон"
         );
         // 没有译文的语言落回中文主名，不是空字符串。
-        assert_eq!(crate::i18n::pick_str_locale(&out, "name", "zh-CN"), "千早爱音");
+        assert_eq!(
+            crate::i18n::pick_str_locale(&out, "name", "zh-CN"),
+            "千早爱音"
+        );
         assert_eq!(
             crate::i18n::pick_str_locale(&out, "description", "en-US"),
             "From the official download"
@@ -2454,7 +2529,8 @@ mod tests {
         let list = voice_download_urls(&root, url);
         assert_eq!(list[0], url);
         assert!(
-            list.iter().any(|u| u == &format!("{mirror}/-/releases/download/voices/Kei-v1.zip")),
+            list.iter()
+                .any(|u| u == &format!("{mirror}/-/releases/download/voices/Kei-v1.zip")),
             "{list:?}"
         );
         assert!(list.iter().all(|u| !u.contains("/-/lfs/")), "{list:?}");
@@ -2632,6 +2708,9 @@ mod tests {
         let url = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-yuuka.jpg";
         let c = cover_download_candidates(url);
         assert_eq!(c[0], url);
-        assert!(c.iter().any(|u| u.ends_with("/ch-banner/tp-yuuka.jpg")), "{c:?}");
+        assert!(
+            c.iter().any(|u| u.ends_with("/ch-banner/tp-yuuka.jpg")),
+            "{c:?}"
+        );
     }
 }

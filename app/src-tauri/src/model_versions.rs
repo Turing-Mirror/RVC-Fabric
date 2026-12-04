@@ -185,7 +185,10 @@ fn cached_digest(path: &Path, metadata: &fs::Metadata) -> Result<String, String>
 
 /// The last epoch snapshot and `<exp>.pth` usually hold the same weights.
 /// List them once: keep the snapshot row and mark it final.
-fn merge_final_into_snapshot(weights_dir: &Path, versions: &mut Vec<Version>) -> Result<(), String> {
+fn merge_final_into_snapshot(
+    weights_dir: &Path,
+    versions: &mut Vec<Version>,
+) -> Result<(), String> {
     let Some(final_index) = versions.iter().position(|v| v.is_final) else {
         return Ok(());
     };
@@ -465,8 +468,14 @@ mod tests {
         fs::write(weights.join("voice_e20_s400.pth"), b"final").unwrap();
         let result = list(&root, dir.to_str().unwrap()).unwrap();
         let rows = &result.weights[0].versions;
-        assert_eq!(rows.iter().map(|v| v.file.as_str()).collect::<Vec<_>>(),
-            vec!["voice_e2_s40.pth", "voice_e10_s200.pth", "voice_e20_s400.pth"]);
+        assert_eq!(
+            rows.iter().map(|v| v.file.as_str()).collect::<Vec<_>>(),
+            vec![
+                "voice_e2_s40.pth",
+                "voice_e10_s200.pth",
+                "voice_e20_s400.pth"
+            ]
+        );
         assert!(rows[2].is_final && rows[2].current);
         assert_eq!(result.weights[0].current.state, "matched");
     }
@@ -660,8 +669,14 @@ mod tests {
         .unwrap();
         assert!(apply(&root, dir.to_str().unwrap(), "rvc", "voice.pth").is_err());
         let result = apply(&root, dir.to_str().unwrap(), "rvc", "voice_e2_s40.pth").unwrap();
-        assert_eq!(result.weights[0].current.file.as_deref(), Some("voice_e2_s40.pth"));
-        assert!(result.weights[0].versions.iter().any(|v| v.file == "voice_e2_s40.pth" && v.is_final));
+        assert_eq!(
+            result.weights[0].current.file.as_deref(),
+            Some("voice_e2_s40.pth")
+        );
+        assert!(result.weights[0]
+            .versions
+            .iter()
+            .any(|v| v.file == "voice_e2_s40.pth" && v.is_final));
         assert_eq!(
             result.weights[0]
                 .versions

@@ -21,13 +21,7 @@ const PROFILES_DIR: &str = "profiles";
 /// 跟选了哪个音色没关系；跟着音色走的结果是用户调好了、换个音色又变回去，
 /// 于是感觉「这个东西根本调不了」。旧 .tmvp 里存着的那个键读到了也不用，
 /// 不需要迁移。
-const PROFILE_VOICE_KEYS: &[&str] = &[
-    "pitch",
-    "formant",
-    "index_rate",
-    "rms_mix_rate",
-    "f0method",
-];
+const PROFILE_VOICE_KEYS: &[&str] = &["pitch", "formant", "index_rate", "rms_mix_rate", "f0method"];
 const PROFILE_FX_KEYS: &[&str] = &[
     "fx_enabled",
     "fx_gate_enabled",
@@ -131,15 +125,7 @@ fn author_looks_blank(s: &str) -> bool {
     t.is_empty()
         || matches!(
             t,
-            "未知"
-                | "unknown"
-                | "Unknown"
-                | "—"
-                | "-"
-                | "N/A"
-                | "n/a"
-                | "作者未知"
-                | "未填写"
+            "未知" | "unknown" | "Unknown" | "—" | "-" | "N/A" | "n/a" | "作者未知" | "未填写"
         )
 }
 
@@ -252,7 +238,6 @@ pub fn safe_model_dir_name(name: &str) -> Result<String, String> {
     Ok(n.chars().take(80).collect())
 }
 
-
 pub(crate) fn find_pth(folder: &Path) -> Option<PathBuf> {
     let mut pths: Vec<PathBuf> = fs::read_dir(folder)
         .ok()?
@@ -339,7 +324,10 @@ fn model_is_broken(pth: Option<&Path>) -> bool {
     match pth {
         None => true,
         Some(p) if !p.is_file() => true,
-        Some(p) => p.metadata().map(|m| m.len() < MIN_MODEL_BYTES).unwrap_or(true),
+        Some(p) => p
+            .metadata()
+            .map(|m| m.len() < MIN_MODEL_BYTES)
+            .unwrap_or(true),
     }
 }
 
@@ -390,9 +378,7 @@ fn ensure_index_in_model_dir(model_dir: &Path, index_src: &Path) -> Result<Strin
             .file_name()
             .ok_or_else(|| "index name".to_string())?,
     );
-    if !dest.is_file()
-        || dest.canonicalize().ok() != index_src.canonicalize().ok()
-    {
+    if !dest.is_file() || dest.canonicalize().ok() != index_src.canonicalize().ok() {
         fs::copy(index_src, &dest).map_err(|e| format!("copy index: {e}"))?;
     }
     Ok(dest
@@ -420,11 +406,7 @@ fn resolve_active_index(model_dir: &Path, side: &Map<String, Value>) -> String {
                     .to_string_lossy()
                     .into_owned();
             }
-            return p
-                .canonicalize()
-                .unwrap_or(p)
-                .to_string_lossy()
-                .into_owned();
+            return p.canonicalize().unwrap_or(p).to_string_lossy().into_owned();
         }
     }
     // Any local *.index
@@ -441,11 +423,7 @@ fn resolve_active_index(model_dir: &Path, side: &Map<String, Value>) -> String {
             .collect();
         idxs.sort();
         if let Some(p) = idxs.into_iter().next() {
-            return p
-                .canonicalize()
-                .unwrap_or(p)
-                .to_string_lossy()
-                .into_owned();
+            return p.canonicalize().unwrap_or(p).to_string_lossy().into_owned();
         }
     }
     String::new()
@@ -632,13 +610,7 @@ fn scan_models_dir(root: &Path, models_root: &Path) -> Vec<Value> {
         });
         // voice params if present
         if let Some(obj) = entry.as_object_mut() {
-            for k in [
-                "pitch",
-                "formant",
-                "index_rate",
-                "rms_mix_rate",
-                "f0method",
-            ] {
+            for k in ["pitch", "formant", "index_rate", "rms_mix_rate", "f0method"] {
                 if let Some(v) = side.get(k) {
                     if !v.is_null() && v != "" {
                         obj.insert(k.to_string(), v.clone());
@@ -775,18 +747,32 @@ pub fn list_voices(root: &Path) -> Value {
         .collect();
 
     let cfg = load_app_config(root);
-    let selected = cfg.get("last_model_path").and_then(Value::as_str)
+    let selected = cfg
+        .get("last_model_path")
+        .and_then(Value::as_str)
         .and_then(|p| Path::new(p).canonicalize().ok());
-    let trained_experiments: std::collections::HashSet<String> = primary.iter().filter_map(|voice| {
-        if !Path::new(voice["path"].as_str()?).is_file() { return None; }
-        let dir = Path::new(voice["dir"].as_str()?);
-        crate::model_versions::training_source(root, dir, &read_sidecar(dir)).map(|s| s.experiment)
-    }).collect();
+    let trained_experiments: std::collections::HashSet<String> = primary
+        .iter()
+        .filter_map(|voice| {
+            if !Path::new(voice["path"].as_str()?).is_file() {
+                return None;
+            }
+            let dir = Path::new(voice["dir"].as_str()?);
+            crate::model_versions::training_source(root, dir, &read_sidecar(dir))
+                .map(|s| s.experiment)
+        })
+        .collect();
     for m in list_legacy(root) {
         let path = m.get("path").and_then(|v| v.as_str()).unwrap_or("");
         let file = m.get("file").and_then(|v| v.as_str()).unwrap_or("");
-        let is_selected = selected.as_ref().is_some_and(|p| Path::new(path).canonicalize().ok().as_ref() == Some(p));
-        if !is_selected && trained_experiments.iter().any(|exp| crate::train::is_epoch_snapshot(exp, file)) {
+        let is_selected = selected
+            .as_ref()
+            .is_some_and(|p| Path::new(path).canonicalize().ok().as_ref() == Some(p));
+        if !is_selected
+            && trained_experiments
+                .iter()
+                .any(|exp| crate::train::is_epoch_snapshot(exp, file))
+        {
             continue;
         }
         let rp = PathBuf::from(path)
@@ -827,12 +813,7 @@ pub fn list_voices(root: &Path) -> Value {
     let selected_idx = if dsp_on {
         -1
     } else {
-        resolve_selected(
-            &primary,
-            &selected_path,
-            &selected_file,
-            &selected_name,
-        )
+        resolve_selected(&primary, &selected_path, &selected_file, &selected_name)
     };
 
     let recents = cfg
@@ -980,7 +961,10 @@ pub fn clear_voice(root: &Path) -> Result<Value, String> {
 /// 没有「正确答案」可写，凭空写一条只会让状态更乱。
 pub fn resync_selected_model(root: &Path) -> Result<(), String> {
     let cat = list_voices(root);
-    let idx = cat.get("selected_idx").and_then(|v| v.as_i64()).unwrap_or(-1);
+    let idx = cat
+        .get("selected_idx")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(-1);
     if idx < 0 {
         return Ok(());
     }
@@ -1061,12 +1045,7 @@ pub fn list_index_bindings(root: &Path, model_dir: &str) -> Result<Value, String
                 .unwrap_or("")
                 .eq_ignore_ascii_case("index")
             {
-                files.push(
-                    p.canonicalize()
-                        .unwrap_or(p)
-                        .to_string_lossy()
-                        .into_owned(),
-                );
+                files.push(p.canonicalize().unwrap_or(p).to_string_lossy().into_owned());
             }
         }
     }
@@ -1075,11 +1054,7 @@ pub fn list_index_bindings(root: &Path, model_dir: &str) -> Result<Value, String
             if let Some(s) = v.as_str() {
                 let p = PathBuf::from(s);
                 if p.is_file() {
-                    let rp = p
-                        .canonicalize()
-                        .unwrap_or(p)
-                        .to_string_lossy()
-                        .into_owned();
+                    let rp = p.canonicalize().unwrap_or(p).to_string_lossy().into_owned();
                     if !files.iter().any(|x| x == &rp) {
                         files.push(rp);
                     }
@@ -1115,8 +1090,7 @@ pub fn list_index_bindings(root: &Path, model_dir: &str) -> Result<Value, String
         };
         let is_active = !active.is_empty()
             && (active == *p
-                || PathBuf::from(&active).canonicalize().ok()
-                    == pb.canonicalize().ok());
+                || PathBuf::from(&active).canonicalize().ok() == pb.canonicalize().ok());
         json!({
             "path": p,
             "label": label,
@@ -1194,7 +1168,10 @@ pub fn set_active_index(root: &Path, model_dir: &str, index_path: &str) -> Resul
     write_sidecar(&md, &side)?;
     // Keep app selection in sync if this is current model
     let cfg = load_app_config(root);
-    if cfg.get("last_model_path").and_then(|v| v.as_str()).unwrap_or("")
+    if cfg
+        .get("last_model_path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
         == find_pth(&md)
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default()
@@ -1319,10 +1296,7 @@ fn profile_voice_desc(src: &Map<String, Value>) -> String {
         .get("pitch")
         .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
         .unwrap_or(0);
-    let formant = cfg
-        .get("formant")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0);
+    let formant = cfg.get("formant").and_then(|v| v.as_f64()).unwrap_or(0.0);
     crate::i18n::t2(
         "s.8ece88dffe",
         &format!("{:+}", pitch),
@@ -1428,7 +1402,11 @@ fn patch_has_profile_keys(patch: &Map<String, Value>) -> bool {
         .any(|k| patch.contains_key(*k))
 }
 
-fn merge_patch_into_group(dest: &mut Map<String, Value>, patch: &Map<String, Value>, keys: &[&str]) {
+fn merge_patch_into_group(
+    dest: &mut Map<String, Value>,
+    patch: &Map<String, Value>,
+    keys: &[&str],
+) {
     for k in keys {
         if let Some(v) = patch.get(*k) {
             dest.insert((*k).to_string(), v.clone());
@@ -1466,7 +1444,9 @@ pub fn persist_profile_patch(root: &Path, patch: &Map<String, Value>) -> Result<
     if named {
         let path = profile_path(md, &pid)?;
         let mut prof = read_json(&path);
-        let obj = prof.as_object_mut().ok_or_else(|| crate::i18n::t("s.dab1a19c29"))?;
+        let obj = prof
+            .as_object_mut()
+            .ok_or_else(|| crate::i18n::t("s.dab1a19c29"))?;
         for (group, keys) in [
             ("voice", PROFILE_VOICE_KEYS),
             ("fx", PROFILE_FX_KEYS),
@@ -1560,7 +1540,11 @@ pub fn list_profiles(root: &Path, model_dir: &str) -> Result<Value, String> {
                 .and_then(|v| v.get("formant"))
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0);
-            let mut desc = crate::i18n::t2("s.8ece88dffe", &format!("{:+}", pitch), &format!("{:.2}", formant));
+            let mut desc = crate::i18n::t2(
+                "s.8ece88dffe",
+                &format!("{:+}", pitch),
+                &format!("{:.2}", formant),
+            );
             if let Some(s) = score.as_f64() {
                 desc = crate::i18n::t2("s.c67426f74d", &desc, &format!("{:.2}", s));
             }
@@ -1583,11 +1567,7 @@ pub fn list_profiles(root: &Path, model_dir: &str) -> Result<Value, String> {
     }))
 }
 
-pub fn set_active_profile(
-    root: &Path,
-    model_dir: &str,
-    profile_id: &str,
-) -> Result<Value, String> {
+pub fn set_active_profile(root: &Path, model_dir: &str, profile_id: &str) -> Result<Value, String> {
     let md = PathBuf::from(model_dir);
     guard_model_dir(root, &md)?;
     let mut side = read_sidecar(&md);
@@ -1615,11 +1595,7 @@ pub fn set_active_profile(
     }))
 }
 
-pub fn save_current_as_profile(
-    root: &Path,
-    model_dir: &str,
-    name: &str,
-) -> Result<Value, String> {
+pub fn save_current_as_profile(root: &Path, model_dir: &str, name: &str) -> Result<Value, String> {
     let md = PathBuf::from(model_dir);
     guard_model_dir(root, &md)?;
     let cfg = load_app_config(root);
@@ -1733,7 +1709,8 @@ pub fn import_profile(
         .pick_file()
         .ok_or_else(|| crate::i18n::t("s.a5ffdc95ee"))?;
     let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let mut data: Value = serde_json::from_str(&raw).map_err(|e| crate::i18n::te("s.a5a2f91ea1", &(e)))?;
+    let mut data: Value =
+        serde_json::from_str(&raw).map_err(|e| crate::i18n::te("s.a5a2f91ea1", &(e)))?;
     if !data.is_object() {
         return Err(crate::i18n::t("s.dab1a19c29").into());
     }
@@ -1804,13 +1781,7 @@ pub fn export_active_profile(
         .to_string();
     let safe: String = name
         .chars()
-        .map(|c| {
-            if r#"\/:*?"<>|"#.contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
+        .map(|c| if r#"\/:*?"<>|"#.contains(c) { '_' } else { c })
         .take(80)
         .collect();
     let dest = crate::shell_extras::dialog_on(win)
@@ -1864,10 +1835,7 @@ pub fn import_files(
             .to_ascii_lowercase();
         match ext.as_str() {
             "zip" => match crate::store::install_voice_pack_zip(
-                root,
-                &path,
-                "",
-                "",
+                root, &path, "", "",
                 false, // local user import — never mark as 图灵镜 official
                 None,  // 本地导入没有清单条目，多语言信息只能靠包里自带的
             ) {
@@ -1924,11 +1892,7 @@ pub fn import_files(
 }
 
 fn import_pth(root: &Path, src: &Path) -> Result<Value, String> {
-    let name = safe_model_dir_name(
-        src.file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("voice"),
-    )?;
+    let name = safe_model_dir_name(src.file_stem().and_then(|s| s.to_str()).unwrap_or("voice"))?;
     let dest_dir = paths::models_dir(root).join(&name);
     fs::create_dir_all(&dest_dir).map_err(|e| e.to_string())?;
     let dest_pth = dest_dir.join(src.file_name().unwrap_or_default());
@@ -2108,11 +2072,7 @@ pub fn delete_voice(root: &Path, model_dir: &str) -> Result<Value, String> {
     // 这类不行。
     match trash_voice(root, &md) {
         Ok(dest) => {
-            crate::logging::shell_log!(
-                "删除音色：{} → 回收站 {}",
-                md.display(),
-                dest.display()
-            );
+            crate::logging::shell_log!("删除音色：{} → 回收站 {}", md.display(), dest.display());
             drop_voice_refs(root, &md);
             prune_trash(root);
             return Ok(json!({"ok": true, "trashed": dest.to_string_lossy()}));
@@ -2215,26 +2175,55 @@ pub fn rename_voice(root: &Path, model_dir: &str, new_name: &str) -> Result<Valu
 pub fn export_model(root: &Path, model_dir: &str, dest: &Path) -> Result<(), String> {
     let md = Path::new(model_dir);
     guard_model_dir(root, md)?;
-    let pth = find_pth(md).filter(|p| p.is_file())
+    let pth = find_pth(md)
+        .filter(|p| p.is_file())
         .ok_or_else(|| crate::i18n::t("neptune.exportMissing"))?;
     let side = read_sidecar(md);
     let mut meta = Map::new();
-    for key in ["name", "author", "author_url", "authors", "source_url", "description", "license", "language", "gender"]
-        .iter().copied().chain(PROFILE_VOICE_KEYS.iter().copied()).chain(PROFILE_FX_KEYS.iter().copied()).chain(PROFILE_PERF_KEYS.iter().copied()) {
-        if let Some(v) = side.get(key) { meta.insert(key.into(), v.clone()); }
+    for key in [
+        "name",
+        "author",
+        "author_url",
+        "authors",
+        "source_url",
+        "description",
+        "license",
+        "language",
+        "gender",
+    ]
+    .iter()
+    .copied()
+    .chain(PROFILE_VOICE_KEYS.iter().copied())
+    .chain(PROFILE_FX_KEYS.iter().copied())
+    .chain(PROFILE_PERF_KEYS.iter().copied())
+    {
+        if let Some(v) = side.get(key) {
+            meta.insert(key.into(), v.clone());
+        }
     }
-    meta.insert("voice_id".into(), json!(md.file_name().unwrap_or_default().to_string_lossy()));
+    meta.insert(
+        "voice_id".into(),
+        json!(md.file_name().unwrap_or_default().to_string_lossy()),
+    );
     let mut files = vec![(pth, "model.pth".to_string())];
     let index = PathBuf::from(resolve_active_index(md, &side));
     if index.is_file() {
         meta.insert("index".into(), json!("model.index"));
         files.push((index, "model.index".into()));
     }
-    let raw_cover = side.get("cover").and_then(|v| v.as_str()).map(str::to_string)
-        .or_else(|| find_cover(md)).unwrap_or_default();
+    let raw_cover = side
+        .get("cover")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .or_else(|| find_cover(md))
+        .unwrap_or_default();
     let cover = PathBuf::from(resolve_cover(&raw_cover, Some(md), "", root));
     if cover.is_file() {
-        let ext = cover.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        let ext = cover
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
         if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
             let name = format!("cover.{ext}");
             meta.insert("cover".into(), json!(name));
@@ -2242,15 +2231,35 @@ pub fn export_model(root: &Path, model_dir: &str, dest: &Path) -> Result<(), Str
         }
     }
     let mut profiles = Vec::new();
-    for entry in fs::read_dir(profiles_dir(md)).into_iter().flatten().flatten() {
+    for entry in fs::read_dir(profiles_dir(md))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
         let path = entry.path();
-        if path.extension().and_then(|v| v.to_str()) != Some("tmvp") { continue; }
-        let value: Value = serde_json::from_slice(&fs::read(&path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-        let mut portable = Map::new();
-        for key in ["schema", "id", "name", "description", "created_at", "source"] {
-            if let Some(v) = value.get(key) { portable.insert(key.into(), v.clone()); }
+        if path.extension().and_then(|v| v.to_str()) != Some("tmvp") {
+            continue;
         }
-        for (group, keys) in [("voice", PROFILE_VOICE_KEYS), ("fx", PROFILE_FX_KEYS), ("perf", PROFILE_PERF_KEYS)] {
+        let value: Value = serde_json::from_slice(&fs::read(&path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let mut portable = Map::new();
+        for key in [
+            "schema",
+            "id",
+            "name",
+            "description",
+            "created_at",
+            "source",
+        ] {
+            if let Some(v) = value.get(key) {
+                portable.insert(key.into(), v.clone());
+            }
+        }
+        for (group, keys) in [
+            ("voice", PROFILE_VOICE_KEYS),
+            ("fx", PROFILE_FX_KEYS),
+            ("perf", PROFILE_PERF_KEYS),
+        ] {
             let mut settings = Map::new();
             overlay_keys_from_value(&value[group], keys, &mut settings);
             portable.insert(group.into(), json!(settings));
@@ -2259,21 +2268,35 @@ pub fn export_model(root: &Path, model_dir: &str, dest: &Path) -> Result<(), Str
         profiles.push((format!("{PROFILES_DIR}/{filename}"), portable));
     }
     if let Ok(destination) = dest.canonicalize() {
-        if files.iter().any(|(source, _)| source.canonicalize().ok().as_ref() == Some(&destination)) {
+        if files
+            .iter()
+            .any(|(source, _)| source.canonicalize().ok().as_ref() == Some(&destination))
+        {
             return Err(crate::i18n::t("neptune.exportMissing"));
         }
     }
-    let stage = dest.with_extension(format!("{}.partial", chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+    let stage = dest.with_extension(format!(
+        "{}.partial",
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
     let result = (|| -> Result<(), String> {
-        let file = fs::OpenOptions::new().write(true).create_new(true).open(&stage).map_err(|e| e.to_string())?;
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&stage)
+            .map_err(|e| e.to_string())?;
         let mut zip = zip::ZipWriter::new(file);
         let opts: zip::write::SimpleFileOptions = zip::write::FileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored).large_file(true);
-        zip.start_file("config.json", opts).map_err(|e| e.to_string())?;
-        zip.write_all(&serde_json::to_vec_pretty(&meta).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            .compression_method(zip::CompressionMethod::Stored)
+            .large_file(true);
+        zip.start_file("config.json", opts)
+            .map_err(|e| e.to_string())?;
+        zip.write_all(&serde_json::to_vec_pretty(&meta).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
         for (name, profile) in profiles {
             zip.start_file(name, opts).map_err(|e| e.to_string())?;
-            zip.write_all(&serde_json::to_vec_pretty(&profile).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            zip.write_all(&serde_json::to_vec_pretty(&profile).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
         }
         for (path, name) in files {
             zip.start_file(name, opts).map_err(|e| e.to_string())?;
@@ -2289,22 +2312,37 @@ pub fn export_model(root: &Path, model_dir: &str, dest: &Path) -> Result<(), Str
 }
 
 #[tauri::command]
-pub async fn voices_export_model(window: tauri::WebviewWindow, state: tauri::State<'_, std::sync::Mutex<crate::AppState>>, model_dir: String) -> Result<Option<String>, crate::diagnostics::CommandError> {
+pub async fn voices_export_model(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, std::sync::Mutex<crate::AppState>>,
+    model_dir: String,
+) -> Result<Option<String>, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    let root = crate::root_clone(&state)?;
-    guard_model_dir(&root, Path::new(&model_dir))?;
-    let name = read_sidecar(Path::new(&model_dir)).get("name").and_then(|v| v.as_str()).unwrap_or("voice").to_string();
-    let name = safe_model_dir_name(&name).unwrap_or_else(|_| "voice".into());
-    let Some(dest) = crate::shell_extras::dialog_on(Some(&window))
-        .set_title(crate::i18n::t("neptune.exportModel"))
-        .set_file_name(format!("{name}.zip")).add_filter("ZIP", &["zip"]).save_file() else { return Ok(None) };
-    tauri::async_runtime::spawn_blocking(move || {
-        export_model(&root, &model_dir, &dest)?;
-        let _ = crate::shell_extras::reveal(&dest);
-        Ok(Some(dest.to_string_lossy().into_owned()))
-    }).await.map_err(|e| e.to_string())?
-
-    }.await;
+        let root = crate::root_clone(&state)?;
+        guard_model_dir(&root, Path::new(&model_dir))?;
+        let name = read_sidecar(Path::new(&model_dir))
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("voice")
+            .to_string();
+        let name = safe_model_dir_name(&name).unwrap_or_else(|_| "voice".into());
+        let Some(dest) = crate::shell_extras::dialog_on(Some(&window))
+            .set_title(crate::i18n::t("neptune.exportModel"))
+            .set_file_name(format!("{name}.zip"))
+            .add_filter("ZIP", &["zip"])
+            .save_file()
+        else {
+            return Ok(None);
+        };
+        tauri::async_runtime::spawn_blocking(move || {
+            export_model(&root, &model_dir, &dest)?;
+            let _ = crate::shell_extras::reveal(&dest);
+            Ok(Some(dest.to_string_lossy().into_owned()))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("voices_export_model", error))
 }
 
@@ -2579,7 +2617,10 @@ pub fn open_models_dir(root: &Path) -> Result<(), String> {
 
 pub fn current_selection_summary(root: &Path) -> Value {
     let cat = list_voices(root);
-    let idx = cat.get("selected_idx").and_then(|v| v.as_i64()).unwrap_or(-1);
+    let idx = cat
+        .get("selected_idx")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(-1);
     let models = cat.get("models").and_then(|v| v.as_array());
     let model = if idx >= 0 {
         models.and_then(|a| a.get(idx as usize).cloned())
@@ -2613,10 +2654,13 @@ pub fn current_selection_summary(root: &Path) -> Value {
     // no source for this and shipped a hardcoded "1/3" to every user.
     let total = models.map(|a| a.len()).unwrap_or(0);
     let dsp_name = if crate::config::wants_dsp(&cfg) {
-        cfg.get("dsp_preset").and_then(|v| v.as_str())
+        cfg.get("dsp_preset")
+            .and_then(|v| v.as_str())
             .and_then(|id| crate::dsp::get(root, id))
             .and_then(|v| v["name"].as_str().map(str::to_owned))
-    } else { None };
+    } else {
+        None
+    };
     json!({
         "model": model,
         "dsp_name": dsp_name,
@@ -2628,7 +2672,6 @@ pub fn current_selection_summary(root: &Path) -> Value {
         "catalog": cat,
     })
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -2648,8 +2691,14 @@ mod tests {
         let out = collect_authors(&side, "A", "https://x/a");
         let arr = out.as_array().unwrap();
         assert_eq!(arr.len(), 2);
-        assert_eq!(arr[0].get("url").and_then(|u| u.as_str()), Some("https://x/a"));
-        assert_eq!(arr[1].get("url").and_then(|u| u.as_str()), Some("https://x/b"));
+        assert_eq!(
+            arr[0].get("url").and_then(|u| u.as_str()),
+            Some("https://x/a")
+        );
+        assert_eq!(
+            arr[1].get("url").and_then(|u| u.as_str()),
+            Some("https://x/b")
+        );
 
         // 老数据只有单字段：照样能收出一条带主页的作者。
         let mut solo = Map::new();
@@ -2658,7 +2707,10 @@ mod tests {
         let arr = out.as_array().unwrap();
         assert_eq!(arr.len(), 1);
         assert_eq!(arr[0].get("name").and_then(|n| n.as_str()), Some("某人"));
-        assert_eq!(arr[0].get("url").and_then(|u| u.as_str()), Some("https://x/solo"));
+        assert_eq!(
+            arr[0].get("url").and_then(|u| u.as_str()),
+            Some("https://x/solo")
+        );
 
         // 什么都没有：空数组，不是 null —— 前端好判断。
         let empty = collect_authors(&Map::new(), "", "");
@@ -2675,7 +2727,11 @@ mod tests {
         // 界面「使用中」是别人，重开变声也用错模型 —— 而随手切一次别的再切
         // 回来就好了，因为那一下会把三个键一起改写。
         let models = vec![
-            model("other voice", "model.pth", "C:\\rvc\\models\\other\\model.pth"),
+            model(
+                "other voice",
+                "model.pth",
+                "C:\\rvc\\models\\other\\model.pth",
+            ),
             model("my voice", "model.pth", "C:\\rvc\\models\\mine\\model.pth"),
         ];
         let idx = resolve_selected(
@@ -2699,39 +2755,25 @@ mod tests {
         // 路径变了（换了安装目录），文件名还在
         assert_eq!(resolve_selected(&models, "/old/b.pth", "b.pth", ""), 1);
         // 文件也重命名了，只剩显示名
-        assert_eq!(
-            resolve_selected(
-                &models,
-                "/old/x.pth",
-                "x.pth",
-                "B"
-            ),
-            1
-        );
+        assert_eq!(resolve_selected(&models, "/old/x.pth", "x.pth", "B"), 1);
         // 三个都对不上：就是没选中。退回第一条会让 DSP 清音色后检索库又露出来。
-        assert_eq!(
-            resolve_selected(&models, "/x", "x.pth", "C"),
-            -1
-        );
+        assert_eq!(resolve_selected(&models, "/x", "x.pth", "C"), -1);
         // 一条音色都没有
-        assert_eq!(
-            resolve_selected(&[], "/x", "x.pth", "C"),
-            -1
-        );
+        assert_eq!(resolve_selected(&[], "/x", "x.pth", "C"), -1);
     }
 
     #[test]
     fn cover_bytes_round_trip_as_a_data_url() {
         // JPEG SOI + a few padding bytes is enough for sniff + encode.
         let jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
-        let url = cover_to_data_url(&format!(
-            "data:image/jpeg;base64,{}",
-            encode_base64(&jpeg)
-        ))
-        .unwrap();
+        let url =
+            cover_to_data_url(&format!("data:image/jpeg;base64,{}", encode_base64(&jpeg))).unwrap();
         assert!(url.starts_with("data:image/jpeg;base64,"));
         assert_eq!(sniff_image_mime(&jpeg), Some("image/jpeg"));
-        assert_eq!(sniff_image_mime(&[0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]), Some("image/png"));
+        assert_eq!(
+            sniff_image_mime(&[0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]),
+            Some("image/png")
+        );
         let decoded = decode_base64(url.split_once("base64,").unwrap().1).unwrap();
         assert_eq!(decoded, jpeg);
     }
@@ -2744,8 +2786,14 @@ mod tests {
         assert!(author_looks_blank("unknown"));
         assert!(!author_looks_blank("ArkanDash"));
         let mut side = Map::new();
-        side.insert("authors".into(), json!([{"name": "未知"}, {"name": "binant"}]));
-        let arr = collect_authors(&side, "未知", "").as_array().cloned().unwrap();
+        side.insert(
+            "authors".into(),
+            json!([{"name": "未知"}, {"name": "binant"}]),
+        );
+        let arr = collect_authors(&side, "未知", "")
+            .as_array()
+            .cloned()
+            .unwrap();
         assert_eq!(arr.len(), 1);
         assert_eq!(arr[0]["name"], "binant");
     }
@@ -2824,7 +2872,10 @@ mod tests {
     #[test]
     fn the_trash_stamp_is_read_from_the_folder_name() {
         let ts = trash_stamp("20260821_173623_tp-miku").unwrap();
-        assert_eq!(ts.format("%Y-%m-%d %H:%M:%S").to_string(), "2026-08-21 17:36:23");
+        assert_eq!(
+            ts.format("%Y-%m-%d %H:%M:%S").to_string(),
+            "2026-08-21 17:36:23"
+        );
         // 认不出来的名字返回 None —— 不认识就别删。
         assert!(trash_stamp("tp-miku").is_none());
         assert!(trash_stamp("abcdefgh_123456_x").is_none());
@@ -2851,7 +2902,10 @@ mod tests {
         prune_trash(&root);
         assert!(!dir.join(&old_name).exists(), "过期的要清掉");
         assert!(dir.join(&new_name).exists(), "没过期的不能动");
-        assert!(dir.join("someone-elses-folder").exists(), "认不出来的不能动");
+        assert!(
+            dir.join("someone-elses-folder").exists(),
+            "认不出来的不能动"
+        );
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -2870,7 +2924,10 @@ mod tests {
 
         let mut cfg = load_app_config(&root);
         cfg.insert("pth_path".into(), json!(pth.to_string_lossy()));
-        cfg.insert("index_path".into(), json!(voice.join("x.index").to_string_lossy()));
+        cfg.insert(
+            "index_path".into(),
+            json!(voice.join("x.index").to_string_lossy()),
+        );
         cfg.insert("last_model".into(), json!("myvoice.pth"));
         cfg.insert("last_model_name".into(), json!("myvoice"));
         cfg.insert("last_model_path".into(), json!(pth.to_string_lossy()));
@@ -2930,7 +2987,10 @@ mod tests {
             );
         }
         let ok = profile_path(md, "1a2b3c").unwrap();
-        assert_eq!(ok, md.join(PROFILES_DIR).join(format!("1a2b3c{PROFILE_EXT}")));
+        assert_eq!(
+            ok,
+            md.join(PROFILES_DIR).join(format!("1a2b3c{PROFILE_EXT}"))
+        );
     }
 
     #[test]
@@ -2952,21 +3012,34 @@ mod tests {
         fs::write(md.join("alice.pth"), vec![1u8; 60_000]).unwrap();
         fs::write(md.join("alice.index"), vec![2u8; 2000]).unwrap();
         fs::write(md.join("private.log"), "not for sharing").unwrap();
-        fs::write(md.join("cover.png"), [0x89u8, 0x50, 0x4e, 0x47, 13, 10, 26, 10]).unwrap();
+        fs::write(
+            md.join("cover.png"),
+            [0x89u8, 0x50, 0x4e, 0x47, 13, 10, 26, 10],
+        )
+        .unwrap();
         write_sidecar(&md, &json!({"name":"Alice", "pitch":2, "index":"alice.index", "cover":"cover.png", "pth_path":"/private/source.pth",
             "training":{"experiment":"private", "weights_dir":"/private/weights", "selected":{"rvc":{"file":"local.pth"}}}}).as_object().unwrap().clone()).unwrap();
-        fs::write(profiles_dir(&md).join("abc.tmvp"), r#"{"id":"abc","name":"Soft","voice":{"pitch":3,"pth_path":"/private/hidden.pth"}}"#).unwrap();
+        fs::write(
+            profiles_dir(&md).join("abc.tmvp"),
+            r#"{"id":"abc","name":"Soft","voice":{"pitch":3,"pth_path":"/private/hidden.pth"}}"#,
+        )
+        .unwrap();
         let zip_path = root.join("alice.zip");
         export_model(&root, &md.to_string_lossy(), &zip_path).unwrap();
         let mut archive = zip::ZipArchive::new(fs::File::open(&zip_path).unwrap()).unwrap();
         assert!(archive.by_name("private.log").is_err());
         let mut text = String::new();
-        std::io::Read::read_to_string(&mut archive.by_name("config.json").unwrap(), &mut text).unwrap();
+        std::io::Read::read_to_string(&mut archive.by_name("config.json").unwrap(), &mut text)
+            .unwrap();
         assert!(!text.contains("/private/"));
-        assert!(serde_json::from_str::<Value>(&text).unwrap().get("training").is_none());
+        assert!(serde_json::from_str::<Value>(&text)
+            .unwrap()
+            .get("training")
+            .is_none());
         assert!(archive.by_name("profiles/abc.tmvp").is_ok());
         let target = scratch("export-import");
-        let result = import_files(&target, &[zip_path.to_string_lossy().into_owned()], None).unwrap();
+        let result =
+            import_files(&target, &[zip_path.to_string_lossy().into_owned()], None).unwrap();
         assert_eq!(result["errors"], json!([]), "{result}");
         assert_eq!(result["models"].as_array().unwrap().len(), 1, "{result}");
     }

@@ -55,9 +55,16 @@ pub fn artifact(root: &Path, path: &Path, role: &str, id: &str) -> ApiResult {
         .as_str()
         .and_then(|s| s.parse::<u32>().ok())
         .ok_or_else(|| ApiError::new("output_invalid", "Unknown sample rate"))?;
-    Ok(
-        json!({"id":id,"role":role,"path":path.canonicalize()?.to_string_lossy(),"format":path.extension().unwrap_or_default().to_string_lossy(),"sampleRate":sample_rate,"channels":stream["channels"],"duration":duration,"codec":stream["codec_name"]}),
-    )
+    Ok(json!({
+        "id": id,
+        "role": role,
+        "path": path.canonicalize()?.to_string_lossy(),
+        "format": path.extension().unwrap_or_default().to_string_lossy(),
+        "sampleRate": sample_rate,
+        "channels": stream["channels"],
+        "duration": duration,
+        "codec": stream["codec_name"],
+    }))
 }
 pub fn mix(root: &Path, context: &JobContext, args: &Value, output: &Path) -> ApiResult {
     let tracks = args["tracks"]
@@ -106,7 +113,10 @@ pub fn mix(root: &Path, context: &JobContext, args: &Value, output: &Path) -> Ap
         } else {
             format!("asetpts=PTS-STARTPTS,adelay={}S:all=1", samples)
         };
-        filters.push(format!("[{index}:a:0]aresample={rate},aformat=channel_layouts={},volume={}dB,{alignment}[r{index}]",if channels==1{"mono"}else{"stereo"},gain));
+        let layout = if channels == 1 { "mono" } else { "stereo" };
+        filters.push(format!(
+            "[{index}:a:0]aresample={rate},aformat=channel_layouts={layout},volume={gain}dB,{alignment}[r{index}]"
+        ));
     }
     if duration <= 0.0 {
         return Err(ApiError::invalid("Track offsets remove all audio"));
@@ -124,7 +134,12 @@ pub fn mix(root: &Path, context: &JobContext, args: &Value, output: &Path) -> Ap
     let limiter = if args["limiter"].as_bool().unwrap_or(true) {
         let latency = rate / 200;
         let length = (duration * rate as f64).round() as u64;
-        format!(",apad=pad_len={latency},alimiter=limit=0.95:level=false:attack=5,atrim=start_sample={latency}:end_sample={},asetpts=PTS-STARTPTS",length+latency)
+        // The limiter delays its output by `latency` samples; pad first, then trim that delay off.
+        let end = length + latency;
+        format!(
+            ",apad=pad_len={latency},alimiter=limit=0.95:level=false:attack=5,\
+             atrim=start_sample={latency}:end_sample={end},asetpts=PTS-STARTPTS"
+        )
     } else {
         String::new()
     };

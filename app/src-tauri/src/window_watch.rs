@@ -122,7 +122,8 @@ pub fn report(win: &WebviewWindow, phase: &str) {
     let minimized = win.is_minimized();
     let rect = win_rect(win);
 
-    logging::shell_log!("窗口状态（{phase}）：可见={} 最小化={} 位置={} 尺寸={} 缩放={}",
+    logging::shell_log!(
+        "窗口状态（{phase}）：可见={} 最小化={} 位置={} 尺寸={} 缩放={}",
         opt(&visible),
         opt(&minimized),
         rect.map(|r| format!("{},{}", r.x, r.y))
@@ -152,7 +153,8 @@ pub fn report(win: &WebviewWindow, phase: &str) {
         } else {
             ""
         };
-        logging::shell_log!("显示器 {}{}：位置 {},{} 尺寸 {}x{} 工作区 {},{} {}x{} 缩放 {:.2}",
+        logging::shell_log!(
+            "显示器 {}{}：位置 {},{} 尺寸 {}x{} 工作区 {},{} {}x{} 缩放 {:.2}",
             name,
             mark,
             f.x,
@@ -171,7 +173,6 @@ pub fn report(win: &WebviewWindow, phase: &str) {
     if let Ok(c) = win.cursor_position() {
         logging::shell_log!("光标位置：{:.0},{:.0}", c.x, c.y);
     }
-
 }
 
 /// 把最小化/隐藏/跑到屏幕外的窗口弄回用户眼前。
@@ -267,8 +268,8 @@ fn ensure_caption_for_shadow(hwnd: windows_sys::Win32::Foundation::HWND) {
 #[cfg(windows)]
 fn ensure_frame_styles(hwnd: windows_sys::Win32::Foundation::HWND, caption: bool) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     };
     const WS_THICKFRAME: u32 = 0x0004_0000;
     const WS_BORDER: u32 = 0x0080_0000;
@@ -328,8 +329,7 @@ fn set_max_was(label: &str, v: bool) {
 #[cfg(windows)]
 fn sync_maximized_frame(win: &WebviewWindow) {
     let label = win.label().to_string();
-    let maximized =
-        win.is_maximized().unwrap_or(false) || win.is_fullscreen().unwrap_or(false);
+    let maximized = win.is_maximized().unwrap_or(false) || win.is_fullscreen().unwrap_or(false);
     let was = max_was(&label);
 
     let Ok(hwnd_raw) = win.hwnd() else {
@@ -368,9 +368,7 @@ fn install_work_area_minmax(hwnd: windows_sys::Win32::Foundation::HWND) -> bool 
     use windows_sys::Win32::UI::Shell::SetWindowSubclass;
 
     // SAFETY: 本窗 HWND；子类过程只改最大化相关消息，其余交给 DefSubclassProc。
-    unsafe {
-        SetWindowSubclass(hwnd, Some(work_area_subclass_proc), 0x5246_4357, 0) != 0
-    }
+    unsafe { SetWindowSubclass(hwnd, Some(work_area_subclass_proc), 0x5246_4357, 0) != 0 }
 }
 
 #[cfg(windows)]
@@ -397,14 +395,23 @@ fn monitor_work_and_full(
 
 #[cfg(windows)]
 fn proposed_monitor_work(rect: &windows_sys::Win32::Foundation::RECT) -> Option<Rect> {
-    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     unsafe {
         let monitor = MonitorFromRect(rect, MONITOR_DEFAULTTONEAREST);
         let mut info: MONITORINFO = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        if GetMonitorInfoW(monitor, &mut info) == 0 { return None; }
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
         let work = info.rcWork;
-        Some(Rect { x: work.left, y: work.top, w: work.right - work.left, h: work.bottom - work.top })
+        Some(Rect {
+            x: work.left,
+            y: work.top,
+            w: work.right - work.left,
+            h: work.bottom - work.top,
+        })
     }
 }
 
@@ -420,7 +427,7 @@ unsafe extern "system" fn work_area_subclass_proc(
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::Shell::DefSubclassProc;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowRect, IsZoomed, MINMAXINFO, NCCALCSIZE_PARAMS, WINDOWPOS, SWP_NOMOVE, SWP_NOSIZE,
+        GetWindowRect, IsZoomed, MINMAXINFO, NCCALCSIZE_PARAMS, SWP_NOMOVE, SWP_NOSIZE, WINDOWPOS,
     };
 
     const WM_GETMINMAXINFO: u32 = 0x0024;
@@ -501,7 +508,15 @@ unsafe extern "system" fn work_area_subclass_proc(
         if IsZoomed(hwnd) != 0 {
             let rect = &mut (*(lparam as *mut NCCALCSIZE_PARAMS)).rgrc[0];
             if let Some(work) = proposed_monitor_work(rect) {
-                let client = maximized_client_rect(Rect { x: rect.left, y: rect.top, w: rect.right - rect.left, h: rect.bottom - rect.top }, work);
+                let client = maximized_client_rect(
+                    Rect {
+                        x: rect.left,
+                        y: rect.top,
+                        w: rect.right - rect.left,
+                        h: rect.bottom - rect.top,
+                    },
+                    work,
+                );
                 rect.left = client.x;
                 rect.top = client.y;
                 rect.right = client.x + client.w;
@@ -596,7 +611,12 @@ fn round_corners_on_main_thread(win: &WebviewWindow) {
 fn extend_frame_for_shadow(hwnd: windows_sys::Win32::Foundation::HWND) {
     use windows_sys::Win32::Graphics::Dwm::DwmExtendFrameIntoClientArea;
     use windows_sys::Win32::UI::Controls::MARGINS;
-    let m = MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 1 };
+    let m = MARGINS {
+        cxLeftWidth: 0,
+        cxRightWidth: 0,
+        cyTopHeight: 0,
+        cyBottomHeight: 1,
+    };
     // SAFETY: hwnd 是本窗；MARGINS 按值传入，函数只读。
     unsafe {
         let _ = DwmExtendFrameIntoClientArea(hwnd, &m);
@@ -657,7 +677,8 @@ pub fn place_on_active_monitor(win: &WebviewWindow) {
         return;
     }
     let to = work(&target).center_for(r.w, r.h);
-    logging::shell_log!("窗口开在了非当前显示器上（{},{}），挪到光标所在屏 {},{}",
+    logging::shell_log!(
+        "窗口开在了非当前显示器上（{},{}），挪到光标所在屏 {},{}",
         r.x,
         r.y,
         to.x,
@@ -748,30 +769,78 @@ mod tests {
     use super::*;
 
     // 实测布局：主屏 DISPLAY1 在 0,0，副屏 DISPLAY5 在 -1920,7。
-    const MAIN: Rect = Rect { x: 0, y: 0, w: 1920, h: 1080 };
-    const MAIN_WORK: Rect = Rect { x: 0, y: 0, w: 1920, h: 1040 };
-    const LEFT: Rect = Rect { x: -1920, y: 7, w: 1920, h: 1080 };
+    const MAIN: Rect = Rect {
+        x: 0,
+        y: 0,
+        w: 1920,
+        h: 1080,
+    };
+    const MAIN_WORK: Rect = Rect {
+        x: 0,
+        y: 0,
+        w: 1920,
+        h: 1040,
+    };
+    const LEFT: Rect = Rect {
+        x: -1920,
+        y: 7,
+        w: 1920,
+        h: 1080,
+    };
 
     #[test]
     fn maximized_client_excludes_the_hidden_resize_frame() {
-        let proposed = Rect { x: -8, y: -8, w: 1936, h: 1056 };
+        let proposed = Rect {
+            x: -8,
+            y: -8,
+            w: 1936,
+            h: 1056,
+        };
         assert_eq!(maximized_client_rect(proposed, MAIN_WORK), MAIN_WORK);
         assert_eq!(maximized_client_rect(MAIN_WORK, MAIN_WORK), MAIN_WORK);
     }
 
     #[test]
     fn maximized_client_uses_physical_work_bounds_at_any_scale() {
-        let work = Rect { x: 0, y: 0, w: 3840, h: 2080 };
+        let work = Rect {
+            x: 0,
+            y: 0,
+            w: 3840,
+            h: 2080,
+        };
         for border in [8, 12, 16, 24] {
-            let proposed = Rect { x: -border, y: -border, w: work.w + border * 2, h: work.h + border * 2 };
+            let proposed = Rect {
+                x: -border,
+                y: -border,
+                w: work.w + border * 2,
+                h: work.h + border * 2,
+            };
             assert_eq!(maximized_client_rect(proposed, work), work);
         }
     }
 
     #[test]
     fn maximized_client_respects_negative_monitors_and_taskbar_edges() {
-        for work in [Rect { x: -1920, y: 47, w: 1920, h: 1040 }, Rect { x: -1880, y: 7, w: 1880, h: 1080 }] {
-            let proposed = Rect { x: -1928, y: -1, w: 1936, h: 1096 };
+        for work in [
+            Rect {
+                x: -1920,
+                y: 47,
+                w: 1920,
+                h: 1040,
+            },
+            Rect {
+                x: -1880,
+                y: 7,
+                w: 1880,
+                h: 1080,
+            },
+        ] {
+            let proposed = Rect {
+                x: -1928,
+                y: -1,
+                w: 1936,
+                h: 1096,
+            };
             assert_eq!(maximized_client_rect(proposed, work), work);
         }
     }
@@ -779,27 +848,48 @@ mod tests {
     #[test]
     fn center_matches_what_tauri_computed() {
         // 日志里的 370,130 就是这么来的：算的是工作区，不是整块屏。
-        assert_eq!(MAIN_WORK.center_for(1196, 788), PhysicalPosition::new(362, 126));
-        assert_eq!(MAIN_WORK.center_for(1180, 780), PhysicalPosition::new(370, 130));
+        assert_eq!(
+            MAIN_WORK.center_for(1196, 788),
+            PhysicalPosition::new(362, 126)
+        );
+        assert_eq!(
+            MAIN_WORK.center_for(1180, 780),
+            PhysicalPosition::new(370, 130)
+        );
     }
 
     #[test]
     fn a_window_on_the_secondary_monitor_is_not_offscreen() {
         // 负坐标本身不是「跑到屏幕外」——副屏就挂在主屏左边。
-        let w = Rect { x: -1800, y: 100, w: 1180, h: 780 };
+        let w = Rect {
+            x: -1800,
+            y: 100,
+            w: 1180,
+            h: 780,
+        };
         assert!(w.intersects(&LEFT));
         assert!(!w.intersects(&MAIN));
     }
 
     #[test]
     fn a_window_hanging_off_the_edge_is_left_alone() {
-        let w = Rect { x: 1700, y: 900, w: 1180, h: 780 };
+        let w = Rect {
+            x: 1700,
+            y: 900,
+            w: 1180,
+            h: 780,
+        };
         assert!(w.intersects(&MAIN));
     }
 
     #[test]
     fn a_window_past_every_monitor_is_rescued() {
-        let w = Rect { x: 4000, y: 0, w: 1180, h: 780 };
+        let w = Rect {
+            x: 4000,
+            y: 0,
+            w: 1180,
+            h: 780,
+        };
         assert!(!w.intersects(&MAIN) && !w.intersects(&LEFT));
     }
 
@@ -821,7 +911,12 @@ mod tests {
     fn the_window_center_decides_which_monitor_it_is_on() {
         // 跨屏摆放时按中心归属，不然两块屏都「相交」，判不出该不该挪。
         // x=-500 宽 1180 → 中心 90，落在主屏那一侧。
-        let w = Rect { x: -500, y: 100, w: 1180, h: 780 };
+        let w = Rect {
+            x: -500,
+            y: 100,
+            w: 1180,
+            h: 780,
+        };
         assert!(w.intersects(&MAIN) && w.intersects(&LEFT));
         assert!(MAIN.contains(w.x + w.w / 2, w.y + w.h / 2));
         assert!(!LEFT.contains(w.x + w.w / 2, w.y + w.h / 2));

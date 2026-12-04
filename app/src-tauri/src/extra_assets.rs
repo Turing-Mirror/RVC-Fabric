@@ -57,16 +57,26 @@ impl Reservations {
 
     fn claim(&mut self, id: &str, paths: Vec<PathBuf>) -> Result<(), String> {
         let files: HashSet<_> = paths.iter().map(|p| file_identity(p)).collect();
-        if self.tasks.iter().any(|(other, task)| other != id && !task.files.is_disjoint(&files)) {
+        if self
+            .tasks
+            .iter()
+            .any(|(other, task)| other != id && !task.files.is_disjoint(&files))
+        {
             return Err(crate::i18n::t("s.42b898eb36"));
         }
-        self.tasks.get_mut(id).expect("active reservation").files.extend(files);
+        self.tasks
+            .get_mut(id)
+            .expect("active reservation")
+            .files
+            .extend(files);
         Ok(())
     }
 
     fn cancel(&self, key: Option<&str>) {
         for task in self.tasks.values().filter(|task| {
-            task.extra_key.as_deref().is_some_and(|k| key.is_none_or(|wanted| wanted == k))
+            task.extra_key
+                .as_deref()
+                .is_some_and(|k| key.is_none_or(|wanted| wanted == k))
         }) {
             if let Some(flag) = &task.cancel {
                 flag.store(true, Ordering::SeqCst);
@@ -78,14 +88,25 @@ impl Reservations {
 /// 与卸载判定共用文件使用同一个完整路径身份；Windows 路径不区分大小写。
 fn file_identity(path: &Path) -> PathBuf {
     #[cfg(windows)]
-    { PathBuf::from(path.to_string_lossy().to_lowercase()) }
+    {
+        PathBuf::from(path.to_string_lossy().to_lowercase())
+    }
     #[cfg(not(windows))]
-    { path.to_path_buf() }
+    {
+        path.to_path_buf()
+    }
 }
 
 fn occupied_keys() -> Vec<String> {
     let g = RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner());
-    g.as_ref().map(|r| r.tasks.values().filter_map(|t| t.extra_key.clone()).collect()).unwrap_or_default()
+    g.as_ref()
+        .map(|r| {
+            r.tasks
+                .values()
+                .filter_map(|t| t.extra_key.clone())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub(crate) struct DownloadGuard {
@@ -96,25 +117,38 @@ pub(crate) struct DownloadGuard {
 impl DownloadGuard {
     fn new(id: String, extra_key: Option<String>, cancellable: bool) -> Result<Self, String> {
         let cancel = Arc::new(AtomicBool::new(false));
-        RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner())
+        RESERVATIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .get_or_insert_with(Reservations::default)
-            .occupy(&id, Reservation {
-                extra_key,
-                cancel: cancellable.then(|| cancel.clone()),
-                files: HashSet::new(),
-            })?;
+            .occupy(
+                &id,
+                Reservation {
+                    extra_key,
+                    cancel: cancellable.then(|| cancel.clone()),
+                    files: HashSet::new(),
+                },
+            )?;
         Ok(Self { id, cancel })
     }
 
     pub(crate) fn claim_paths(&self, paths: Vec<PathBuf>) -> Result<(), String> {
-        RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner())
-            .as_mut().expect("active reservations").claim(&self.id, paths)
+        RESERVATIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_mut()
+            .expect("active reservations")
+            .claim(&self.id, paths)
     }
 }
 
 impl Drop for DownloadGuard {
     fn drop(&mut self) {
-        if let Some(r) = RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        if let Some(r) = RESERVATIONS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_mut()
+        {
             r.tasks.remove(&self.id);
         }
     }
@@ -131,26 +165,33 @@ pub(crate) fn reserve_engine_core(paths: Vec<PathBuf>) -> Result<DownloadGuard, 
 }
 
 pub fn cancel(key: Option<&str>) {
-    if let Some(r) = RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    if let Some(r) = RESERVATIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
         r.cancel(key);
     }
 }
 
 fn spec_file_paths(root: &Path, spec: &ExtraSpec) -> Result<Vec<PathBuf>, String> {
-    let dir = safe_dest(root, &spec.dest)
-        .ok_or_else(|| crate::i18n::te("s.341bc35cbf", &spec.dest))?;
+    let dir =
+        safe_dest(root, &spec.dest).ok_or_else(|| crate::i18n::te("s.341bc35cbf", &spec.dest))?;
     Ok(spec.files.iter().map(|f| dir.join(&f.name)).collect())
 }
 
 /// download_file 的目标也是临时名，底层还会追加 .part / .part.src。
 fn extra_write_paths(root: &Path, spec: &ExtraSpec) -> Result<Vec<PathBuf>, String> {
-    Ok(spec_file_paths(root, spec)?.into_iter().flat_map(|path| {
-        ["", ".part", ".part.part", ".part.part.src"].map(|suffix| {
-            let mut name = path.as_os_str().to_owned();
-            name.push(suffix);
-            PathBuf::from(name)
+    Ok(spec_file_paths(root, spec)?
+        .into_iter()
+        .flat_map(|path| {
+            ["", ".part", ".part.part", ".part.part.src"].map(|suffix| {
+                let mut name = path.as_os_str().to_owned();
+                name.push(suffix);
+                PathBuf::from(name)
+            })
         })
-    }).collect())
+        .collect())
 }
 
 pub(crate) fn check_cancel(cancel: &AtomicBool) -> Result<(), String> {
@@ -302,7 +343,11 @@ fn lfs_url(sha: &str) -> String {
 /// 把清单里的一条 `extras` 解析成规格。任何一个文件不合法就整条丢掉 ——
 /// 下一半的模型不如没有。
 pub fn parse_spec(key: &str, blob: &Value) -> Option<ExtraSpec> {
-    let dest = blob.get("dest").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let dest = blob
+        .get("dest")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     if dest.trim().is_empty() {
         return None;
     }
@@ -326,10 +371,7 @@ pub fn parse_spec(key: &str, blob: &Value) -> Option<ExtraSpec> {
         .get("recommended")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    let order = blob
-        .get("order")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(100) as i32;
+    let order = blob.get("order").and_then(|v| v.as_i64()).unwrap_or(100) as i32;
     let default_tag = blob
         .get("release_tag")
         .and_then(|v| v.as_str())
@@ -406,10 +448,7 @@ fn extras_from(data: &Value) -> Vec<ExtraSpec> {
     let Some(map) = data.get("extras").and_then(|v| v.as_object()) else {
         return Vec::new();
     };
-    let mut out: Vec<ExtraSpec> = map
-        .iter()
-        .filter_map(|(k, v)| parse_spec(k, v))
-        .collect();
+    let mut out: Vec<ExtraSpec> = map.iter().filter_map(|(k, v)| parse_spec(k, v)).collect();
     // 训练 → 分离 → 其它；组内推荐优先，再按 order / key。
     out.sort_by(|a, b| {
         group_rank(&a.group)
@@ -550,12 +589,7 @@ fn prune_empty_dirs(from: Option<&Path>, stop: &Path) {
 /// 当场删不掉（os error 32），Linux 上是删得掉、任务跑到中途才炸 —— 两种都
 /// 不如在这里拦下来。哪条资源归哪个任务管，按清单里的 `group` 判，不按 key
 /// 猜：key 的命名规则将来会变，group 是清单明写的。
-pub fn remove(
-    root: &Path,
-    key: &str,
-    sep_busy: bool,
-    train_busy: bool,
-) -> Result<Value, String> {
+pub fn remove(root: &Path, key: &str, sep_busy: bool, train_busy: bool) -> Result<Value, String> {
     // 占住这条资源，不是全局一把锁：别的模型可以同时在下，只拦「同一条一边
     // 下一边删」。判完到删完之间如果允许再点下载，两边就会对着同一批文件一个
     // 写一个删。
@@ -564,7 +598,8 @@ pub fn remove(
     let (data, _) = catalog_for_extras(root, true);
     let specs = extras_from(&data);
     if let Some(spec) = specs.iter().find(|s| s.key == key) {
-        guard.claim_paths(extra_write_paths(root, spec)?)
+        guard
+            .claim_paths(extra_write_paths(root, spec)?)
             .map_err(|_| crate::i18n::t("s.extraRemoveBusy"))?;
     }
     remove_with(root, key, &specs, sep_busy, train_busy)
@@ -587,8 +622,8 @@ fn remove_with(
         "separate" if sep_busy => return Err(crate::i18n::t("s.extraRemoveSepBusy")),
         _ => {}
     }
-    let dir = safe_dest(root, &spec.dest)
-        .ok_or_else(|| crate::i18n::te("s.341bc35cbf", &spec.dest))?;
+    let dir =
+        safe_dest(root, &spec.dest).ok_or_else(|| crate::i18n::te("s.341bc35cbf", &spec.dest))?;
 
     // 整条落地路径一致才算共用；同名文件落在不同目录是两份东西。
     let mut shared: HashSet<PathBuf> = HashSet::new();
@@ -637,14 +672,23 @@ fn remove_with(
 /// 下载一条附加资源。阻塞，调用方负责挪到后台线程。
 ///
 /// 调用方在排队前登记 guard；不同 key 且落地文件无冲突时可以同时下载。
-pub(crate) fn download(app: &AppHandle, root: &Path, key: &str, guard: DownloadGuard) -> Result<Value, String> {
-    let r = download_inner(app, root, key, &guard).map_err(|e| {
-        check_cancel(&guard.cancel).err().unwrap_or(e)
-    });
+pub(crate) fn download(
+    app: &AppHandle,
+    root: &Path,
+    key: &str,
+    guard: DownloadGuard,
+) -> Result<Value, String> {
+    let r = download_inner(app, root, key, &guard)
+        .map_err(|e| check_cancel(&guard.cancel).err().unwrap_or(e));
     if let Err(ref e) = r {
-        let _ = crate::diagnostics::emit(&app, 
+        let _ = crate::diagnostics::emit(
+            &app,
             "extra-progress",
-            json!({ "key": key, "phase": if guard.cancel.load(Ordering::SeqCst) { "cancelled" } else { "error" }, "message": e }),
+            json!({
+                "key": key,
+                "phase": if guard.cancel.load(Ordering::SeqCst) { "cancelled" } else { "error" },
+                "message": e,
+            }),
         );
     }
     r
@@ -668,8 +712,8 @@ fn download_inner(
         .into_iter()
         .find(|s| s.key == key)
         .ok_or_else(|| crate::i18n::te("s.ae3f0d2168", &(key)))?;
-    let dir = safe_dest(root, &spec.dest)
-        .ok_or_else(|| crate::i18n::te("s.341bc35cbf", &(spec.dest)))?;
+    let dir =
+        safe_dest(root, &spec.dest).ok_or_else(|| crate::i18n::te("s.341bc35cbf", &(spec.dest)))?;
     guard.claim_paths(extra_write_paths(root, &spec)?)?;
     std::fs::create_dir_all(&dir).map_err(|e| crate::i18n::te("s.ec982d9c98", &(e)))?;
 
@@ -718,7 +762,8 @@ fn download_inner(
     }
 
     check_cancel(cancel)?;
-    let _ = crate::diagnostics::emit(&app, 
+    let _ = crate::diagnostics::emit(
+        &app,
         "extra-progress",
         json!({ "key": key, "phase": "done", "done": total.max(1),
                 "total": total.max(1), "message": &crate::i18n::t("s.4bbcf94739") }),
@@ -832,7 +877,9 @@ mod tests {
         assert_eq!(s.files[0].base_name(), "7_HP2-UVR.pth");
         assert_eq!(
             s.files[0].urls,
-            vec![format!("{CNB_REPO}/-/releases/download/pymss/7_HP2-UVR.pth")]
+            vec![format!(
+                "{CNB_REPO}/-/releases/download/pymss/7_HP2-UVR.pth"
+            )]
         );
     }
 
@@ -1047,9 +1094,15 @@ mod tests {
 
     fn reserve(r: &mut Reservations, id: &str, key: Option<&str>) -> Arc<AtomicBool> {
         let flag = Arc::new(AtomicBool::new(false));
-        r.occupy(id, Reservation {
-            extra_key: key.map(str::to_owned), cancel: Some(flag.clone()), files: HashSet::new(),
-        }).unwrap();
+        r.occupy(
+            id,
+            Reservation {
+                extra_key: key.map(str::to_owned),
+                cancel: Some(flag.clone()),
+                files: HashSet::new(),
+            },
+        )
+        .unwrap();
         flag
     }
 
@@ -1067,10 +1120,14 @@ mod tests {
     }
 
     fn spec_at(key: &str, dest: &str, name: &str) -> ExtraSpec {
-        parse_spec(key, &json!({
-            "dest": dest, "release_tag": "test",
-            "files": [{"name": name, "sha256": sha('a')}],
-        })).unwrap()
+        parse_spec(
+            key,
+            &json!({
+                "dest": dest, "release_tag": "test",
+                "files": [{"name": name, "sha256": sha('a')}],
+            }),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -1079,12 +1136,18 @@ mod tests {
         let root = Path::new("install");
         let a = spec_at("a", "assets/pymss", "vocal/model.ckpt");
         let b = spec_at("b", "assets/pymss/vocal", "model.ckpt");
-        assert_eq!(spec_file_paths(root, &a).unwrap(), spec_file_paths(root, &b).unwrap());
+        assert_eq!(
+            spec_file_paths(root, &a).unwrap(),
+            spec_file_paths(root, &b).unwrap()
+        );
         let mut r = Reservations::default();
         reserve(&mut r, "a", Some("a"));
         reserve(&mut r, "b", Some("b"));
         r.claim("a", extra_write_paths(root, &a).unwrap()).unwrap();
-        assert_eq!(r.claim("b", extra_write_paths(root, &b).unwrap()), Err(crate::i18n::t("s.42b898eb36")));
+        assert_eq!(
+            r.claim("b", extra_write_paths(root, &b).unwrap()),
+            Err(crate::i18n::t("s.42b898eb36"))
+        );
         assert!(r.tasks["b"].files.is_empty(), "拒绝时不留部分占用");
         r.tasks.remove("a");
         assert!(r.claim("b", extra_write_paths(root, &b).unwrap()).is_ok());
@@ -1096,7 +1159,8 @@ mod tests {
         for key in ["a", "b"] {
             reserve(&mut r, key, Some(key));
             let spec = spec_at(key, &format!("assets/{key}"), "model.ckpt");
-            r.claim(key, extra_write_paths(Path::new("install"), &spec).unwrap()).unwrap();
+            r.claim(key, extra_write_paths(Path::new("install"), &spec).unwrap())
+                .unwrap();
         }
     }
 
@@ -1107,7 +1171,11 @@ mod tests {
             let mut r = Reservations::default();
             reserve(&mut r, "a", Some("a"));
             reserve(&mut r, "b", Some("b"));
-            r.claim("a", extra_write_paths(root, &spec_at("a", "assets", "model.ckpt")).unwrap()).unwrap();
+            r.claim(
+                "a",
+                extra_write_paths(root, &spec_at("a", "assets", "model.ckpt")).unwrap(),
+            )
+            .unwrap();
             let b = spec_at("b", "assets", &format!("model.ckpt{suffix}"));
             assert!(r.claim("b", extra_write_paths(root, &b).unwrap()).is_err());
         }
@@ -1121,23 +1189,34 @@ mod tests {
             reserve(&mut r, "core", None);
             reserve(&mut r, "extra", Some("extra"));
             let core = crate::engine_assets::engine_core_write_paths(root);
-            let extra = extra_write_paths(root, &spec_at("extra", "assets/rmvpe", "rmvpe.pt")).unwrap();
+            let extra =
+                extra_write_paths(root, &spec_at("extra", "assets/rmvpe", "rmvpe.pt")).unwrap();
             let (first, first_paths, second, second_paths) = if core_first {
                 ("core", core, "extra", extra)
-            } else { ("extra", extra, "core", core) };
+            } else {
+                ("extra", extra, "core", core)
+            };
             r.claim(first, first_paths).unwrap();
             assert!(r.claim(second, second_paths).is_err());
         }
         let mut r = Reservations::default();
         reserve(&mut r, "core", None);
         reserve(&mut r, "extra", Some("extra"));
-        r.claim("core", crate::engine_assets::engine_core_write_paths(root)).unwrap();
-        r.claim("extra", extra_write_paths(root, &spec_at("extra", "assets/pymss", "model.ckpt")).unwrap()).unwrap();
+        r.claim("core", crate::engine_assets::engine_core_write_paths(root))
+            .unwrap();
+        r.claim(
+            "extra",
+            extra_write_paths(root, &spec_at("extra", "assets/pymss", "model.ckpt")).unwrap(),
+        )
+        .unwrap();
     }
 
     #[cfg(windows)]
     #[test]
     fn windows_case_aliases_share_the_same_file_identity() {
-        assert_eq!(file_identity(Path::new("install/Assets/RMVPE/rmvpe.pt")), file_identity(Path::new("install/assets/rmvpe/RMVPE.PT")));
+        assert_eq!(
+            file_identity(Path::new("install/Assets/RMVPE/rmvpe.pt")),
+            file_identity(Path::new("install/assets/rmvpe/RMVPE.PT"))
+        );
     }
 }

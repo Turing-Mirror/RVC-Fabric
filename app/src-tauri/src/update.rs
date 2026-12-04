@@ -66,7 +66,10 @@ fn parse_version(s: &str) -> Option<Ver> {
     if it.next().is_some() {
         return None;
     }
-    Some(Ver { base: (a, b, c), tag })
+    Some(Ver {
+        base: (a, b, c),
+        tag,
+    })
 }
 
 /// <0 when `a` is older. Unparseable input compares as equal so a malformed
@@ -91,8 +94,11 @@ fn field<'a>(v: &'a Value, key: &str) -> &'a str {
 }
 
 fn feed_timeout() -> u64 {
-    std::env::var("TM_UPDATE_FEED_TIMEOUT_SECS").ok().and_then(|v| v.parse().ok())
-        .filter(|v| *v > 0).unwrap_or(12)
+    std::env::var("TM_UPDATE_FEED_TIMEOUT_SECS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or(12)
 }
 
 /// 已经打上的界面补丁版本，读不到就是空串。
@@ -104,8 +110,12 @@ fn applied_ui_version() -> String {
     let Some(dir) = ui_assets::external_dir() else {
         return String::new();
     };
-    let Ok(text) = std::fs::read_to_string(dir.join("release-auth.json")) else { return String::new(); };
-    let Ok(entry) = serde_json::from_str::<Value>(&text) else { return String::new(); };
+    let Ok(text) = std::fs::read_to_string(dir.join("release-auth.json")) else {
+        return String::new();
+    };
+    let Ok(entry) = serde_json::from_str::<Value>(&text) else {
+        return String::new();
+    };
     authenticate(&entry).map(|m| m.version).unwrap_or_default()
 }
 
@@ -211,7 +221,9 @@ pub fn check(timeout_secs: u64) -> Result<Value, String> {
     let cat = crate::plaza::fetch_release_feed("app.json", timeout_secs)
         .map_err(|e| crate::download::plain_error(&e))?;
     let entry = gui_entry(&cat);
-    if !field(&entry, "url").is_empty() { authenticate(&entry)?; }
+    if !field(&entry, "url").is_empty() {
+        authenticate(&entry)?;
+    }
     Ok(decide(&cat, &effective_version(), APP_VERSION))
 }
 
@@ -227,12 +239,18 @@ struct ReleaseManifest {
 const PRODUCT: &str = "rvc-fabric";
 
 fn updater_key() -> Result<minisign_verify::PublicKey, String> {
-    let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).map_err(|e| e.to_string())?;
-    decode_key(config["plugins"]["updater"]["pubkey"].as_str().unwrap_or(""))
+    let config: Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).map_err(|e| e.to_string())?;
+    decode_key(
+        config["plugins"]["updater"]["pubkey"]
+            .as_str()
+            .unwrap_or(""),
+    )
 }
 fn decoded_packet(encoded: &str) -> Result<String, String> {
     use base64::Engine;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded.trim())
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded.trim())
         .map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
     String::from_utf8(bytes).map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))
 }
@@ -247,32 +265,60 @@ fn signature(encoded: &str) -> Result<minisign_verify::Signature, String> {
 fn authenticate(entry: &Value) -> Result<ReleaseManifest, String> {
     authenticate_with_key(entry, &updater_key()?)
 }
-fn authenticate_with_key(entry: &Value, key: &minisign_verify::PublicKey) -> Result<ReleaseManifest, String> {
+fn authenticate_with_key(
+    entry: &Value,
+    key: &minisign_verify::PublicKey,
+) -> Result<ReleaseManifest, String> {
     let raw = field(entry, "signed_manifest");
     let signature = signature(field(entry, "manifest_signature"))?;
-    key.verify(raw.as_bytes(), &signature, false).map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
-    let manifest: ReleaseManifest = serde_json::from_str(raw).map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
-    let valid_version = |s: &str| s.split('.').count() == 3 && s.split('.').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit())) && parse_version(s).is_some();
-    if manifest.product != PRODUCT || !matches!(manifest.package_type.as_str(), "gui_patch" | "full_package")
-        || manifest.version != field(entry, "version") || manifest.package_type != field(entry, "package_type")
+    key.verify(raw.as_bytes(), &signature, false)
+        .map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
+    let manifest: ReleaseManifest =
+        serde_json::from_str(raw).map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
+    let valid_version = |s: &str| {
+        s.split('.').count() == 3
+            && s.split('.')
+                .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+            && parse_version(s).is_some()
+    };
+    if manifest.product != PRODUCT
+        || !matches!(manifest.package_type.as_str(), "gui_patch" | "full_package")
+        || manifest.version != field(entry, "version")
+        || manifest.package_type != field(entry, "package_type")
         || manifest.min_app_version != field(entry, "min_app_version")
-        || manifest.sha256 != field(entry, "sha256") || manifest.sha256.len() != 64
+        || manifest.sha256 != field(entry, "sha256")
+        || manifest.sha256.len() != 64
         || !manifest.sha256.bytes().all(|c| c.is_ascii_hexdigit())
-        || !valid_version(&manifest.version) || !valid_version(&manifest.min_app_version)
-        || field(entry, "signature").is_empty() {
+        || !valid_version(&manifest.version)
+        || !valid_version(&manifest.min_app_version)
+        || field(entry, "signature").is_empty()
+    {
         return Err(crate::i18n::t("s.updateSignatureInvalid"));
     }
     Ok(manifest)
 }
-fn validate_patch_version(manifest: &ReleaseManifest, local: &str, exe: &str) -> Result<(), String> {
-    if compare_versions(local, &manifest.version) >= 0 || compare_versions(exe, &manifest.min_app_version) < 0 {
+fn validate_patch_version(
+    manifest: &ReleaseManifest,
+    local: &str,
+    exe: &str,
+) -> Result<(), String> {
+    if compare_versions(local, &manifest.version) >= 0
+        || compare_versions(exe, &manifest.min_app_version) < 0
+    {
         return Err(crate::i18n::t("s.updateVersionRejected"));
     }
     Ok(())
 }
-fn validate_installer_version(manifest: &ReleaseManifest, local: &str, exe: &str) -> Result<(), String> {
-    if manifest.package_type != "full_package" || compare_versions(exe, &manifest.version) >= 0
-        || compare_versions(local, &manifest.version) > 0 || compare_versions(exe, &manifest.min_app_version) < 0 {
+fn validate_installer_version(
+    manifest: &ReleaseManifest,
+    local: &str,
+    exe: &str,
+) -> Result<(), String> {
+    if manifest.package_type != "full_package"
+        || compare_versions(exe, &manifest.version) >= 0
+        || compare_versions(local, &manifest.version) > 0
+        || compare_versions(exe, &manifest.min_app_version) < 0
+    {
         return Err(crate::i18n::t("s.updateVersionRejected"));
     }
     Ok(())
@@ -284,18 +330,28 @@ fn verify_release_digest(bytes: &[u8], sha256: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn verify_patch_file(path: &Path, encoded: &str, key: &minisign_verify::PublicKey) -> Result<(), String> {
+fn verify_patch_file(
+    path: &Path,
+    encoded: &str,
+    key: &minisign_verify::PublicKey,
+) -> Result<(), String> {
     use std::io::Read;
     let sig = signature(encoded)?;
-    let mut verifier = key.verify_stream(&sig).map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
+    let mut verifier = key
+        .verify_stream(&sig)
+        .map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))?;
     let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut buffer = [0u8; 64 * 1024];
     loop {
         let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
-        if n == 0 { break; }
+        if n == 0 {
+            break;
+        }
         verifier.update(&buffer[..n]);
     }
-    verifier.finalize().map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))
+    verifier
+        .finalize()
+        .map_err(|_| crate::i18n::t("s.updateSignatureInvalid"))
 }
 
 fn staging_dir(root: &Path) -> PathBuf {
@@ -313,7 +369,9 @@ pub fn apply_gui_patch(
     sha256: &str,
     cancel: Arc<AtomicBool>,
 ) -> Result<PathBuf, String> {
-    let _lock = UPDATE_INSTALL_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = UPDATE_INSTALL_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     if url.is_empty() {
         return Err(crate::i18n::t("s.099b3eb863").into());
     }
@@ -328,13 +386,14 @@ pub fn apply_gui_patch(
     let cat = crate::plaza::fetch_release_feed("app.json", feed_timeout())?;
     let entry = gui_entry(&cat);
     let manifest = authenticate(&entry)?;
-    if manifest.package_type != "gui_patch" || field(&entry, "url") != url
-        || !manifest.sha256.eq_ignore_ascii_case(sha256) {
+    if manifest.package_type != "gui_patch"
+        || field(&entry, "url") != url
+        || !manifest.sha256.eq_ignore_ascii_case(sha256)
+    {
         return Err(crate::i18n::t("s.updateSignatureInvalid"));
     }
     validate_patch_version(&manifest, &effective_version(), APP_VERSION)?;
-    let target = ui_assets::external_dir()
-        .ok_or(crate::i18n::t("s.6462f5c407"))?;
+    let target = ui_assets::external_dir().ok_or(crate::i18n::t("s.6462f5c407"))?;
 
     let cache = paths::update_cache(root);
     std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
@@ -428,10 +487,13 @@ mod tests {
         let payload = "frontend fixture";
         let sha = hex::encode(sha2::Sha256::digest(payload.as_bytes()));
         let manifest = json!({"product":PRODUCT, "version":"2.0.0", "package_type":"gui_patch",
-            "sha256":sha, "min_app_version":"1.9.0"}).to_string();
+            "sha256":sha, "min_app_version":"1.9.0"})
+        .to_string();
         let generated = std::process::Command::new("node")
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/release_fixture.mjs"))
-            .args([manifest.as_str(), payload]).output().unwrap();
+            .args([manifest.as_str(), payload])
+            .output()
+            .unwrap();
         assert!(generated.status.success());
         let signed: Value = serde_json::from_slice(&generated.stdout).unwrap();
         let key = decode_key(field(&signed, "publicKey")).unwrap();
@@ -449,8 +511,13 @@ mod tests {
         installer.package_type = "full_package".into();
         assert!(validate_installer_version(&installer, "2.0.0", "1.9.0").is_ok());
         assert!(validate_installer_version(&installer, "2.1.0", "1.9.0").is_err());
-        for (field, value) in [("version", "9.0.0"), ("package_type", "full_package"),
-            ("min_app_version", "1.0.0"), ("manifest_signature", ""), ("signature", "")] {
+        for (field, value) in [
+            ("version", "9.0.0"),
+            ("package_type", "full_package"),
+            ("min_app_version", "1.0.0"),
+            ("manifest_signature", ""),
+            ("signature", ""),
+        ] {
             let mut altered = entry.clone();
             altered[field] = json!(value);
             assert!(authenticate_with_key(&altered, &key).is_err(), "{field}");
@@ -480,7 +547,10 @@ mod tests {
             "urls": [r2, "http://example.com/a.exe", "not a url", ms]
         }}});
         let picked = tauri::Url::parse(r2).unwrap();
-        let got: Vec<String> = installer_urls(&raw, &picked).iter().map(|u| u.to_string()).collect();
+        let got: Vec<String> = installer_urls(&raw, &picked)
+            .iter()
+            .map(|u| u.to_string())
+            .collect();
         assert_eq!(got, vec![r2.to_string(), ms.to_string()]);
 
         // Feeds without `urls` (1.8.x and earlier) keep the single address.
@@ -594,9 +664,12 @@ mod tests {
         let root = std::env::temp_dir();
         let cancel = Arc::new(AtomicBool::new(false));
         for bad in ["", "abc", "not-a-hash"] {
-            let err = apply_gui_patch(&root, "https://x/y.zip", bad, cancel.clone())
-                .unwrap_err();
-            assert_eq!(err, crate::i18n::t("s.a6af760282"), "expected checksum refusal, got {err}");
+            let err = apply_gui_patch(&root, "https://x/y.zip", bad, cancel.clone()).unwrap_err();
+            assert_eq!(
+                err,
+                crate::i18n::t("s.a6af760282"),
+                "expected checksum refusal, got {err}"
+            );
         }
     }
 
@@ -607,7 +680,6 @@ mod tests {
         assert_eq!(compare_versions("1.2.3.4", "1.3.0"), 0);
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // Strategy B — replace the executable via the Tauri updater
@@ -624,9 +696,7 @@ pub async fn run_app_updater(app: &tauri::AppHandle) -> Result<Value, String> {
     // Without a signing key pair there is nothing to verify against, and
     // shipping an unverified exe replacement is worse than not having the
     // feature. Say so plainly instead of failing with a plugin error.
-    let updater = app
-        .updater()
-        .map_err(|_| crate::i18n::t("s.6a3b354477"))?;
+    let updater = app.updater().map_err(|_| crate::i18n::t("s.6a3b354477"))?;
     let Some(update) = updater
         .check()
         .await
@@ -649,9 +719,13 @@ pub async fn run_app_updater(app: &tauri::AppHandle) -> Result<Value, String> {
         match attempt.download(|_chunk, _total| {}, || {}).await {
             Ok(bytes) => {
                 verify_release_digest(&bytes, &manifest.sha256)?;
-                let _lock = UPDATE_INSTALL_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+                let _lock = UPDATE_INSTALL_LOCK
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner());
                 validate_installer_version(&manifest, &effective_version(), APP_VERSION)?;
-                attempt.install(bytes).map_err(|error| crate::download::plain_error(&error.to_string()))?;
+                attempt
+                    .install(bytes)
+                    .map_err(|error| crate::download::plain_error(&error.to_string()))?;
                 installed = true;
                 break;
             }

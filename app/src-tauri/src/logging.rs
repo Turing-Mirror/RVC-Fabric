@@ -43,7 +43,13 @@ pub const CH_BENCH: &str = "bench";
 
 /// Every channel the packer and the 48h sweeper should know about.
 pub const CHANNELS: &[&str] = &[
-    CH_SHELL, CH_WORKER, CH_STS, CH_TTS, CH_SEPARATE, CH_TRAIN, CH_BENCH,
+    CH_SHELL,
+    CH_WORKER,
+    CH_STS,
+    CH_TTS,
+    CH_SEPARATE,
+    CH_TRAIN,
+    CH_BENCH,
 ];
 
 /// Point the logger at the product root. Safe to call once; later calls are
@@ -209,10 +215,7 @@ pub fn describe_files(paths: &[impl AsRef<Path>], cap: usize) -> String {
 
 /// 只读文件尾巴。train.log 可以到几十 MB，不能整份 `read_to_string`。
 pub fn tail_lines(path: &Path, max_lines: usize, max_bytes: u64) -> String {
-    let name = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("log");
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("log");
     let Ok(meta) = fs::metadata(path) else {
         return format!("--- {name} (missing) ---");
     };
@@ -263,12 +266,7 @@ fn list_log_files(dir: &Path) -> Vec<Value> {
         .flatten()
         .map(|e| e.path())
         .filter(|p| {
-            p.is_file()
-                && is_log_name(
-                    p.file_name()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or(""),
-                )
+            p.is_file() && is_log_name(p.file_name().and_then(|s| s.to_str()).unwrap_or(""))
         })
         .collect();
     files.sort();
@@ -413,7 +411,10 @@ mod tests {
         let root = &td;
         fs::create_dir_all(root.join("User_Data").join("logs").join("sts")).unwrap();
         fs::write(
-            root.join("User_Data").join("logs").join("sts").join("sts_1.log"),
+            root.join("User_Data")
+                .join("logs")
+                .join("sts")
+                .join("sts_1.log"),
             b"x",
         )
         .unwrap();

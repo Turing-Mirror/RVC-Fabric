@@ -107,11 +107,26 @@ fn load<'a>(slot: &'a mut Option<Queue>, root: &Path) -> Result<&'a mut Queue, S
     Ok(slot.as_mut().unwrap())
 }
 fn view(q: &Queue) -> Value {
-    json!({"waiting_for_realtime": q.jobs.iter().any(|j| j.state == State::Queued) && train::realtime_active(&q.root), "jobs": q.jobs.iter().map(|j| json!({
-        "id": j.id, "req": j.req, "state": j.state,
-        "progress": j.progress, "error": j.error, "result": j.result,
-        "diagnostic": j.diagnostic, "attempt": j.attempt,
-    })).collect::<Vec<_>>()})
+    // Queued jobs wait while real-time conversion holds the GPU.
+    let waiting =
+        q.jobs.iter().any(|j| j.state == State::Queued) && train::realtime_active(&q.root);
+    let jobs: Vec<Value> = q
+        .jobs
+        .iter()
+        .map(|j| {
+            json!({
+                "id": j.id,
+                "req": j.req,
+                "state": j.state,
+                "progress": j.progress,
+                "error": j.error,
+                "result": j.result,
+                "diagnostic": j.diagnostic,
+                "attempt": j.attempt,
+            })
+        })
+        .collect();
+    json!({ "waiting_for_realtime": waiting, "jobs": jobs })
 }
 fn publish(app: &AppHandle, q: &Queue) {
     let _ = app.emit("train-queue", view(q));
@@ -339,11 +354,19 @@ fn dispatch(app: AppHandle, root: PathBuf) {
                     if j.state == State::Failed {
                         let failure = crate::diagnostics::decode(&error).unwrap_or_else(|| {
                             let value = json!({"message": error, "stage": "prepare"});
-                            crate::diagnostics::decode(&train::training_error(&j.req, Some(&j.id), &j.device, &value)).unwrap()
+                            crate::diagnostics::decode(&train::training_error(
+                                &j.req,
+                                Some(&j.id),
+                                &j.device,
+                                &value,
+                            ))
+                            .unwrap()
                         });
                         j.error = failure.message;
                         j.diagnostic = Some(failure.diagnostic);
-                    } else { j.error = error; }
+                    } else {
+                        j.error = error;
+                    }
                 }
             }
         }

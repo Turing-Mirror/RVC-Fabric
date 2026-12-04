@@ -19,8 +19,8 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{config, paths, worker};
 use crate::hotkey_catalog::{self, AudioBinding, HotkeyScope};
+use crate::{config, paths, worker};
 
 // ---------------------------------------------------------------------------
 // Tray
@@ -30,8 +30,14 @@ use crate::hotkey_catalog::{self, AudioBinding, HotkeyScope};
 /// the window is out of the way, so the tray must always exist — not only when
 /// the user picked "minimise to tray".
 pub fn install_tray(app: &AppHandle) -> Result<(), String> {
-    let show = MenuItem::with_id(app, "show", &crate::i18n::t("tray.show"), true, None::<&str>)
-        .map_err(|e| e.to_string())?;
+    let show = MenuItem::with_id(
+        app,
+        "show",
+        &crate::i18n::t("tray.show"),
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
     let toggle = MenuItem::with_id(
         app,
         "toggle",
@@ -40,10 +46,15 @@ pub fn install_tray(app: &AppHandle) -> Result<(), String> {
         None::<&str>,
     )
     .map_err(|e| e.to_string())?;
-    let quit = MenuItem::with_id(app, "quit", &crate::i18n::t("tray.quit"), true, None::<&str>)
-        .map_err(|e| e.to_string())?;
-    let menu =
-        Menu::with_items(app, &[&show, &toggle, &quit]).map_err(|e| e.to_string())?;
+    let quit = MenuItem::with_id(
+        app,
+        "quit",
+        &crate::i18n::t("tray.quit"),
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
+    let menu = Menu::with_items(app, &[&show, &toggle, &quit]).map_err(|e| e.to_string())?;
 
     TrayIconBuilder::with_id("main")
         .tooltip("RVC Fabric")
@@ -100,8 +111,7 @@ pub fn install_tray(app: &AppHandle) -> Result<(), String> {
 /// 谁也够不着，于是用户点 X → 选「最小化到托盘」→ 一会儿又点 X，第二次就撞上
 /// 这条兜底：软件不问一声直接没了。用户报的「再次点 X 软件会崩溃」就是这个 ——
 /// 它没崩，是被自己的救命开关退掉了。答过一次就证明界面是活的，计时该归零。
-static LAST_ASK: std::sync::Mutex<Option<std::time::Instant>> =
-    std::sync::Mutex::new(None);
+static LAST_ASK: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// 用户答过关闭询问了：界面是活的，把「卡死」计时清掉。
 pub fn clear_close_ask() {
@@ -124,12 +134,7 @@ fn root_of(app: &AppHandle) -> Option<PathBuf> {
     app.try_state::<std::sync::Mutex<crate::AppState>>()
         // Poison-safe: on a poisoned state we still want the tray quit item to
         // be able to stop the worker.
-        .map(|s| {
-            s.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .root
-                .clone()
-        })
+        .map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).root.clone())
 }
 
 // ---------------------------------------------------------------------------
@@ -152,11 +157,18 @@ pub fn audio_conflicts_with_legacy_config(
     use tauri_plugin_global_shortcut::Shortcut;
     let legacy: std::collections::HashSet<u32> = legacy_hotkeys()
         .iter()
-        .filter_map(|binding| parsed_combo(config.get(&binding.key).and_then(Value::as_str), &binding.fallback)
+        .filter_map(|binding| {
+            parsed_combo(
+                config.get(&binding.key).and_then(Value::as_str),
+                &binding.fallback,
+            )
             .and_then(|text| text.parse::<Shortcut>().ok())
-            .map(|combo| combo.id()))
+            .map(|combo| combo.id())
+        })
         .collect();
-    bindings.iter().filter(|binding| binding.enabled)
+    bindings
+        .iter()
+        .filter(|binding| binding.enabled)
         .filter_map(|binding| binding.combo.parse::<Shortcut>().ok())
         .any(|combo| legacy.contains(&combo.id()))
 }
@@ -169,20 +181,43 @@ mod audio_hotkey_conflict_tests {
     fn legacy_and_audio_bindings_conflict_in_both_scopes_but_clear_does_not() {
         let mut config = config::defaults();
         let binding = AudioBinding {
-            binding_id: "audio".into(), action: "stop-preview".into(),
-            target_entry_id: None, combo: "CmdOrCtrl+F12".into(),
-            scope: HotkeyScope::Window, enabled: true, mode: None,
+            binding_id: "audio".into(),
+            action: "stop-preview".into(),
+            target_entry_id: None,
+            combo: "CmdOrCtrl+F12".into(),
+            scope: HotkeyScope::Window,
+            enabled: true,
+            mode: None,
         };
-        assert!(!audio_conflicts_with_legacy_config(&config, &[binding.clone()]));
+        assert!(!audio_conflicts_with_legacy_config(
+            &config,
+            &[binding.clone()]
+        ));
         config.insert("hotkey_toggle_vc".into(), json!("CmdOrCtrl+F12"));
-        assert!(audio_conflicts_with_legacy_config(&config, &[binding.clone()]));
-        assert!(audio_conflicts_with_legacy_config(&config, &[AudioBinding {
-            scope: HotkeyScope::Global, ..binding.clone()
-        }]));
+        assert!(audio_conflicts_with_legacy_config(
+            &config,
+            &[binding.clone()]
+        ));
+        assert!(audio_conflicts_with_legacy_config(
+            &config,
+            &[AudioBinding {
+                scope: HotkeyScope::Global,
+                ..binding.clone()
+            }]
+        ));
         config.insert("hotkey_toggle_vc".into(), json!(""));
-        assert!(!audio_conflicts_with_legacy_config(&config, &[binding.clone()]));
+        assert!(!audio_conflicts_with_legacy_config(
+            &config,
+            &[binding.clone()]
+        ));
         config.insert("hotkey_toggle_vc".into(), json!("CmdOrCtrl+F12"));
-        assert!(!audio_conflicts_with_legacy_config(&config, &[AudioBinding { enabled: false, ..binding }]));
+        assert!(!audio_conflicts_with_legacy_config(
+            &config,
+            &[AudioBinding {
+                enabled: false,
+                ..binding
+            }]
+        ));
     }
 
     #[test]
@@ -201,10 +236,16 @@ mod audio_hotkey_conflict_tests {
 pub fn legacy_duplicates_config(config: &serde_json::Map<String, Value>) -> bool {
     use tauri_plugin_global_shortcut::Shortcut;
     let mut seen = std::collections::HashSet::new();
-    legacy_hotkeys().iter()
-        .filter_map(|binding| parsed_combo(config.get(&binding.key).and_then(Value::as_str), &binding.fallback)
+    legacy_hotkeys()
+        .iter()
+        .filter_map(|binding| {
+            parsed_combo(
+                config.get(&binding.key).and_then(Value::as_str),
+                &binding.fallback,
+            )
             .and_then(|text| text.parse::<Shortcut>().ok())
-            .map(|combo| combo.id()))
+            .map(|combo| combo.id())
+        })
         .any(|id| !seen.insert(id))
 }
 
@@ -214,19 +255,35 @@ fn legacy_states(
     enabled: bool,
     active: Option<&std::collections::HashMap<String, RegisteredHotkey>>,
 ) -> Vec<Value> {
-    legacy_hotkeys().iter().map(|binding| {
-        let combo = parsed_combo(config.get(&binding.key).and_then(Value::as_str), &binding.fallback);
-        let global = config.get(&format!("{}_global", binding.key)).and_then(Value::as_bool).unwrap_or(true);
-        let state = match combo {
-            _ if !enabled => "disabled",
-            None => "unbound",
-            Some(_) if !global => "window",
-            Some(ref combo) if active.and_then(|map| map.get(&format!("legacy:{}", binding.key)))
-                == Some(&RegisteredHotkey { combo: combo.clone(), target: HotkeyTarget::Legacy(binding.action.clone()) }) => "registered",
-            Some(_) => "conflict",
-        };
-        json!({"key": binding.key, "state": state})
-    }).collect()
+    legacy_hotkeys()
+        .iter()
+        .map(|binding| {
+            let combo = parsed_combo(
+                config.get(&binding.key).and_then(Value::as_str),
+                &binding.fallback,
+            );
+            let global = config
+                .get(&format!("{}_global", binding.key))
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let state = match combo {
+                _ if !enabled => "disabled",
+                None => "unbound",
+                Some(_) if !global => "window",
+                Some(ref combo)
+                    if active.and_then(|map| map.get(&format!("legacy:{}", binding.key)))
+                        == Some(&RegisteredHotkey {
+                            combo: combo.clone(),
+                            target: HotkeyTarget::Legacy(binding.action.clone()),
+                        }) =>
+                {
+                    "registered"
+                }
+                Some(_) => "conflict",
+            };
+            json!({"key": binding.key, "state": state})
+        })
+        .collect()
 }
 
 pub fn legacy_hotkey_status(app: &AppHandle) -> Result<Vec<Value>, String> {
@@ -258,16 +315,25 @@ pub fn run_audio_binding(app: &AppHandle, binding: AudioBinding) -> Result<(), S
             let result: Result<(), String> = match binding.action.as_str() {
                 "play-entry" => match binding.target_entry_id {
                     Some(entry) => crate::audio_voice::start_entry(
-                        &root, entry, binding.mode.as_deref() == Some("overlay"),
-                    ).map(|_| ()),
+                        &root,
+                        entry,
+                        binding.mode.as_deref() == Some("overlay"),
+                    )
+                    .map(|_| ()),
                     None => Err("audio_hotkey_entry_missing".into()),
                 },
                 "pause-current" => crate::audio_voice::toggle_pause_latest().map(|_| ()),
                 "replay-current" => crate::audio_voice::replay(&root, None).map(|_| ()),
                 "toggle-loop" => crate::audio_voice::set_loop(None, None).map(|_| ()),
                 "stop-current" => crate::audio_voice::stop_latest().map(|_| ()),
-                "stop-all" => { crate::audio_voice::audio_voice_stop(); Ok(()) },
-                "stop-preview" => { crate::audio_preview::audio_preview_stop(); Ok(()) },
+                "stop-all" => {
+                    crate::audio_voice::audio_voice_stop();
+                    Ok(())
+                }
+                "stop-preview" => {
+                    crate::audio_preview::audio_preview_stop();
+                    Ok(())
+                }
                 "volume-up" | "volume-down" | "mute-audio" => {
                     let status = match binding.action.as_str() {
                         "volume-up" => crate::audio_voice::adjust_volume(&root, 1),
@@ -348,9 +414,7 @@ fn toggle_main_window(app: &AppHandle) {
 
 fn pressed_edge(held: &AtomicBool, state: tauri_plugin_global_shortcut::ShortcutState) -> bool {
     match state {
-        tauri_plugin_global_shortcut::ShortcutState::Pressed => {
-            !held.swap(true, Ordering::AcqRel)
-        }
+        tauri_plugin_global_shortcut::ShortcutState::Pressed => !held.swap(true, Ordering::AcqRel),
         tauri_plugin_global_shortcut::ShortcutState::Released => {
             held.store(false, Ordering::Release);
             false
@@ -370,8 +434,9 @@ struct RegisteredHotkey {
     target: HotkeyTarget,
 }
 
-static REGISTERED_HOTKEYS: std::sync::Mutex<Option<std::collections::HashMap<String, RegisteredHotkey>>> =
-    std::sync::Mutex::new(None);
+static REGISTERED_HOTKEYS: std::sync::Mutex<
+    Option<std::collections::HashMap<String, RegisteredHotkey>>,
+> = std::sync::Mutex::new(None);
 static HOTKEYS_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 fn register_hotkey(app: &AppHandle, binding: &RegisteredHotkey) -> Result<(), String> {
@@ -421,21 +486,29 @@ pub fn apply_hotkeys(app: &AppHandle, enabled: bool) -> Value {
                 local.push(combo);
                 continue;
             }
-            desired.insert(format!("legacy:{}", binding.key), RegisteredHotkey {
-                combo,
-                target: HotkeyTarget::Legacy(binding.action.clone()),
-            });
+            desired.insert(
+                format!("legacy:{}", binding.key),
+                RegisteredHotkey {
+                    combo,
+                    target: HotkeyTarget::Legacy(binding.action.clone()),
+                },
+            );
         }
         if let Some(root) = root.as_deref() {
             match hotkey_catalog::read_bindings(root) {
                 Ok(bindings) => {
                     for binding in &bindings {
-                        if binding.enabled && binding.scope == HotkeyScope::Global
-                            && !binding.combo.trim().is_empty() {
-                            desired.insert(format!("audio:{}", binding.binding_id), RegisteredHotkey {
-                                combo: binding.combo.clone(),
-                                target: HotkeyTarget::Audio(binding.clone()),
-                            });
+                        if binding.enabled
+                            && binding.scope == HotkeyScope::Global
+                            && !binding.combo.trim().is_empty()
+                        {
+                            desired.insert(
+                                format!("audio:{}", binding.binding_id),
+                                RegisteredHotkey {
+                                    combo: binding.combo.clone(),
+                                    target: HotkeyTarget::Audio(binding.clone()),
+                                },
+                            );
                         }
                     }
                     audio_bindings = bindings;
@@ -446,7 +519,8 @@ pub fn apply_hotkeys(app: &AppHandle, enabled: bool) -> Value {
     }
     let mut registry = REGISTERED_HOTKEYS.lock().unwrap_or_else(|e| e.into_inner());
     let active = registry.get_or_insert_with(std::collections::HashMap::new);
-    let changes: Vec<_> = active.iter()
+    let changes: Vec<_> = active
+        .iter()
         .filter(|(id, old)| desired.get(*id) != Some(*old))
         .map(|(id, old)| (id.clone(), old.clone()))
         .collect();
@@ -471,7 +545,10 @@ pub fn apply_hotkeys(app: &AppHandle, enabled: bool) -> Value {
             continue;
         }
         match register_hotkey(app, binding) {
-            Ok(()) => { active.insert(id.clone(), binding.clone()); added.push(id.clone()); }
+            Ok(()) => {
+                active.insert(id.clone(), binding.clone());
+                added.push(id.clone());
+            }
             Err(_) if removed.iter().any(|(old_id, _)| old_id == id) => {
                 restore = true;
                 break;
@@ -492,23 +569,38 @@ pub fn apply_hotkeys(app: &AppHandle, enabled: bool) -> Value {
         }
     }
 
-    let mut registered: Vec<_> = active.values().map(|binding| binding.combo.clone()).collect();
+    let mut registered: Vec<_> = active
+        .values()
+        .map(|binding| binding.combo.clone())
+        .collect();
     registered.sort();
-    let mut failed: Vec<_> = desired.iter()
+    let mut failed: Vec<_> = desired
+        .iter()
         .filter(|(id, binding)| active.get(*id) != Some(*binding))
         .map(|(_, binding)| binding.combo.clone())
         .collect();
     failed.sort();
     let mut audio_failed = Vec::new();
-    let audio_status: Vec<_> = audio_bindings.iter().map(|binding| {
-        let state = if !binding.enabled { "disabled" }
-            else if binding.combo.trim().is_empty() { "unbound" }
-            else if binding.scope == HotkeyScope::Window { "window" }
-            else if active.get(&format!("audio:{}", binding.binding_id))
-                == desired.get(&format!("audio:{}", binding.binding_id)) { "registered" }
-            else { audio_failed.push(binding.binding_id.clone()); "conflict" };
-        json!({"binding_id": binding.binding_id, "state": state})
-    }).collect();
+    let audio_status: Vec<_> = audio_bindings
+        .iter()
+        .map(|binding| {
+            let state = if !binding.enabled {
+                "disabled"
+            } else if binding.combo.trim().is_empty() {
+                "unbound"
+            } else if binding.scope == HotkeyScope::Window {
+                "window"
+            } else if active.get(&format!("audio:{}", binding.binding_id))
+                == desired.get(&format!("audio:{}", binding.binding_id))
+            {
+                "registered"
+            } else {
+                audio_failed.push(binding.binding_id.clone());
+                "conflict"
+            };
+            json!({"binding_id": binding.binding_id, "state": state})
+        })
+        .collect();
     for (id, binding) in active.iter() {
         if id.starts_with("audio:") && desired.get(id) != Some(binding) {
             let binding_id = id.trim_start_matches("audio:").to_string();
@@ -521,7 +613,8 @@ pub fn apply_hotkeys(app: &AppHandle, enabled: bool) -> Value {
         failed.push(error.clone());
         audio_failed.push(error);
     }
-    let legacy_status = root.as_deref()
+    let legacy_status = root
+        .as_deref()
         .map(|root| legacy_states(&config::read(root), enabled, Some(active)))
         .unwrap_or_default();
     json!({"enabled": enabled, "registered": registered, "failed": failed,
@@ -536,16 +629,28 @@ pub fn audio_hotkey_status(app: &AppHandle) -> Result<Vec<Value>, String> {
     let bindings = hotkey_catalog::read_bindings(&root)?;
     let registry = REGISTERED_HOTKEYS.lock().unwrap_or_else(|e| e.into_inner());
     let active = registry.as_ref();
-    Ok(bindings.iter().map(|binding| {
-        let state = if !enabled || !binding.enabled { "disabled" }
-            else if binding.combo.trim().is_empty() { "unbound" }
-            else if binding.scope == HotkeyScope::Window { "window" }
-            else if active.and_then(|map| map.get(&format!("audio:{}", binding.binding_id)))
-                == Some(&RegisteredHotkey { combo: binding.combo.clone(),
-                    target: HotkeyTarget::Audio(binding.clone()) }) { "registered" }
-            else { "conflict" };
-        json!({"binding_id": binding.binding_id, "state": state})
-    }).collect())
+    Ok(bindings
+        .iter()
+        .map(|binding| {
+            let state = if !enabled || !binding.enabled {
+                "disabled"
+            } else if binding.combo.trim().is_empty() {
+                "unbound"
+            } else if binding.scope == HotkeyScope::Window {
+                "window"
+            } else if active.and_then(|map| map.get(&format!("audio:{}", binding.binding_id)))
+                == Some(&RegisteredHotkey {
+                    combo: binding.combo.clone(),
+                    target: HotkeyTarget::Audio(binding.clone()),
+                })
+            {
+                "registered"
+            } else {
+                "conflict"
+            };
+            json!({"binding_id": binding.binding_id, "state": state})
+        })
+        .collect())
 }
 
 // ---------------------------------------------------------------------------
@@ -594,14 +699,8 @@ pub fn run_perf_bench(root: &Path) -> Result<PathBuf, String> {
         .unwrap_or("")
         .trim()
         .to_string();
-    let pitch = cfg
-        .get("pitch")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(0);
-    let formant = cfg
-        .get("formant")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0);
+    let pitch = cfg.get("pitch").and_then(|v| v.as_i64()).unwrap_or(0);
+    let formant = cfg.get("formant").and_then(|v| v.as_f64()).unwrap_or(0.0);
     let f0method = cfg
         .get("f0method")
         .and_then(|v| v.as_str())
@@ -683,16 +782,17 @@ pub fn run_perf_bench(root: &Path) -> Result<PathBuf, String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    crate::logging::shell_log!(
-        "perf bench: pth={} json={}",
-        pth,
-        json_out.display()
-    );
-    let status = cmd.status().map_err(|e| crate::i18n::te("s.84256012c6", &(e)))?;
+    crate::logging::shell_log!("perf bench: pth={} json={}", pth, json_out.display());
+    let status = cmd
+        .status()
+        .map_err(|e| crate::i18n::te("s.84256012c6", &(e)))?;
     if !status.success() {
         crate::logging::shell_log!(
             "perf bench failed: exit={}",
-            status.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into())
+            status
+                .code()
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "?".into())
         );
         return Err(crate::i18n::t("s.470a002848"));
     }
@@ -728,9 +828,7 @@ fn collect_log_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn sort_newest(files: &mut [PathBuf]) {
-    files.sort_by_key(|p| {
-        std::cmp::Reverse(std::fs::metadata(p).and_then(|m| m.modified()).ok())
-    });
+    files.sort_by_key(|p| std::cmp::Reverse(std::fs::metadata(p).and_then(|m| m.modified()).ok()));
 }
 
 /// Newest `cap` logs per channel, plus leftover flat files in the logs root.
@@ -1084,10 +1182,17 @@ pub fn diagnostics_manifest(root: &Path) -> Vec<DiagEntry> {
     let mut out = Vec::new();
     for (arc, path) in [
         ("configs/inuse/config.json", paths::inuse_config_path(root)),
-        ("runtime_control/status.json", crate::protocol::status_path(root)),
+        (
+            "runtime_control/status.json",
+            crate::protocol::status_path(root),
+        ),
     ] {
         if path.is_file() {
-            out.push(DiagEntry { arc: arc.to_string(), path, clipped: false });
+            out.push(DiagEntry {
+                arc: arc.to_string(),
+                path,
+                clipped: false,
+            });
         }
     }
     let logs = paths::logs_dir(root);
@@ -1096,13 +1201,28 @@ pub fn diagnostics_manifest(root: &Path) -> Vec<DiagEntry> {
             .strip_prefix(&logs)
             .map(|r| r.to_string_lossy().replace('\\', "/"))
             .unwrap_or_else(|_| {
-                p.file_name().unwrap_or_default().to_string_lossy().into_owned()
+                p.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
             });
-        out.push(DiagEntry { arc: format!("logs/{rel}"), path: p, clipped: true });
+        out.push(DiagEntry {
+            arc: format!("logs/{rel}"),
+            path: p,
+            clipped: true,
+        });
     }
     if let Some(p) = newest_perf_report(root) {
-        let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-        out.push(DiagEntry { arc: format!("perf/{name}"), path: p, clipped: false });
+        let name = p
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        out.push(DiagEntry {
+            arc: format!("perf/{name}"),
+            path: p,
+            clipped: false,
+        });
     }
     out
 }
@@ -1151,39 +1271,94 @@ pub fn storage_usage(root: &Path) -> Value {
         ("trash", vec![crate::voices::trash_dir(root)]),
         ("app_logs", vec![paths::logs_dir(root)]),
         ("temp", vec![paths::temp_dir(root)]),
-        ("runtime", vec![paths::runtimes_dir(root), root.join("ffmpeg.exe"), root.join("ffprobe.exe")]),
+        (
+            "runtime",
+            vec![
+                paths::runtimes_dir(root),
+                root.join("ffmpeg.exe"),
+                root.join("ffprobe.exe"),
+            ],
+        ),
         ("shared_models", vec![root.join("assets")]),
-        ("audio", vec![ud.join("audio"), ud.join("audio_clips"), ud.join("tts"), ud.join("sts")]),
+        (
+            "audio",
+            vec![
+                ud.join("audio"),
+                ud.join("audio_clips"),
+                ud.join("tts"),
+                ud.join("sts"),
+            ],
+        ),
         ("other", vec![ud.clone()]),
     ];
     if let Some(legacy) = paths::legacy_runtime_dir(root) {
-        groups.iter_mut().find(|(name, _)| *name == "runtime").unwrap().1.push(legacy);
+        groups
+            .iter_mut()
+            .find(|(name, _)| *name == "runtime")
+            .unwrap()
+            .1
+            .push(legacy);
     }
     let model_output = config::train_output_dir(root);
     if !model_output.is_empty() {
-        add_storage_output(root, &ud, &mut groups.iter_mut().find(|(name, _)| *name == "models").unwrap().1, PathBuf::from(model_output), &["pth", "index", "json", "jpg", "jpeg", "png", "webp"]);
+        add_storage_output(
+            root,
+            &ud,
+            &mut groups
+                .iter_mut()
+                .find(|(name, _)| *name == "models")
+                .unwrap()
+                .1,
+            PathBuf::from(model_output),
+            &["pth", "index", "json", "jpg", "jpeg", "png", "webp"],
+        );
     }
     for use_rvc in [false, true] {
-        add_storage_output(root, &ud, &mut groups.iter_mut().find(|(name, _)| *name == "audio").unwrap().1, crate::tts::out_dir_for(root, use_rvc), &["wav", "mp3", "flac", "ogg", "m4a"]);
+        add_storage_output(
+            root,
+            &ud,
+            &mut groups
+                .iter_mut()
+                .find(|(name, _)| *name == "audio")
+                .unwrap()
+                .1,
+            crate::tts::out_dir_for(root, use_rvc),
+            &["wav", "mp3", "flac", "ogg", "m4a"],
+        );
     }
     let totals = storage_totals(&groups);
-    let items: Vec<Value> = groups.iter().zip(&totals)
-        .map(|((name, _), bytes)| json!({ "name": name, "bytes": bytes })).collect();
+    let items: Vec<Value> = groups
+        .iter()
+        .zip(&totals)
+        .map(|((name, _), bytes)| json!({ "name": name, "bytes": bytes }))
+        .collect();
     json!({ "items": items, "total_bytes": totals.iter().sum::<u64>(),
         "free_bytes": paths::free_space_bytes(root).map(Value::from).unwrap_or(Value::Null) })
 }
 
 // An output folder can be the application folder itself. Count only output files
 // there, rather than claiming the entire application as generated audio/models.
-fn add_storage_output(root: &Path, ud: &Path, destinations: &mut Vec<PathBuf>, output: PathBuf, extensions: &[&str]) {
-    let Ok(canonical) = output.canonicalize() else { return };
+fn add_storage_output(
+    root: &Path,
+    ud: &Path,
+    destinations: &mut Vec<PathBuf>,
+    output: PathBuf,
+    extensions: &[&str],
+) {
+    let Ok(canonical) = output.canonicalize() else {
+        return;
+    };
     let contains_app = root.canonicalize().is_ok_and(|p| p.starts_with(&canonical));
     let is_user_data = ud.canonicalize().is_ok_and(|p| p == canonical);
     if contains_app || is_user_data {
         if let Ok(entries) = std::fs::read_dir(output) {
             destinations.extend(entries.flatten().map(|e| e.path()).filter(|p| {
-                p.is_file() && p.extension().and_then(|s| s.to_str())
-                    .is_some_and(|ext| extensions.iter().any(|candidate| ext.eq_ignore_ascii_case(candidate)))
+                p.is_file()
+                    && p.extension().and_then(|s| s.to_str()).is_some_and(|ext| {
+                        extensions
+                            .iter()
+                            .any(|candidate| ext.eq_ignore_ascii_case(candidate))
+                    })
             }));
         }
     } else {
@@ -1193,31 +1368,68 @@ fn add_storage_output(root: &Path, ud: &Path, destinations: &mut Vec<PathBuf>, o
 
 fn storage_totals(groups: &[(&str, Vec<PathBuf>)]) -> Vec<u64> {
     let mut totals = vec![0; groups.len()];
-    let mut locations: Vec<_> = groups.iter().enumerate()
-        .flat_map(|(index, (_, dirs))| dirs.iter().map(move |path| (index, path))).collect();
+    let mut locations: Vec<_> = groups
+        .iter()
+        .enumerate()
+        .flat_map(|(index, (_, dirs))| dirs.iter().map(move |path| (index, path)))
+        .collect();
     // Specific nested categories own their files before parent remainders. The
     // canonical visited set also deduplicates aliases and terminates junction loops.
-    locations.sort_by_cached_key(|(_, path)| std::cmp::Reverse(
-        path.canonicalize().unwrap_or_else(|_| (*path).clone()).components().count()));
+    locations.sort_by_cached_key(|(_, path)| {
+        std::cmp::Reverse(
+            path.canonicalize()
+                .unwrap_or_else(|_| (*path).clone())
+                .components()
+                .count(),
+        )
+    });
     let mut owners = std::collections::BTreeMap::new();
     for (index, (_, dirs)) in groups.iter().enumerate() {
         for path in dirs {
-            if let Ok(canonical) = path.canonicalize() { owners.entry(canonical).or_insert(index); }
+            if let Ok(canonical) = path.canonicalize() {
+                owners.entry(canonical).or_insert(index);
+            }
         }
     }
     let mut seen = std::collections::BTreeSet::new();
-    for (index, path) in locations { totals[index] += storage_bytes(path, index, &owners, &mut seen); }
+    for (index, path) in locations {
+        totals[index] += storage_bytes(path, index, &owners, &mut seen);
+    }
     totals
 }
 
-fn storage_bytes(path: &Path, owner: usize, owners: &std::collections::BTreeMap<PathBuf, usize>, seen: &mut std::collections::BTreeSet<PathBuf>) -> u64 {
-    let Ok(canonical) = path.canonicalize() else { return 0 };
-    if owners.get(&canonical).is_some_and(|category| *category != owner) { return 0; }
-    if !seen.insert(canonical.clone()) { return 0; }
-    let Ok(meta) = std::fs::metadata(&canonical) else { return 0 };
-    if meta.is_file() { return meta.len(); }
-    std::fs::read_dir(canonical).map(|entries| entries.flatten()
-        .map(|entry| storage_bytes(&entry.path(), owner, owners, seen)).sum()).unwrap_or(0)
+fn storage_bytes(
+    path: &Path,
+    owner: usize,
+    owners: &std::collections::BTreeMap<PathBuf, usize>,
+    seen: &mut std::collections::BTreeSet<PathBuf>,
+) -> u64 {
+    let Ok(canonical) = path.canonicalize() else {
+        return 0;
+    };
+    if owners
+        .get(&canonical)
+        .is_some_and(|category| *category != owner)
+    {
+        return 0;
+    }
+    if !seen.insert(canonical.clone()) {
+        return 0;
+    }
+    let Ok(meta) = std::fs::metadata(&canonical) else {
+        return 0;
+    };
+    if meta.is_file() {
+        return meta.len();
+    }
+    std::fs::read_dir(canonical)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| storage_bytes(&entry.path(), owner, owners, seen))
+                .sum()
+        })
+        .unwrap_or(0)
 }
 
 /// 一段可以直接粘进群里的环境信息。
@@ -1233,7 +1445,12 @@ pub fn summary_text(root: &Path) -> String {
     let cfg = config::read(root);
     let st = worker::status_for_ui(root);
     let sv = |k: &str| st.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let cv = |k: &str| cfg.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let cv = |k: &str| {
+        cfg.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let dash = crate::i18n::t("s.sumUnknown");
     let or_dash = |s: String| if s.trim().is_empty() { dash.clone() } else { s };
 
@@ -1271,7 +1488,12 @@ pub fn summary_text(root: &Path) -> String {
 
     let mut lines = vec![
         format!("RVC Fabric {}", crate::update::APP_VERSION),
-        format!("{}: {} {}", crate::i18n::t("s.sumSystem"), std::env::consts::OS, std::env::consts::ARCH),
+        format!(
+            "{}: {} {}",
+            crate::i18n::t("s.sumSystem"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        ),
         format!(
             "{}: {}",
             crate::i18n::t("s.sumVariant"),
@@ -1280,7 +1502,11 @@ pub fn summary_text(root: &Path) -> String {
         format!(
             "{}: {}",
             crate::i18n::t("s.sumGpu"),
-            if gpus.is_empty() { dash.clone() } else { crate::i18n::join_list(&gpus) }
+            if gpus.is_empty() {
+                dash.clone()
+            } else {
+                crate::i18n::join_list(&gpus)
+            }
         ),
         format!("{}: {}", crate::i18n::t("s.sumBackend"), backend),
         format!("{}: {}", crate::i18n::t("s.sumMainGpu"), main_gpu),
@@ -1288,15 +1514,31 @@ pub fn summary_text(root: &Path) -> String {
         format!(
             "{}: {}",
             crate::i18n::t("s.sumRuntime"),
-            crate::i18n::t(if paths::runtime_ready(root) { "s.sumYes" } else { "s.sumNo" })
+            crate::i18n::t(if paths::runtime_ready(root) {
+                "s.sumYes"
+            } else {
+                "s.sumNo"
+            })
         ),
-        format!("{}: {}", crate::i18n::t("s.sumVoice"), or_dash(cv("last_model_name"))),
+        format!(
+            "{}: {}",
+            crate::i18n::t("s.sumVoice"),
+            or_dash(cv("last_model_name"))
+        ),
     ];
     let err = sv("error");
     if !err.trim().is_empty() {
-        lines.push(format!("{}: {}", crate::i18n::t("s.sumLastError"), err.trim()));
+        lines.push(format!(
+            "{}: {}",
+            crate::i18n::t("s.sumLastError"),
+            err.trim()
+        ));
     }
-    lines.push(format!("{}:\n  {}", crate::i18n::t("s.sumFindings"), findings_line));
+    lines.push(format!(
+        "{}:\n  {}",
+        crate::i18n::t("s.sumFindings"),
+        findings_line
+    ));
 
     let text = lines.join("\n");
     let redaction = home_redaction();
@@ -1338,7 +1580,10 @@ pub fn build_diagnostics(
 ) -> Result<(PathBuf, String), String> {
     let perf_note = if with_perf {
         match run_perf_bench(root) {
-            Ok(p) => crate::i18n::te("s.37f36c5824", &p.file_name().unwrap_or_default().to_string_lossy()),
+            Ok(p) => crate::i18n::te(
+                "s.37f36c5824",
+                &p.file_name().unwrap_or_default().to_string_lossy(),
+            ),
             Err(e) => {
                 crate::logging::shell_log!("perf bench failed: {e}");
                 crate::i18n::te("s.eea9655c7b", &(e))
@@ -1600,8 +1845,13 @@ mod tests {
         std::fs::create_dir_all(root.join("assets/weights")).unwrap();
         std::fs::write(root.join("assets/weights/model.pth"), b"12345").unwrap();
         std::fs::write(root.join("assets/shared.pt"), b"123").unwrap();
-        let groups = vec![("shared", vec![root.join("assets")]),
-            ("weights", vec![root.join("assets/weights"), root.join("assets/weights")])];
+        let groups = vec![
+            ("shared", vec![root.join("assets")]),
+            (
+                "weights",
+                vec![root.join("assets/weights"), root.join("assets/weights")],
+            ),
+        ];
         assert_eq!(storage_totals(&groups), vec![3, 5]);
     }
 
@@ -1613,12 +1863,26 @@ mod tests {
         std::fs::write(root.join("data/file.bin"), b"1234567").unwrap();
         std::fs::create_dir_all(root.join("audio")).unwrap();
         std::fs::write(root.join("audio/a.wav"), b"123").unwrap();
-        for (link, target) in [(root.join("alias"), root.join("data")), (root.join("data").join("loop"), root.clone())] {
-            let status = std::process::Command::new("cmd").args(["/c", "mklink", "/J"])
-                .arg(&link).arg(&target).output().unwrap();
-            assert!(status.status.success(), "junction creation failed: {:?}", status);
+        for (link, target) in [
+            (root.join("alias"), root.join("data")),
+            (root.join("data").join("loop"), root.clone()),
+        ] {
+            let status = std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .arg(&link)
+                .arg(&target)
+                .output()
+                .unwrap();
+            assert!(
+                status.status.success(),
+                "junction creation failed: {:?}",
+                status
+            );
         }
-        let result = storage_totals(&[("data", vec![root.join("data"), root.join("alias")]), ("audio", vec![root.join("audio")])]);
+        let result = storage_totals(&[
+            ("data", vec![root.join("data"), root.join("alias")]),
+            ("audio", vec![root.join("audio")]),
+        ]);
         // Remove junction entries only, never recursively walk the cycle during cleanup.
         std::fs::remove_dir(root.join("data").join("loop")).unwrap();
         std::fs::remove_dir(root.join("alias")).unwrap();
@@ -1628,23 +1892,42 @@ mod tests {
     #[test]
     fn storage_includes_managed_runtime_shared_models_and_audio() {
         let root = crate::testutil::scratch("storage-scope");
-        for (path, bytes) in [("User_Data/runtimes/cpu/python.exe", 7),
-            ("assets/hubert/base.pt", 11), ("User_Data/audio/media/a.wav", 13),
-            ("User_Data/sts/output/b.wav", 17), ("User_Data/tts/read/c.wav", 19),
-            ("User_Data/misc/config.json", 23)] {
+        for (path, bytes) in [
+            ("User_Data/runtimes/cpu/python.exe", 7),
+            ("assets/hubert/base.pt", 11),
+            ("User_Data/audio/media/a.wav", 13),
+            ("User_Data/sts/output/b.wav", 17),
+            ("User_Data/tts/read/c.wav", 19),
+            ("User_Data/misc/config.json", 23),
+        ] {
             let target = root.join(path);
             std::fs::create_dir_all(target.parent().unwrap()).unwrap();
             std::fs::write(target, vec![0; bytes]).unwrap();
         }
         let result = storage_usage(&root);
-        let bytes = |name| result["items"].as_array().unwrap().iter()
-            .find(|v| v["name"] == name).unwrap()["bytes"].as_u64().unwrap();
+        let bytes = |name| {
+            result["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|v| v["name"] == name)
+                .unwrap()["bytes"]
+                .as_u64()
+                .unwrap()
+        };
         assert_eq!(bytes("runtime"), 7);
         assert_eq!(bytes("shared_models"), 11);
         assert_eq!(bytes("audio"), 49);
         assert!(bytes("other") >= 23);
-        assert_eq!(result["total_bytes"].as_u64().unwrap(), result["items"].as_array().unwrap().iter()
-            .map(|v| v["bytes"].as_u64().unwrap()).sum::<u64>());
+        assert_eq!(
+            result["total_bytes"].as_u64().unwrap(),
+            result["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v["bytes"].as_u64().unwrap())
+                .sum::<u64>()
+        );
     }
 
     #[test]
@@ -1654,7 +1937,13 @@ mod tests {
         std::fs::write(root.join("app.exe"), b"app").unwrap();
         std::fs::write(root.join("out.wav"), b"wave").unwrap();
         let mut outputs = Vec::new();
-        add_storage_output(&root, &root.join("User_Data"), &mut outputs, root.clone(), &["wav"]);
+        add_storage_output(
+            &root,
+            &root.join("User_Data"),
+            &mut outputs,
+            root.clone(),
+            &["wav"],
+        );
         assert_eq!(storage_totals(&[("audio", outputs)]), vec![4]);
     }
 
@@ -1671,8 +1960,17 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
 
         let text = summary_text(&root);
-        assert!(text.contains(crate::update::APP_VERSION), "少了版本号：{text}");
-        for key in ["s.sumSystem", "s.sumGpu", "s.sumBackend", "s.sumMainGpu", "s.sumAudio"] {
+        assert!(
+            text.contains(crate::update::APP_VERSION),
+            "少了版本号：{text}"
+        );
+        for key in [
+            "s.sumSystem",
+            "s.sumGpu",
+            "s.sumBackend",
+            "s.sumMainGpu",
+            "s.sumAudio",
+        ] {
             let label = crate::i18n::t(key);
             assert!(text.contains(&label), "少了「{label}」：{text}");
         }
@@ -1681,7 +1979,10 @@ mod tests {
         // main_gpu 没设时是「自动」，不是 -1 —— 用户看不懂 -1。
         assert!(text.contains(&crate::i18n::t("s.sumAuto")));
 
-        if let Some(home) = std::env::var("HOME").ok().or_else(|| std::env::var("USERPROFILE").ok()) {
+        if let Some(home) = std::env::var("HOME")
+            .ok()
+            .or_else(|| std::env::var("USERPROFILE").ok())
+        {
             let home = home.trim_end_matches(['/', '\\']);
             if home.len() >= 4 {
                 assert!(!text.contains(home), "用户目录漏出去了：{text}");
@@ -1716,21 +2017,33 @@ mod tests {
             qq: "12345".into(),
             description: "无法使用".into(),
             shots: vec![
-                Shot { ext: "png".into(), data: "QUJD".into() },
-                Shot { ext: "jpg".into(), data: "QUJD".into() },
+                Shot {
+                    ext: "png".into(),
+                    data: "QUJD".into(),
+                },
+                Shot {
+                    ext: "jpg".into(),
+                    data: "QUJD".into(),
+                },
             ],
         };
         let v = r.sanitized();
         assert_eq!(v["shots"].as_u64(), Some(2));
         let text = serde_json::to_string(&v).unwrap();
-        assert!(!text.contains("QUJD"), "base64 不该出现在 report.json 里：{text}");
+        assert!(
+            !text.contains("QUJD"),
+            "base64 不该出现在 report.json 里：{text}"
+        );
     }
 
     /// 只填了图、三个字段都空着，也得出包 —— 那张图本身就是全部信息。
     #[test]
     fn a_report_with_only_a_screenshot_is_not_empty() {
         let r = UserReport {
-            shots: vec![Shot { ext: "png".into(), data: "QUJD".into() }],
+            shots: vec![Shot {
+                ext: "png".into(),
+                data: "QUJD".into(),
+            }],
             ..Default::default()
         };
         assert!(!r.is_empty());
@@ -1842,8 +2155,16 @@ mod tests {
     fn an_untouched_form_counts_as_empty() {
         // 三个都没填就不写 report.json，别在包里塞一个全空的文件。
         assert!(UserReport::default().is_empty());
-        assert!(UserReport { qq: "   ".into(), ..Default::default() }.is_empty());
-        assert!(!UserReport { qq: "42".into(), ..Default::default() }.is_empty());
+        assert!(UserReport {
+            qq: "   ".into(),
+            ..Default::default()
+        }
+        .is_empty());
+        assert!(!UserReport {
+            qq: "42".into(),
+            ..Default::default()
+        }
+        .is_empty());
     }
 
     #[test]
@@ -1855,7 +2176,12 @@ mod tests {
             .collect();
         assert_eq!(
             combos,
-            vec!["CmdOrCtrl+F2", "CmdOrCtrl+F3", "CmdOrCtrl+F5", "CmdOrCtrl+F6"]
+            vec![
+                "CmdOrCtrl+F2",
+                "CmdOrCtrl+F3",
+                "CmdOrCtrl+F5",
+                "CmdOrCtrl+F6"
+            ]
         );
         let actions: Vec<&str> = legacy_hotkeys()
             .iter()
@@ -1895,7 +2221,10 @@ mod tests {
     /// 配置里是垃圾值时必须退回默认，而不是注册一个乱七八糟的组合。
     #[test]
     fn bad_config_falls_back_to_default() {
-        assert_eq!(combo_for(None, "hotkey_toggle_vc", "CmdOrCtrl+F2"), Some("CmdOrCtrl+F2".into()));
+        assert_eq!(
+            combo_for(None, "hotkey_toggle_vc", "CmdOrCtrl+F2"),
+            Some("CmdOrCtrl+F2".into())
+        );
         assert_eq!(parsed_combo(Some(""), "CmdOrCtrl+F2"), None);
     }
 

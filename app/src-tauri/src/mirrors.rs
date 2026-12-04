@@ -95,7 +95,10 @@ fn valid_host_port(host: &str) -> bool {
 /// 清单里的 `download_mirrors`。读的是已经落地的那份（缓存优先，其次随包），
 /// **不发网络请求** —— 这个函数在每次下载前都会调，不能自己先去下一个清单。
 fn catalog_mirrors(root: &Path) -> Value {
-    for p in [crate::store::cache_catalog_path(root), crate::store::bundled_catalog_path(root)] {
+    for p in [
+        crate::store::cache_catalog_path(root),
+        crate::store::bundled_catalog_path(root),
+    ] {
         if !p.is_file() {
             continue;
         }
@@ -239,12 +242,17 @@ mod tests {
         assert!(!is_valid_endpoint("https://例子.cn"));
         assert!(!is_valid_endpoint("https://localhost"));
         assert!(!is_valid_endpoint("https://"));
-        assert!(!is_valid_endpoint(&format!("https://{}.com", "a".repeat(200))));
+        assert!(!is_valid_endpoint(&format!(
+            "https://{}.com",
+            "a".repeat(200)
+        )));
     }
 
     #[test]
     fn base_validation_allows_a_path_but_not_traversal() {
-        assert!(is_valid_base("https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"));
+        assert!(is_valid_base(
+            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"
+        ));
         assert!(is_valid_base("https://cnb.cool/a/b/"));
         assert!(!is_valid_base("https://cnb.cool/a/../../b"));
         assert!(!is_valid_base("http://cnb.cool/a"));
@@ -287,7 +295,10 @@ mod tests {
         let root = &scratch("userfirst");
         let mut patch = serde_json::Map::new();
         patch.insert("hf_endpoint".into(), json!("https://mine.mirror.cn"));
-        patch.insert("hf_endpoint_last_good".into(), json!("https://last.mirror.cn"));
+        patch.insert(
+            "hf_endpoint_last_good".into(),
+            json!("https://last.mirror.cn"),
+        );
         config::update(root, patch).unwrap();
         let list = hf_endpoints(root);
         assert_eq!(list[0], "https://mine.mirror.cn");
@@ -299,13 +310,20 @@ mod tests {
         let root = &scratch("note");
         note_success(root, "https://hf-mirror.com/org/repo/resolve/main/a.zip");
         assert_eq!(
-            config::read(root).get("hf_endpoint_last_good").and_then(|v| v.as_str()),
+            config::read(root)
+                .get("hf_endpoint_last_good")
+                .and_then(|v| v.as_str()),
             Some("https://hf-mirror.com")
         );
         // CNB 不是可互换的端点，不该覆盖掉刚记下的那个
-        note_success(root, "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/lfs/abc");
+        note_success(
+            root,
+            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/lfs/abc",
+        );
         assert_eq!(
-            config::read(root).get("hf_endpoint_last_good").and_then(|v| v.as_str()),
+            config::read(root)
+                .get("hf_endpoint_last_good")
+                .and_then(|v| v.as_str()),
             Some("https://hf-mirror.com")
         );
     }

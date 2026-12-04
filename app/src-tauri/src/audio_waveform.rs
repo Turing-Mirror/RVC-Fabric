@@ -252,34 +252,35 @@ pub async fn audio_waveform_get(
     request_id: String,
 ) -> Result<Waveform, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
-    if request_id.is_empty()
-        || request_id.len() > 80
-        || !request_id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    {
-        return Err("audio_waveform_request_invalid".into());
-    }
-    let root = crate::root_clone(&state)?;
-    let job = Arc::new(Job::default());
-    {
-        let mut jobs = JOBS.lock().unwrap_or_else(|e| e.into_inner());
-        if jobs.contains_key(&request_id) {
-            return Err("audio_waveform_request_busy".into());
+        if request_id.is_empty()
+            || request_id.len() > 80
+            || !request_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return Err("audio_waveform_request_invalid".into());
         }
-        if jobs.len() >= MAX_WAVEFORM_JOBS {
-            return Err("audio_waveform_busy".into());
+        let root = crate::root_clone(&state)?;
+        let job = Arc::new(Job::default());
+        {
+            let mut jobs = JOBS.lock().unwrap_or_else(|e| e.into_inner());
+            if jobs.contains_key(&request_id) {
+                return Err("audio_waveform_request_busy".into());
+            }
+            if jobs.len() >= MAX_WAVEFORM_JOBS {
+                return Err("audio_waveform_busy".into());
+            }
+            jobs.insert(request_id.clone(), job.clone());
         }
-        jobs.insert(request_id.clone(), job.clone());
+        let result =
+            tauri::async_runtime::spawn_blocking(move || extract(&root, Path::new(&input), &job))
+                .await;
+        JOBS.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&request_id);
+        result.map_err(|e| e.to_string())?
     }
-    let result =
-        tauri::async_runtime::spawn_blocking(move || extract(&root, Path::new(&input), &job)).await;
-    JOBS.lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&request_id);
-    result.map_err(|e| e.to_string())?
-
-    }.await;
+    .await;
     result.map_err(|error| crate::diagnostics::command_error("audio_waveform_get", error))
 }
 

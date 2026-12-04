@@ -202,14 +202,13 @@ impl StsLog {
         } else if phase == "skip" {
             self.skipped += 1;
         }
-        let line = format!(
-            "progress {phase} file={file} step={step} {done}/{total} {pct}% {msg}"
-        );
+        let line = format!("progress {phase} file={file} step={step} {done}/{total} {pct}% {msg}");
         match phase {
             "start" | "skip" | "done" | "error" | "cancelled" => self.trace.note(&line),
             _ => {
                 // 同一文件同一 step 的百分比节流；换文件 / 换步骤立刻写。
-                self.trace.progress(&format!("{phase}:{current}:{step}"), &line);
+                self.trace
+                    .progress(&format!("{phase}:{current}:{step}"), &line);
             }
         }
     }
@@ -826,8 +825,7 @@ pub fn rename_input_file(
     if std::fs::symlink_metadata(&target).is_ok() {
         return Err(crate::i18n::t("s.stsRenameExists"));
     }
-    std::fs::rename(file, &target)
-        .map_err(|e| crate::i18n::te("s.stsRenameFail", &e))?;
+    std::fs::rename(file, &target).map_err(|e| crate::i18n::te("s.stsRenameFail", &e))?;
     Ok(target.to_string_lossy().into_owned())
 }
 
@@ -916,7 +914,10 @@ pub fn record_with(
                 &log,
                 &format!(
                     "=== outcome ({}) ===\nfile: {} ({} bytes)\nsec: {}\ncancelled: {}",
-                    if v.get("cancelled").and_then(|x| x.as_bool()).unwrap_or(false) {
+                    if v.get("cancelled")
+                        .and_then(|x| x.as_bool())
+                        .unwrap_or(false)
+                    {
                         "cancelled"
                     } else {
                         "ok"
@@ -924,13 +925,18 @@ pub fn record_with(
                     file,
                     crate::logging::file_len(Path::new(file)),
                     v.get("sec").and_then(|x| x.as_f64()).unwrap_or(0.0),
-                    v.get("cancelled").and_then(|x| x.as_bool()).unwrap_or(false),
+                    v.get("cancelled")
+                        .and_then(|x| x.as_bool())
+                        .unwrap_or(false),
                 ),
             );
             crate::logging::finish_run(
                 &log,
                 true,
-                if v.get("cancelled").and_then(|x| x.as_bool()).unwrap_or(false) {
+                if v.get("cancelled")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false)
+                {
                     "cancelled"
                 } else {
                     "ok"
@@ -961,7 +967,10 @@ fn emit_record(app: &AppHandle, phase: &str, db: Option<f64>, sec: Option<f64>, 
     if let Some(v) = sec {
         body["sec"] = json!(v);
     }
-    let _ = app.emit("sts-record", crate::diagnostics::event(body, fabric_diagnostics::Feature::Recording));
+    let _ = app.emit(
+        "sts-record",
+        crate::diagnostics::event(body, fabric_diagnostics::Feature::Recording),
+    );
 }
 
 fn record_inner(
@@ -1012,22 +1021,27 @@ fn record_inner(
         "stop_file": stop.to_string_lossy(),
         "max_sec": opts.max_sec,
     });
-    std::fs::write(&req, serde_json::to_string_pretty(&payload).unwrap_or_default())
-        .map_err(|e| crate::i18n::te("s.5ee0565f28", &e))?;
+    std::fs::write(
+        &req,
+        serde_json::to_string_pretty(&payload).unwrap_or_default(),
+    )
+    .map_err(|e| crate::i18n::te("s.5ee0565f28", &e))?;
 
     // pythonw：piped stdout 仍然能读，不会闪控制台。python.exe 即便加了
     // CREATE_NO_WINDOW，它再拉起来的 ffmpeg 仍会弹黑框。
     let py = paths::runtime_pythonw(root).ok_or(crate::i18n::t("s.47e57cab60"))?;
-    emit_record(app, "start", None, Some(0.0), &crate::i18n::t("s.stsRecordOpening"));
+    emit_record(
+        app,
+        "start",
+        None,
+        Some(0.0),
+        &crate::i18n::t("s.stsRecordOpening"),
+    );
 
     // stderr 必须落文件，不能 piped 后不读：管道满了子进程就卡在 write 上，
     // 再也不吐 stdout，这个循环于是永远等下去，连 stop 文件都读不到。
     // sounddevice / PortAudio 开设备时本来就爱往 stderr 写警告。
-    let errfile = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log)
-        .ok();
+    let errfile = OpenOptions::new().create(true).append(true).open(log).ok();
 
     let mut cmd = Command::new(&py);
     cmd.arg(script.as_os_str())
@@ -1082,7 +1096,11 @@ fn record_inner(
         match phase {
             "start" => {
                 let fallback = crate::i18n::t("s.stsRecording");
-                let text = if msg.is_empty() { fallback.as_str() } else { msg };
+                let text = if msg.is_empty() {
+                    fallback.as_str()
+                } else {
+                    msg
+                };
                 emit_record(app, "start", None, sec.or(Some(0.0)), text);
             }
             "level" => {
@@ -1096,7 +1114,12 @@ fn record_inner(
                     sec_out = s;
                 }
             }
-            "error" => fail = Some(crate::diagnostics::worker_error(fabric_diagnostics::Feature::Recording, &v)),
+            "error" => {
+                fail = Some(crate::diagnostics::worker_error(
+                    fabric_diagnostics::Feature::Recording,
+                    &v,
+                ))
+            }
             _ => {}
         }
     }
@@ -1436,7 +1459,11 @@ fn run_hot(
     payload.insert("pitch".into(), json!(pitch));
     payload.insert(
         "f0method".into(),
-        json!(if f0method.trim().is_empty() { "rmvpe" } else { f0method }),
+        json!(if f0method.trim().is_empty() {
+            "rmvpe"
+        } else {
+            f0method
+        }),
     );
     payload.insert("index_rate".into(), json!(index_rate.clamp(0.0, 1.0)));
     payload.insert("filter_radius".into(), json!(opts.filter_radius));
@@ -1449,8 +1476,8 @@ fn run_hot(
     if let Some(m) = manifest {
         payload.insert("manifest".into(), json!(m));
     }
-    let seq = crate::worker::send_command(root, "convert", payload)
-        .map_err(HotError::Unavailable)?;
+    let seq =
+        crate::worker::send_command(root, "convert", payload).map_err(HotError::Unavailable)?;
 
     let started = std::time::Instant::now();
     let mut last_change = std::time::Instant::now();
@@ -1465,7 +1492,9 @@ fn run_hot(
         }
         let v = crate::protocol::read_sts(root);
         let ts = v.get("ts").and_then(|x| x.as_f64()).unwrap_or(0.0);
-        if v["request_id"].as_u64().is_some_and(|id| id != seq) { continue; }
+        if v["request_id"].as_u64().is_some_and(|id| id != seq) {
+            continue;
+        }
         if ts > last_ts {
             last_ts = ts;
             last_change = std::time::Instant::now();
@@ -1540,8 +1569,7 @@ fn forward_sts_event(
                 .get("hot_unavailable")
                 .and_then(|x| x.as_bool())
                 .unwrap_or(false)
-                || v.get("message_code").and_then(|x| x.as_str())
-                    == Some("sts.hot_unavailable");
+                || v.get("message_code").and_then(|x| x.as_str()) == Some("sts.hot_unavailable");
             if hot_unavailable {
                 return Some(Err(HotError::Unavailable(if msg.is_empty() {
                     "no resident model".to_string()
@@ -1550,13 +1578,11 @@ fn forward_sts_event(
                 })));
             }
             return Some(Err(HotError::Failed(crate::diagnostics::worker_error(
-                fabric_diagnostics::Feature::VoiceChange, v))));
+                fabric_diagnostics::Feature::VoiceChange,
+                v,
+            ))));
         }
-        "cancelled" => {
-            return Some(Err(HotError::Failed(
-                crate::i18n::t("s.a5ffdc95ee").into(),
-            )))
-        }
+        "cancelled" => return Some(Err(HotError::Failed(crate::i18n::t("s.a5ffdc95ee").into()))),
         "done" => {
             let files: Vec<String> = v
                 .get("files")
@@ -1570,7 +1596,16 @@ fn forward_sts_event(
             let skipped: Vec<Value> = v
                 .get("skipped")
                 .and_then(|x| x.as_array())
-                .map(|a| a.iter().map(|item| crate::diagnostics::failed_item(item.clone(), fabric_diagnostics::Feature::VoiceChange)).collect())
+                .map(|a| {
+                    a.iter()
+                        .map(|item| {
+                            crate::diagnostics::failed_item(
+                                item.clone(),
+                                fabric_diagnostics::Feature::VoiceChange,
+                            )
+                        })
+                        .collect()
+                })
                 .unwrap_or_default();
             emit_full(
                 app,
@@ -1594,11 +1629,24 @@ fn forward_sts_event(
             })));
         }
         "skip" => {
-            let item = crate::diagnostics::worker_error(fabric_diagnostics::Feature::VoiceChange, v);
+            let item =
+                crate::diagnostics::worker_error(fabric_diagnostics::Feature::VoiceChange, v);
             let reason = item.as_str();
             emit_full_ex(
-                app, "skip", done, total, msg, pct, step, current, ok_n, skip_n, file,
-                Some(reason), path, Some(tag),
+                app,
+                "skip",
+                done,
+                total,
+                msg,
+                pct,
+                step,
+                current,
+                ok_n,
+                skip_n,
+                file,
+                Some(reason),
+                path,
+                Some(tag),
             );
         }
         _ => {
@@ -1694,19 +1742,10 @@ pub fn run(
     let log_slice = crate::diagnostics::LogSlice::start(&log_path);
     let mut job = StsLog::new(log_path.clone());
     let result = run_inner(
-        app,
-        root,
-        input,
-        output,
-        pitch,
-        f0method,
-        index_rate,
-        model_path,
-        index_path,
-        &opts,
-        &manifest,
-        &mut job,
-    ).map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::VoiceChange, raw));
+        app, root, input, output, pitch, f0method, index_rate, model_path, index_path, &opts,
+        &manifest, &mut job,
+    )
+    .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::VoiceChange, raw));
     match &result {
         Ok(v) => {
             if let Some(arr) = v.get("files").and_then(|x| x.as_array()) {
@@ -1782,10 +1821,7 @@ fn run_inner(
     if !script.is_file() {
         return Err(crate::i18n::te("s.bc197d22e5", &(script.display())));
     }
-    let has_manifest = manifest
-        .as_ref()
-        .map(|m| !m.is_empty())
-        .unwrap_or(false);
+    let has_manifest = manifest.as_ref().map(|m| !m.is_empty()).unwrap_or(false);
     if input.trim().is_empty() && !has_manifest {
         return Err(crate::i18n::t("s.e9c01e81cb").into());
     }
@@ -1810,12 +1846,20 @@ fn run_inner(
         // 界面上也要说走了哪条路。用户对同一段音频两次转换耗时差二十秒毫无头绪，
         // 只会得出「这软件时快时慢」——而这条信息本来就在，只是以前只进日志。
         emit_full(
-            app, "run", 0, 1, &crate::i18n::t("s.stsRouteHot"),
-            Some(0), Some("route"), Some(0), Some(0), Some(0), None,
+            app,
+            "run",
+            0,
+            1,
+            &crate::i18n::t("s.stsRouteHot"),
+            Some(0),
+            Some("route"),
+            Some(0),
+            Some(0),
+            Some(0),
+            None,
         );
         match run_hot(
-            app, root, input, &out, pitch, f0method, index_rate, &pth, &index, opts,
-            manifest, job,
+            app, root, input, &out, pitch, f0method, index_rate, &pth, &index, opts, manifest, job,
         ) {
             Ok(v) => {
                 let stats = crate::paths::clean_temps(root);
@@ -1854,23 +1898,33 @@ fn run_inner(
         "f0_file": opts.f0_file,
         "manifest": manifest,
     });
-    std::fs::write(&req, serde_json::to_string_pretty(&payload).unwrap_or_default())
-        .map_err(|e| crate::i18n::te("s.5ee0565f28", &(e)))?;
+    std::fs::write(
+        &req,
+        serde_json::to_string_pretty(&payload).unwrap_or_default(),
+    )
+    .map_err(|e| crate::i18n::te("s.5ee0565f28", &(e)))?;
 
     // 先把请求递给还活着的那个进程；递不进去（管道断了 = 它其实已经不行了）
     // 就当没有，老老实实起一个新的。路线文案要等这一步有结果了才发。
     let mut sess = take_resident(root);
-    let mut request_log = sess.as_ref().map(|r| crate::diagnostics::LogSlice::start(&r.stderr_path));
+    let mut request_log = sess
+        .as_ref()
+        .map(|r| crate::diagnostics::LogSlice::start(&r.stderr_path));
     if let Some(r) = sess.as_mut() {
         use std::io::Write;
         let line = format!("{}\n", req.display());
         let ok = r
             .stdin
             .as_mut()
-            .map(|w| w.write_all(line.as_bytes()).and_then(|()| w.flush()).is_ok())
+            .map(|w| {
+                w.write_all(line.as_bytes())
+                    .and_then(|()| w.flush())
+                    .is_ok()
+            })
             .unwrap_or(false);
         if !ok {
-            job.trace.note("resident stdin closed; starting a new python");
+            job.trace
+                .note("resident stdin closed; starting a new python");
             if let Some(dead) = sess.take() {
                 stop_resident(dead);
             }
@@ -1887,8 +1941,17 @@ fn run_inner(
         "run",
         0,
         1,
-        &crate::i18n::t(if reused { "s.stsRouteWarm" } else { "s.stsRouteCold" }),
-        Some(0), Some("route"), Some(0), Some(0), Some(0), None,
+        &crate::i18n::t(if reused {
+            "s.stsRouteWarm"
+        } else {
+            "s.stsRouteCold"
+        }),
+        Some(0),
+        Some("route"),
+        Some(0),
+        Some(0),
+        Some(0),
+        None,
     );
 
     let mut sess = match sess {
@@ -2033,7 +2096,11 @@ fn run_inner(
                 );
             }
             "run" => {
-                total = v.get("total").and_then(|x| x.as_u64()).unwrap_or(total).max(1);
+                total = v
+                    .get("total")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(total)
+                    .max(1);
                 let done = v.get("done").and_then(|x| x.as_u64()).unwrap_or(0);
                 let fallback = crate::i18n::t("s.090840132b");
                 emit_full(
@@ -2053,10 +2120,15 @@ fn run_inner(
             // 单个文件被跳过。照样往界面上推，用户当场就能看到是哪个坏了，
             // 不用等整批跑完再翻日志。
             "skip" => {
-                total = v.get("total").and_then(|x| x.as_u64()).unwrap_or(total).max(1);
+                total = v
+                    .get("total")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(total)
+                    .max(1);
                 let done = v.get("done").and_then(|x| x.as_u64()).unwrap_or(0);
                 // 优先用 worker 的 reason 字段，避免列表里叠成「name — 跳过 name：…」。
-                let item = crate::diagnostics::worker_error(fabric_diagnostics::Feature::VoiceChange, &v);
+                let item =
+                    crate::diagnostics::worker_error(fabric_diagnostics::Feature::VoiceChange, &v);
                 let reason = item.as_str();
                 if let Some(fname) = file {
                     // file 与终端 skipped 清单同形（全路径），name 只留文件名；
@@ -2094,7 +2166,15 @@ fn run_inner(
                 }
                 if let Some(arr) = v.get("skipped").and_then(|x| x.as_array()) {
                     // 终态清单为准；过程中 skip 事件可能已塞过。
-                    skipped = arr.iter().map(|item| crate::diagnostics::failed_item(item.clone(), fabric_diagnostics::Feature::VoiceChange)).collect();
+                    skipped = arr
+                        .iter()
+                        .map(|item| {
+                            crate::diagnostics::failed_item(
+                                item.clone(),
+                                fabric_diagnostics::Feature::VoiceChange,
+                            )
+                        })
+                        .collect();
                 }
                 if let Some(arr) = v.get("results").and_then(Value::as_array) {
                     results = arr.clone();
@@ -2104,7 +2184,10 @@ fn run_inner(
                 // 收尾那条 done 在 child.wait() 和错误判定之后发。
             }
             "error" => {
-                fail = Some(crate::diagnostics::worker_error(fabric_diagnostics::Feature::VoiceChange, &v));
+                fail = Some(crate::diagnostics::worker_error(
+                    fabric_diagnostics::Feature::VoiceChange,
+                    &v,
+                ));
                 // The outer run emits the final diagnostic after stderr is collected.
             }
             // 常驻进程说「这批收尾了、我还活着」。done / error 都在它前面，
@@ -2123,7 +2206,10 @@ fn run_inner(
         if let Some(slice) = request_log.as_ref() {
             match slice.text() {
                 Ok(text) => crate::logging::append_file(&job.trace.path, &text),
-                Err(error) => crate::logging::append_file(&job.trace.path, &format!("stderr unavailable: {error}")),
+                Err(error) => crate::logging::append_file(
+                    &job.trace.path,
+                    &format!("stderr unavailable: {error}"),
+                ),
             }
         }
     }
@@ -2146,12 +2232,14 @@ fn run_inner(
     }
     if let Some(st) = exit {
         if !st.success() {
-            job.trace.note(&format!("process exit code {}", st.code().unwrap_or(-1)));
+            job.trace
+                .note(&format!("process exit code {}", st.code().unwrap_or(-1)));
             return Err(crate::i18n::te("s.0d8ec50de8", &st.code().unwrap_or(-1)));
         }
         // 退出码 0 却没有 idle：装的是不认 --resident 的旧 worker（壳升级了、
         // 引擎负载还没升）。它已经把这批正常跑完了，照旧当成功。
-        job.trace.note("python exited without an idle line (older worker?)");
+        job.trace
+            .note("python exited without an idle line (older worker?)");
     }
     if !sts_run_clean_success(&files, &skipped) {
         job.trace.note(&format!(
@@ -2245,7 +2333,10 @@ mod tests {
         let body = fs::read_to_string(&p).unwrap();
         assert!(body.contains("progress start"), "{body}");
         assert!(body.contains("a.wav"), "{body}");
-        assert!(!body.contains("20%"), "pct tick should be throttled: {body}");
+        assert!(
+            !body.contains("20%"),
+            "pct tick should be throttled: {body}"
+        );
         assert!(body.contains("progress skip"), "{body}");
         let _ = fs::remove_dir_all(&td);
     }
@@ -2340,7 +2431,10 @@ mod tests {
         drop(g);
 
         assert!(!t.join().unwrap(), "A 的迟到取消打不到已换名的单子");
-        assert!(!cancel_flag().load(Ordering::SeqCst), "B 的取消旗不能被 A 置起");
+        assert!(
+            !cancel_flag().load(Ordering::SeqCst),
+            "B 的取消旗不能被 A 置起"
+        );
         RUN.lock().unwrap_or_else(|e| e.into_inner()).owner = None;
     }
 
@@ -2502,7 +2596,9 @@ mod tests {
         let txt = dir.join("note.txt");
         fs::write(&txt, b"3").unwrap();
 
-        assert!(delete_input_file(&root, &dir.to_string_lossy(), &outside.to_string_lossy()).is_err());
+        assert!(
+            delete_input_file(&root, &dir.to_string_lossy(), &outside.to_string_lossy()).is_err()
+        );
         assert!(delete_input_file(&root, &dir.to_string_lossy(), &txt.to_string_lossy()).is_err());
         assert!(delete_input_file(&root, &dir.to_string_lossy(), &wav.to_string_lossy()).is_ok());
         assert!(!wav.exists());
@@ -2519,11 +2615,22 @@ mod tests {
         fs::write(&wav, b"1").unwrap();
         let outside = root.join("outside.wav");
         fs::write(&outside, b"2").unwrap();
-        let renamed = rename_input_file(&root, &dir.to_string_lossy(), &wav.to_string_lossy(), "new").unwrap();
-        assert_eq!(Path::new(&renamed).file_name().unwrap().to_string_lossy(), "new.wav");
+        let renamed =
+            rename_input_file(&root, &dir.to_string_lossy(), &wav.to_string_lossy(), "new")
+                .unwrap();
+        assert_eq!(
+            Path::new(&renamed).file_name().unwrap().to_string_lossy(),
+            "new.wav"
+        );
         assert!(!wav.exists());
         assert!(Path::new(&renamed).exists());
-        assert!(rename_input_file(&root, &dir.to_string_lossy(), &outside.to_string_lossy(), "x").is_err());
+        assert!(rename_input_file(
+            &root,
+            &dir.to_string_lossy(),
+            &outside.to_string_lossy(),
+            "x"
+        )
+        .is_err());
         fs::write(dir.join("taken.wav"), b"3").unwrap();
         assert!(rename_input_file(&root, &dir.to_string_lossy(), &renamed, "taken.wav").is_err());
         let _ = fs::remove_dir_all(&root);
@@ -2573,8 +2680,14 @@ mod tests {
         let root = tmp_root();
         let out = norm_dir(&out_dir(&root));
         let input = norm_dir(&default_input_dir(&root));
-        assert!(!input.starts_with(&format!("{out}\\")), "{input} is inside {out}");
-        assert!(!out.starts_with(&format!("{input}\\")), "{out} is inside {input}");
+        assert!(
+            !input.starts_with(&format!("{out}\\")),
+            "{input} is inside {out}"
+        );
+        assert!(
+            !out.starts_with(&format!("{input}\\")),
+            "{out} is inside {input}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 }

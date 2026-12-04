@@ -134,6 +134,92 @@ async fn cancelable_request<T, E>(
         result = request => result.map_err(|_| ApiError::new(code, message)),
     }
 }
+/// The URL of an HTTP GET request read from the loopback callback connection.
+async fn read_request_url(connection: &mut tokio::net::TcpStream) -> Option<reqwest::Url> {
+    let mut bytes = vec![0u8; 8192];
+    let Ok(Ok(count)) = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        connection.read(&mut bytes),
+    )
+    .await
+    else {
+        return None;
+    };
+    let line = String::from_utf8_lossy(&bytes[..count]);
+    let request = line.lines().next().unwrap_or("");
+    let target = request.strip_prefix("GET ")?.split(' ').next()?;
+    reqwest::Url::parse(&format!("http://127.0.0.1{target}")).ok()
+}
+
+/// Waits up to five minutes for the browser to return to the loopback redirect with a code.
+/// Requests with the wrong path or state are answered and ignored.
+async fn wait_for_callback(
+    listener: &tokio::net::TcpListener,
+    state: &CsrfToken,
+    issuer: &str,
+) -> Result<(String, tokio::net::TcpStream), ApiError> {
+    let started = std::time::Instant::now();
+    loop {
+        if CANCEL.load(Ordering::Acquire) {
+            return Err(ApiError::canceled());
+        }
+        if started.elapsed() > std::time::Duration::from_secs(300) {
+            return Err(ApiError::new(
+                "login_timeout",
+                "Sign-in timed out. Try again.",
+            ));
+        }
+        let incoming =
+            tokio::time::timeout(std::time::Duration::from_millis(250), listener.accept()).await;
+        let Ok(Ok((mut connection, peer))) = incoming else {
+            continue;
+        };
+        if !peer.ip().is_loopback() {
+            continue;
+        }
+        let Some(url) = read_request_url(&mut connection).await else {
+            continue;
+        };
+        if url.path() != "/callback" {
+            let _ = connection
+                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+                .await;
+            continue;
+        }
+        let params = url
+            .query_pairs()
+            .collect::<std::collections::HashMap<_, _>>();
+        if params
+            .get("state")
+            .is_none_or(|value| CsrfToken::new(value.to_string()) != *state)
+        {
+            let _ = connection
+                .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
+                .await;
+            continue;
+        }
+        if params
+            .get("iss")
+            .is_some_and(|value| value.as_ref() != issuer)
+        {
+            return Err(ApiError::new(
+                "issuer_mismatch",
+                "Could not verify the sign-in provider.",
+            ));
+        }
+        if params.contains_key("error") {
+            let _ = connection
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+                .await;
+            return Err(ApiError::new("login_declined", "Sign-in canceled."));
+        }
+        let Some(code) = params.get("code").map(|s| s.to_string()) else {
+            continue;
+        };
+        return Ok((code, connection));
+    }
+}
+
 async fn sign_in(app: tauri::AppHandle) -> ApiResult {
     if BUSY.swap(true, Ordering::AcqRel) {
         return Err(ApiError::new(
@@ -184,83 +270,7 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
     app.opener()
         .open_url(authorize.as_str(), None::<&str>)
         .map_err(|_| ApiError::new("browser_failed", "Could not open your browser."))?;
-    let started = std::time::Instant::now();
-    let (code, mut connection) = loop {
-        if CANCEL.load(Ordering::Acquire) {
-            return Err(ApiError::canceled());
-        }
-        if started.elapsed() > std::time::Duration::from_secs(300) {
-            return Err(ApiError::new(
-                "login_timeout",
-                "Sign-in timed out. Try again.",
-            ));
-        }
-        let incoming =
-            tokio::time::timeout(std::time::Duration::from_millis(250), listener.accept()).await;
-        let Ok(Ok((mut connection, peer))) = incoming else {
-            continue;
-        };
-        if !peer.ip().is_loopback() {
-            continue;
-        }
-        let mut bytes = vec![0u8; 8192];
-        let Ok(Ok(count)) = tokio::time::timeout(
-            std::time::Duration::from_secs(3),
-            connection.read(&mut bytes),
-        )
-        .await
-        else {
-            continue;
-        };
-        let line = String::from_utf8_lossy(&bytes[..count]);
-        let request = line.lines().next().unwrap_or("");
-        let Some(target) = request
-            .strip_prefix("GET ")
-            .and_then(|s| s.split(' ').next())
-        else {
-            continue;
-        };
-        let Ok(url) = reqwest::Url::parse(&format!("http://127.0.0.1{target}")) else {
-            continue;
-        };
-        if url.path() != "/callback" {
-            let _ = connection
-                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
-                .await;
-            continue;
-        }
-        let params = url
-            .query_pairs()
-            .collect::<std::collections::HashMap<_, _>>();
-        if params
-            .get("state")
-            .is_none_or(|value| CsrfToken::new(value.to_string()) != state)
-        {
-            let _ = connection
-                .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
-                .await;
-            continue;
-        }
-        if params
-            .get("iss")
-            .is_some_and(|value| value.as_ref() != issuer)
-        {
-            return Err(ApiError::new(
-                "issuer_mismatch",
-                "Could not verify the sign-in provider.",
-            ));
-        }
-        if params.contains_key("error") {
-            let _ = connection
-                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
-                .await;
-            return Err(ApiError::new("login_declined", "Sign-in canceled."));
-        }
-        let Some(code) = params.get("code").map(|s| s.to_string()) else {
-            continue;
-        };
-        break (code, connection);
-    };
+    let (code, mut connection) = wait_for_callback(&listener, &state, &issuer).await?;
     let token_request = client
         .exchange_code(AuthorizationCode::new(code))
         .map_err(|_| ApiError::new("login_failed", "Could not complete sign-in."))?
@@ -311,7 +321,13 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         "Could not read your TRM Account profile.",
     )
     .await?;
-    let profile = json!({"id":info.subject().as_str(),"email":info.email().map(|s|s.as_str()),"emailVerified":info.email_verified(),"name":info.name().and_then(|n|n.get(None)).map(|s|s.as_str()).unwrap_or("TRM Account")});
+    let name = info.name().and_then(|n| n.get(None)).map(|s| s.as_str());
+    let profile = json!({
+        "id": info.subject().as_str(),
+        "email": info.email().map(|s| s.as_str()),
+        "emailVerified": info.email_verified(),
+        "name": name.unwrap_or("TRM Account"),
+    });
     let refresh = token
         .refresh_token()
         .ok_or_else(|| {
@@ -334,8 +350,16 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         })?;
         *cached = Some(Session::new(profile.clone(), &token));
     }
-    let html="<!doctype html><meta charset=utf-8><title>TRM Account</title><p>You are signed in. Return to RVC Fabric.</p>";
-    let response=format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{html}",html.len());
+    let html = "<!doctype html><meta charset=utf-8><title>TRM Account</title>\
+                <p>You are signed in. Return to RVC Fabric.</p>";
+    let response = format!(
+        "HTTP/1.1 200 OK\r\n\
+         Content-Type: text/html; charset=utf-8\r\n\
+         Content-Length: {}\r\n\
+         Cache-Control: no-store\r\n\
+         Connection: close\r\n\r\n{html}",
+        html.len()
+    );
     let _ = connection.write_all(response.as_bytes()).await;
     Ok(json!({"profile":profile,"offline":false}))
 }
@@ -480,76 +504,100 @@ pub struct AuthorProfileUpdate {
 }
 
 #[tauri::command]
-pub async fn community_account_author_profile(update: Option<AuthorProfileUpdate>) -> Result<Value, Value> {
+pub async fn community_account_author_profile(
+    update: Option<AuthorProfileUpdate>,
+) -> Result<Value, Value> {
     let result: ApiResult = async {
-    let endpoint = reqwest::Url::parse(&issuer()?)
-        .and_then(|url| url.join("/api/account/author-profile"))
-        .map_err(ApiError::invalid)?;
-    let http = http()?;
-    let token = access_token().await?;
-    let request = match update {
-        Some(link) => http
-            .put(endpoint)
-            .header(reqwest::header::CONTENT_TYPE, "application/json")
-            .body(serde_json::to_string(&link).map_err(ApiError::invalid)?),
-        None => http.get(endpoint),
-    };
-    let unavailable = || ApiError::new("unavailable", "Could not connect to TRM Account.");
-    let response = request.bearer_auth(token).send().await.map_err(|_| unavailable())?;
-    match response.status().as_u16() {
-        200 => {
-            let body = response.text().await.map_err(|_| unavailable())?;
-            serde_json::from_str(&body).map_err(|_| unavailable())
+        let endpoint = reqwest::Url::parse(&issuer()?)
+            .and_then(|url| url.join("/api/account/author-profile"))
+            .map_err(ApiError::invalid)?;
+        let http = http()?;
+        let token = access_token().await?;
+        let request = match update {
+            Some(link) => http
+                .put(endpoint)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(serde_json::to_string(&link).map_err(ApiError::invalid)?),
+            None => http.get(endpoint),
+        };
+        let unavailable = || ApiError::new("unavailable", "Could not connect to TRM Account.");
+        let response = request
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(|_| unavailable())?;
+        match response.status().as_u16() {
+            200 => {
+                let body = response.text().await.map_err(|_| unavailable())?;
+                serde_json::from_str(&body).map_err(|_| unavailable())
+            }
+            400 => Err(ApiError::new(
+                "invalid_author_link",
+                "Enter a public HTTPS link.",
+            )),
+            401 => Err(ApiError::new("unauthorized", "Sign in to TRM Account.")),
+            429 => Err(ApiError::new("rate_limited", "Please try again later.")),
+            _ => Err(unavailable()),
         }
-        400 => Err(ApiError::new("invalid_author_link", "Enter a public HTTPS link.")),
-        401 => Err(ApiError::new("unauthorized", "Sign in to TRM Account.")),
-        429 => Err(ApiError::new("rate_limited", "Please try again later.")),
-        _ => Err(unavailable()),
     }
-    }.await;
+    .await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_author_profile", error))
 }
 #[tauri::command]
 pub async fn community_account_status() -> Result<Value, Value> {
-    let result: ApiResult = async {
-    current().await.map(public_status)
-    }.await;
+    let result: ApiResult = async { current().await.map(public_status) }.await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_status", error))
 }
 #[tauri::command]
 pub async fn community_account_sign_in(app: tauri::AppHandle) -> Result<Value, Value> {
-    let result: ApiResult = async {
-    sign_in(app).await.map(public_status)
-    }.await;
+    let result: ApiResult = async { sign_in(app).await.map(public_status) }.await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_sign_in", error))
 }
 
 fn revoke_timeout() -> std::time::Duration {
-    let seconds = std::env::var("TRM_ACCOUNT_REVOKE_TIMEOUT_SECS").ok()
-        .and_then(|value| value.parse::<u64>().ok()).filter(|value| *value > 0).unwrap_or(5);
+    let seconds = std::env::var("TRM_ACCOUNT_REVOKE_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(5);
     std::time::Duration::from_secs(seconds)
 }
 
 async fn revoke_refresh(issuer: &str, refresh: &str) -> Result<(), String> {
     let base = reqwest::Url::parse(issuer).map_err(|_| "invalid account address".to_string())?;
     let endpoint = crate::community_catalog::endpoint(&base, &["oauth2", "revoke"]);
-    let response = http().map_err(|_| "HTTP client unavailable".to_string())?
+    let response = http()
+        .map_err(|_| "HTTP client unavailable".to_string())?
         .post(endpoint)
         .timeout(revoke_timeout())
-        .form(&[("token", refresh), ("token_type_hint", "refresh_token"), ("client_id", DESKTOP_CLIENT_ID)])
-        .send().await.map_err(|_| "network request failed".to_string())?;
-    if response.status().is_success() { Ok(()) }
-    else { Err(format!("HTTP {}", response.status().as_u16())) }
+        .form(&[
+            ("token", refresh),
+            ("token_type_hint", "refresh_token"),
+            ("client_id", DESKTOP_CLIENT_ID),
+        ])
+        .send()
+        .await
+        .map_err(|_| "network request failed".to_string())?;
+    if response.status().is_success() {
+        Ok(())
+    } else {
+        Err(format!("HTTP {}", response.status().as_u16()))
+    }
 }
 
 async fn sign_out_saved(
-    issuer: &str, saved: Option<Saved>, cached: &mut Option<Session>, remove: impl FnOnce() -> ApiResult<()>,
+    issuer: &str,
+    saved: Option<Saved>,
+    cached: &mut Option<Session>,
+    remove: impl FnOnce() -> ApiResult<()>,
 ) -> ApiResult {
     if let Some(saved) = saved {
         if !saved.refresh.is_empty() {
             if let Err(reason) = revoke_refresh(issuer, &saved.refresh).await {
                 // Never log request/response bodies, tokens or credential-store values.
-                crate::logging::shell_log!("Account token revocation failed ({reason}); completing local sign-out");
+                crate::logging::shell_log!(
+                    "Account token revocation failed ({reason}); completing local sign-out"
+                );
             }
         }
     }
@@ -561,24 +609,30 @@ async fn sign_out_saved(
 #[tauri::command]
 pub async fn community_account_sign_out() -> Result<Value, Value> {
     let result: ApiResult = async {
-    CANCEL.store(true, Ordering::Release);
-    let issuer = issuer()?;
-    let mut cached = cache().lock().await;
-    let saved = match load(&issuer) {
-        Ok(saved) => saved,
-        Err(_) => {
-            crate::logging::shell_log!("Could not read saved account for revocation; completing local sign-out");
-            None
-        }
-    };
-    sign_out_saved(&issuer, saved, &mut cached, || match entry(&issuer)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(_) => Err(ApiError::new(
-                "credential_store_unavailable",
-                "Could not remove the saved sign-in.",
-            )),
-    }).await
-    }.await;
+        CANCEL.store(true, Ordering::Release);
+        let issuer = issuer()?;
+        let mut cached = cache().lock().await;
+        let saved = match load(&issuer) {
+            Ok(saved) => saved,
+            Err(_) => {
+                crate::logging::shell_log!(
+                    "Could not read saved account for revocation; completing local sign-out"
+                );
+                None
+            }
+        };
+        sign_out_saved(&issuer, saved, &mut cached, || {
+            match entry(&issuer)?.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+                Err(_) => Err(ApiError::new(
+                    "credential_store_unavailable",
+                    "Could not remove the saved sign-in.",
+                )),
+            }
+        })
+        .await
+    }
+    .await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_sign_out", error))
 }
 #[cfg(test)]
@@ -621,28 +675,50 @@ mod sign_out_tests {
     use std::sync::Arc;
 
     fn saved(issuer: &str) -> Saved {
-        Saved { issuer: issuer.into(), refresh: "fixture+refresh&token=1".into(), profile: json!({"id":"fixture"}) }
+        Saved {
+            issuer: issuer.into(),
+            refresh: "fixture+refresh&token=1".into(),
+            profile: json!({"id":"fixture"}),
+        }
     }
     fn session() -> Option<Session> {
-        Some(Session { profile: json!({"id":"fixture"}), access: "fixture-access".into(),
-            expires: std::time::Instant::now(), checked: std::time::Instant::now() })
+        Some(Session {
+            profile: json!({"id":"fixture"}),
+            access: "fixture-access".into(),
+            expires: std::time::Instant::now(),
+            checked: std::time::Instant::now(),
+        })
     }
 
-    async fn server(status: reqwest::StatusCode, removed: Arc<AtomicBool>)
-        -> (String, tokio::sync::mpsc::UnboundedReceiver<HashMap<String, String>>, tokio::task::JoinHandle<()>) {
+    async fn server(
+        status: reqwest::StatusCode,
+        removed: Arc<AtomicBool>,
+    ) -> (
+        String,
+        tokio::sync::mpsc::UnboundedReceiver<HashMap<String, String>>,
+        tokio::task::JoinHandle<()>,
+    ) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let issuer = format!("http://{}/api/auth", listener.local_addr().unwrap());
         let (sent, received) = tokio::sync::mpsc::unbounded_channel();
-        let router = Router::new().route("/api/auth/oauth2/revoke", post(move |Form(fields): Form<HashMap<String, String>>| {
-            let removed = removed.clone();
-            let sent = sent.clone();
-            async move {
-                assert!(!removed.load(Ordering::Acquire), "credentials were deleted before revocation");
-                sent.send(fields).unwrap();
-                status
-            }
-        }));
-        let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap(); });
+        let router = Router::new().route(
+            "/api/auth/oauth2/revoke",
+            post(move |Form(fields): Form<HashMap<String, String>>| {
+                let removed = removed.clone();
+                let sent = sent.clone();
+                async move {
+                    assert!(
+                        !removed.load(Ordering::Acquire),
+                        "credentials were deleted before revocation"
+                    );
+                    sent.send(fields).unwrap();
+                    status
+                }
+            }),
+        );
+        let task = tokio::spawn(async move {
+            axum::serve(listener, router).await.unwrap();
+        });
         (issuer, received, task)
     }
 
@@ -654,11 +730,22 @@ mod sign_out_tests {
         let result = sign_out_saved(&issuer, Some(saved(&issuer)), &mut cached, || {
             removed.store(true, Ordering::Release);
             Ok(())
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         let fields = received.try_recv().unwrap();
-        assert_eq!(fields.get("token").map(String::as_str), Some("fixture+refresh&token=1"));
-        assert_eq!(fields.get("token_type_hint").map(String::as_str), Some("refresh_token"));
-        assert_eq!(fields.get("client_id").map(String::as_str), Some("tm-desktop-v1"));
+        assert_eq!(
+            fields.get("token").map(String::as_str),
+            Some("fixture+refresh&token=1")
+        );
+        assert_eq!(
+            fields.get("token_type_hint").map(String::as_str),
+            Some("refresh_token")
+        );
+        assert_eq!(
+            fields.get("client_id").map(String::as_str),
+            Some("tm-desktop-v1")
+        );
         assert_eq!(fields.len(), 3);
         assert!(removed.load(Ordering::Acquire));
         assert!(cached.is_none());
@@ -669,12 +756,15 @@ mod sign_out_tests {
     #[tokio::test]
     async fn server_failure_does_not_prevent_local_sign_out() {
         let removed = Arc::new(AtomicBool::new(false));
-        let (issuer, mut received, server) = server(reqwest::StatusCode::INTERNAL_SERVER_ERROR, removed.clone()).await;
+        let (issuer, mut received, server) =
+            server(reqwest::StatusCode::INTERNAL_SERVER_ERROR, removed.clone()).await;
         let mut cached = session();
         let result = sign_out_saved(&issuer, Some(saved(&issuer)), &mut cached, || {
             removed.store(true, Ordering::Release);
             Ok(())
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         assert!(received.try_recv().is_ok());
         assert!(removed.load(Ordering::Acquire));
         assert!(cached.is_none());
@@ -692,7 +782,9 @@ mod sign_out_tests {
         let result = sign_out_saved(&issuer, Some(saved(&issuer)), &mut cached, || {
             removed = true;
             Ok(())
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         assert!(removed);
         assert!(cached.is_none());
         assert_eq!(result["signedIn"], false);
@@ -705,7 +797,9 @@ mod sign_out_tests {
         let result = sign_out_saved("not an address", None, &mut cached, || {
             removed = true;
             Ok(())
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         assert!(removed);
         assert!(cached.is_none());
         assert_eq!(result["signedIn"], false);

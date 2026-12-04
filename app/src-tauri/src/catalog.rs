@@ -167,9 +167,17 @@ fn with_cache_bust(url: &str) -> String {
 
 /// 连接层的失败（断线、握手超时）多是一时抖动，同一地址再试一次；
 /// 服务器已经回了状态码或内容解析不了的，不再重试。
-pub(crate) fn get_json_retry(url: &str, timeout_secs: u64, no_cache: bool) -> Result<Value, String> {
+pub(crate) fn get_json_retry(
+    url: &str,
+    timeout_secs: u64,
+    no_cache: bool,
+) -> Result<Value, String> {
     let fetch = || {
-        let u = if no_cache { with_cache_bust(url) } else { url.to_string() };
+        let u = if no_cache {
+            with_cache_bust(url)
+        } else {
+            url.to_string()
+        };
         http_get_json_ex(&u, timeout_secs, no_cache)
     };
     match fetch() {
@@ -202,8 +210,7 @@ pub fn fetch_remote_catalog_cached(timeout_secs: u64) -> Result<Value, String> {
         }
     }
     let fresh = fetch_remote_catalog(timeout_secs)?;
-    *CATALOG_MEMO.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some((Instant::now(), fresh.clone()));
+    *CATALOG_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), fresh.clone()));
     Ok(fresh)
 }
 
@@ -233,7 +240,10 @@ pub(crate) fn download_urls(blob: &Value, fallback: Vec<String>) -> Vec<String> 
     match blob.get("urls").or_else(|| blob.get("url")) {
         Some(Value::String(url)) => urls.push(url.trim().to_string()),
         Some(Value::Array(values)) => urls.extend(
-            values.iter().filter_map(Value::as_str).map(|url| url.trim().to_string()),
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|url| url.trim().to_string()),
         ),
         _ => {}
     }
@@ -309,10 +319,7 @@ fn normalize_part(
         .trim()
         .to_string();
     let sha = normalize_hex_sha(part.get("sha256").and_then(|v| v.as_str()).unwrap_or(""));
-    let size = part
-        .get("size_bytes")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0);
+    let size = part.get("size_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
     let mut ch = part
         .get("channel")
         .and_then(|v| v.as_str())
@@ -518,7 +525,11 @@ mod tests {
             "sha256": sha.to_uppercase(), "urls": [format!(" {mirror} "), backup, release, mirror]
         }});
         assert_eq!(
-            file_download_urls(Some(&data), &sha, vec![lfs.clone(), release.into(), lfs.clone()]),
+            file_download_urls(
+                Some(&data),
+                &sha,
+                vec![lfs.clone(), release.into(), lfs.clone()]
+            ),
             vec![mirror.to_string(), backup.into(), release.into(), lfs]
         );
     }
@@ -541,7 +552,10 @@ mod tests {
             assert_eq!(file_download_urls(Some(&data), &sha, vec![]), vec![mirror]);
         }
         let legacy = serde_json::json!({"vcredist": {"sha256": sha, "url": mirror}});
-        assert_eq!(file_download_urls(Some(&legacy), &sha, vec![]), vec![mirror]);
+        assert_eq!(
+            file_download_urls(Some(&legacy), &sha, vec![]),
+            vec![mirror]
+        );
     }
 
     #[test]
@@ -556,11 +570,17 @@ mod tests {
             assert_eq!(file_download_urls(data, &sha, fallback.clone()), fallback);
         }
         let missing_urls = serde_json::json!({"engine_core": {"sha256": sha}});
-        assert_eq!(file_download_urls(Some(&missing_urls), &sha, fallback.clone()), fallback);
+        assert_eq!(
+            file_download_urls(Some(&missing_urls), &sha, fallback.clone()),
+            fallback
+        );
         let invalid_hash = serde_json::json!({"setup": {
             "sha256": "", "urls": ["https://example.invalid/no-hash.zip"]
         }});
-        assert_eq!(file_download_urls(Some(&invalid_hash), "", fallback.clone()), fallback);
+        assert_eq!(
+            file_download_urls(Some(&invalid_hash), "", fallback.clone()),
+            fallback
+        );
     }
 
     #[test]
@@ -573,7 +593,11 @@ mod tests {
             "urls": ["http://example.com/pack.zip", "file:///pack.zip", "", 42, mirror, format!(" {mirror} ")]
         }});
         assert_eq!(
-            file_download_urls(Some(&data), &sha, vec!["http://example.com/old.zip".into(), fallback.clone()]),
+            file_download_urls(
+                Some(&data),
+                &sha,
+                vec!["http://example.com/old.zip".into(), fallback.clone()]
+            ),
             vec![mirror.to_string(), fallback]
         );
     }
@@ -584,7 +608,11 @@ mod tests {
         let cdn = "https://cdn.modelscope.cn/runtime.tar";
         for channel in ["release", "lfs"] {
             let sha = "a".repeat(64);
-            let fallback = if channel == "lfs" { lfs_url(&sha) } else { release_url(DEFAULT_RELEASE_TAG, "runtime.tar") };
+            let fallback = if channel == "lfs" {
+                lfs_url(&sha)
+            } else {
+                release_url(DEFAULT_RELEASE_TAG, "runtime.tar")
+            };
             let data = serde_json::json!({"runtimes": {"nvidia": {
                 "channel": channel, "release_tag": DEFAULT_RELEASE_TAG,
                 "parts": [{"name": "runtime.tar", "sha256": sha, "size_bytes": 12,
@@ -595,16 +623,23 @@ mod tests {
             assert_eq!(part.sha256, sha);
             assert_eq!(part.size_bytes, 12);
             let mut missing_fallback = data.clone();
-            missing_fallback["runtimes"]["nvidia"]["parts"][0]["urls"] = serde_json::json!([mirror, cdn]);
+            missing_fallback["runtimes"]["nvidia"]["parts"][0]["urls"] =
+                serde_json::json!([mirror, cdn]);
             assert_eq!(parse_spec("nvidia", &missing_fallback).part.urls, part.urls);
         }
     }
 
     #[test]
     fn only_transport_failures_are_retried() {
-        assert!(is_transport_error("https://x/index.json: error sending request for url"));
-        assert!(!is_transport_error("https://x/index.json: HTTP 404 Not Found"));
-        assert!(!is_transport_error("JSON https://x/index.json: expected value"));
+        assert!(is_transport_error(
+            "https://x/index.json: error sending request for url"
+        ));
+        assert!(!is_transport_error(
+            "https://x/index.json: HTTP 404 Not Found"
+        ));
+        assert!(!is_transport_error(
+            "JSON https://x/index.json: expected value"
+        ));
     }
 
     #[test]

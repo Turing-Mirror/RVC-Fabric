@@ -109,6 +109,7 @@ impl Service {
             let _ = self.stop().await;
         }
     }
+    /// Follows control lease and paired-device changes until the service is dropped.
     pub(super) fn start_events(self: &Arc<Self>) {
         let mut leases = self.authority.leases.subscribe();
         let mut devices = lock(&self.inner).pairing.devices.subscribe();
@@ -116,48 +117,79 @@ impl Service {
         tauri::async_runtime::spawn(async move {
             loop {
                 tokio::select! {
-                    event=leases.recv()=>{
-                        let Some(s)=weak.upgrade() else {break};
+                    event = leases.recv() => {
+                        let Some(service) = weak.upgrade() else { break };
                         match event {
-                            Ok(event)=>{
-                                let previous=match event {
-                                    LeaseEvent::TakenOver{previous,..}|LeaseEvent::RevokedByLocal{previous}|
-                                    LeaseEvent::Expired{previous}|LeaseEvent::Released{previous}=>Some(previous),
-                                    LeaseEvent::Acquired{..}=>None
-                                };
-                                if let Some(previous)=previous {
-                                    let _=s.events.send(Outgoing::Reply(previous.holder.session_id.clone(),
-                                        json!({"jsonrpc":"2.0","method":"control.lost","params":{"lease":previous.lease.id,"generation":previous.lease.generation}})));
-                                }
-                                s.notify("control.changed",s.authority.snapshot(None));
-                                s.changed();
+                            Ok(event) => service.on_lease_event(event),
+                            Err(broadcast::error::RecvError::Lagged(_)) => {
+                                service.notify("control.changed", service.authority.snapshot(None));
                             }
-                            Err(broadcast::error::RecvError::Lagged(_))=>s.notify("control.changed",s.authority.snapshot(None)),
-                            Err(_)=>break,
+                            Err(_) => break,
                         }
                     }
-                    event=devices.recv()=>{
-                        let Some(s)=weak.upgrade() else {break};
-                        let _guard=s.operations.lock().await;
+                    event = devices.recv() => {
+                        let Some(service) = weak.upgrade() else { break };
+                        let _guard = service.operations.lock().await;
                         match event {
-                            Ok(DeviceEvent::Revoked{device_id})=>s.close_device(&device_id).await,
-                            Ok(DeviceEvent::Paired{..})|Err(broadcast::error::RecvError::Lagged(_))=>{
-                                let invalid:Vec<_>={
-                                    let inner=lock(&s.inner);
-                                    inner.online.values().filter(|c|inner.pairing.authorize(&c.token).is_none()).map(|c|c.id.clone()).collect()
-                                };
-                                for id in invalid {s.close_device(&id).await;}
-                            }
-                            Ok(DeviceEvent::Renamed{device})=>{
-                                for connection in lock(&s.inner).online.values_mut().filter(|c|c.id==device.id) {connection.name=device.name.clone();}
-                            }
-                            Err(_)=>break,
+                            Ok(event) => service.on_device_event(event).await,
+                            // Missed events: recheck every connection's pairing.
+                            Err(broadcast::error::RecvError::Lagged(_)) => service.close_unpaired().await,
+                            Err(_) => break,
                         }
-                        s.changed();
+                        service.changed();
                     }
                 }
             }
         });
+    }
+    /// Tells the previous holder it lost control, then announces the new state.
+    fn on_lease_event(&self, event: LeaseEvent) {
+        let previous = match event {
+            LeaseEvent::TakenOver { previous, .. }
+            | LeaseEvent::RevokedByLocal { previous }
+            | LeaseEvent::Expired { previous }
+            | LeaseEvent::Released { previous } => Some(previous),
+            LeaseEvent::Acquired { .. } => None,
+        };
+        if let Some(previous) = previous {
+            let message = json!({
+                "jsonrpc": "2.0",
+                "method": "control.lost",
+                "params": { "lease": previous.lease.id, "generation": previous.lease.generation },
+            });
+            let _ = self
+                .events
+                .send(Outgoing::Reply(previous.holder.session_id.clone(), message));
+        }
+        self.notify("control.changed", self.authority.snapshot(None));
+        self.changed();
+    }
+    async fn on_device_event(&self, event: DeviceEvent) {
+        match event {
+            DeviceEvent::Revoked { device_id } => self.close_device(&device_id).await,
+            DeviceEvent::Paired { .. } => self.close_unpaired().await,
+            DeviceEvent::Renamed { device } => {
+                let mut inner = lock(&self.inner);
+                for connection in inner.online.values_mut().filter(|c| c.id == device.id) {
+                    connection.name = device.name.clone();
+                }
+            }
+        }
+    }
+    /// Closes connections whose device token no longer authorizes.
+    async fn close_unpaired(&self) {
+        let invalid: Vec<_> = {
+            let inner = lock(&self.inner);
+            inner
+                .online
+                .values()
+                .filter(|c| inner.pairing.authorize(&c.token).is_none())
+                .map(|c| c.id.clone())
+                .collect()
+        };
+        for id in invalid {
+            self.close_device(&id).await;
+        }
     }
     pub(super) async fn set_route(&self, route: Route) -> Result<(), String> {
         route.validate()?;
@@ -309,9 +341,7 @@ impl Service {
     pub(super) async fn rpc(self: &Arc<Self>, holder: &Holder, request: Value) -> Option<Value> {
         if let Value::Array(requests) = request {
             if requests.is_empty() {
-                return Some(
-                    json!({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"invalid_request"}}),
-                );
+                return Some(rpc_error(Value::Null, -32600, "invalid_request"));
             }
             let mut replies = Vec::new();
             for request in requests {
@@ -325,24 +355,39 @@ impl Service {
     }
     async fn rpc_one(self: &Arc<Self>, holder: &Holder, request: Value) -> Option<Value> {
         let id = request.get("id").cloned();
+        let bad_id = id
+            .as_ref()
+            .is_some_and(|id| !id.is_null() && !id.is_string() && !id.is_number());
         if request["jsonrpc"] != "2.0"
             || !request["method"].is_string()
-            || id
-                .as_ref()
-                .is_some_and(|id| !id.is_null() && !id.is_string() && !id.is_number())
+            || bad_id
             || request.get("params").is_some_and(|p| !p.is_object())
         {
-            return Some(
-                json!({"jsonrpc":"2.0","id":id.unwrap_or(Value::Null),"error":{"code":-32600,"message":"invalid_request"}}),
-            );
+            return Some(rpc_error(
+                id.unwrap_or(Value::Null),
+                -32600,
+                "invalid_request",
+            ));
         }
         let params = request.get("params").cloned().unwrap_or(json!({}));
         let result = self
             .dispatch(holder, string(&request, "method"), params)
             .await;
-        id.map(|id|match result {
-            Ok(result)=>json!({"jsonrpc":"2.0","id":id,"result":result}),
-            Err(code)=>json!({"jsonrpc":"2.0","id":id,"error":{"code":if code=="method_not_found"{-32601}else{-32000},"message":code,"data":{"revision":self.authority.revision.load(Ordering::Acquire)}}})
+        // Notifications (no id) get no reply.
+        let id = id?;
+        Some(match result {
+            Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+            Err(code) => {
+                let number = if code == "method_not_found" {
+                    -32601
+                } else {
+                    -32000
+                };
+                let mut reply = rpc_error(id, number, &code);
+                let revision = self.authority.revision.load(Ordering::Acquire);
+                reply["error"]["data"] = json!({ "revision": revision });
+                reply
+            }
         })
     }
     fn authorize_session(&self, holder: &Holder) -> Result<(), String> {
@@ -387,9 +432,19 @@ impl Service {
                 .await
                 .map_err(|_| "catalog_failed")?;
             self.authorize_session(holder)?;
-            return Ok(
-                json!({"voices":catalog["voices"],"clips":catalog["clips"],"inputs":self.engine()["input_devices"].as_array().map(|a|a.iter().filter_map(Value::as_str).map(|s|json!({"id":catalog::id(s),"name":s})).collect::<Vec<_>>()),"outputs":Service::outputs()}),
-            );
+            let inputs = self.engine()["input_devices"].as_array().map(|devices| {
+                devices
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(|name| json!({ "id": catalog::id(name), "name": name }))
+                    .collect::<Vec<_>>()
+            });
+            return Ok(json!({
+                "voices": catalog["voices"],
+                "clips": catalog["clips"],
+                "inputs": inputs,
+                "outputs": Service::outputs(),
+            }));
         }
         // Renewal does not change ownership or generation and must stay available
         // while a cold engine start is awaiting the worker.
@@ -489,9 +544,14 @@ impl Service {
             let c = inner.online.get_mut(nonce).ok_or("unauthorized")?;
             c.stream
                 .reattach(request["version"].as_u64().ok_or("invalid_setting")?)?;
-            return Ok(
-                json!({"type":"stream.attached","version":c.stream.version,"streamId":self.stream_id,"generation":self.audio_generation.load(Ordering::Acquire),"sampleRate":audio::RATE,"frameSamples":audio::FRAME}),
-            );
+            return Ok(json!({
+                "type": "stream.attached",
+                "version": c.stream.version,
+                "streamId": self.stream_id,
+                "generation": self.audio_generation.load(Ordering::Acquire),
+                "sampleRate": audio::RATE,
+                "frameSamples": audio::FRAME,
+            }));
         }
         if matches!(kind, "ping" | "refresh") {
             return Ok(if kind == "refresh" {

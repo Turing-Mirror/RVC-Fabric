@@ -1,6 +1,10 @@
 //! Shared action catalogue; the frontend imports the same JSON at build time.
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, path::Path, sync::{Mutex, OnceLock}};
+use std::{
+    collections::HashSet,
+    path::Path,
+    sync::{Mutex, OnceLock},
+};
 use tauri_plugin_global_shortcut::Shortcut;
 
 /// Serializes full-list edits with source deletion so a stale editor cannot
@@ -79,7 +83,9 @@ pub fn validate_bindings(bindings: &[AudioBinding]) -> Result<(), String> {
             return Err("audio_hotkey_mode_invalid".into());
         }
         if !binding.combo.trim().is_empty() {
-            let combo = binding.combo.parse::<Shortcut>()
+            let combo = binding
+                .combo
+                .parse::<Shortcut>()
                 .map_err(|_| "audio_hotkey_combo_invalid")?;
             if binding.enabled && !combos.insert(combo.id()) {
                 return Err("audio_hotkey_conflict".into());
@@ -107,7 +113,10 @@ pub fn validate_entry_targets<'a>(
     let known: HashSet<_> = entry_ids.into_iter().collect();
     if bindings.iter().any(|binding| {
         binding.action == "play-entry"
-            && binding.target_entry_id.as_deref().is_none_or(|id| !known.contains(id))
+            && binding
+                .target_entry_id
+                .as_deref()
+                .is_none_or(|id| !known.contains(id))
     }) {
         return Err("audio_hotkey_entry_missing".into());
     }
@@ -119,10 +128,16 @@ pub fn without_deleted_entries<'a>(
     entry_ids: impl IntoIterator<Item = &'a str>,
 ) -> Vec<AudioBinding> {
     let known: HashSet<_> = entry_ids.into_iter().collect();
-    bindings.into_iter().filter(|binding| {
-        binding.action != "play-entry"
-            || binding.target_entry_id.as_deref().is_some_and(|id| known.contains(id))
-    }).collect()
+    bindings
+        .into_iter()
+        .filter(|binding| {
+            binding.action != "play-entry"
+                || binding
+                    .target_entry_id
+                    .as_deref()
+                    .is_some_and(|id| known.contains(id))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -173,12 +188,31 @@ mod tests {
         assert!(validate_bindings(&[one.clone()]).is_ok());
         assert!(validate_bindings(&[one.clone(), one.clone()]).is_err());
         assert!(validate_bindings(&[
-            AudioBinding { combo: "Numpad7".into(), ..one.clone() },
-            AudioBinding { binding_id: "two".into(), combo: "Num7".into(), ..one.clone() },
-        ]).is_err());
-        assert!(validate_bindings(&[AudioBinding { combo: "Ctrl++A".into(), ..one.clone() }]).is_err());
+            AudioBinding {
+                combo: "Numpad7".into(),
+                ..one.clone()
+            },
+            AudioBinding {
+                binding_id: "two".into(),
+                combo: "Num7".into(),
+                ..one.clone()
+            },
+        ])
+        .is_err());
+        assert!(validate_bindings(&[AudioBinding {
+            combo: "Ctrl++A".into(),
+            ..one.clone()
+        }])
+        .is_err());
         for combo in ["Numpad7", "ArrowLeft", "PageDown", "F24", "MediaPlayPause"] {
-            assert!(validate_bindings(&[AudioBinding { combo: combo.into(), ..one.clone() }]).is_ok(), "{combo}");
+            assert!(
+                validate_bindings(&[AudioBinding {
+                    combo: combo.into(),
+                    ..one.clone()
+                }])
+                .is_ok(),
+                "{combo}"
+            );
         }
         assert!(validate_bindings(&[AudioBinding {
             target_entry_id: None,
@@ -190,9 +224,13 @@ mod tests {
     #[test]
     fn deleted_entry_pruning_keeps_other_actions_and_surviving_targets() {
         let make = |id: &str, action: &str, target: Option<&str>| AudioBinding {
-            binding_id: id.into(), action: action.into(),
-            target_entry_id: target.map(str::to_owned), combo: String::new(),
-            scope: HotkeyScope::Window, enabled: true, mode: None,
+            binding_id: id.into(),
+            action: action.into(),
+            target_entry_id: target.map(str::to_owned),
+            combo: String::new(),
+            scope: HotkeyScope::Window,
+            enabled: true,
+            mode: None,
         };
         let bindings = vec![
             make("gone", "play-entry", Some("entry-1")),
@@ -201,8 +239,12 @@ mod tests {
         ];
         assert!(validate_entry_targets(&bindings, ["entry-2"]).is_err());
         let kept = without_deleted_entries(bindings, ["entry-2"]);
-        assert_eq!(kept.iter().map(|binding| binding.binding_id.as_str()).collect::<Vec<_>>(),
-            ["kept", "stop"]);
+        assert_eq!(
+            kept.iter()
+                .map(|binding| binding.binding_id.as_str())
+                .collect::<Vec<_>>(),
+            ["kept", "stop"]
+        );
         assert!(validate_entry_targets(&kept, ["entry-2"]).is_ok());
     }
 }

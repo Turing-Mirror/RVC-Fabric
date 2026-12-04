@@ -122,7 +122,13 @@ class RMSNorm(Module):
                 gamma = self.gamma.detach().to(device=x.device, dtype=x.dtype)
                 self._gamma_dtype_cache.clear()
                 self._gamma_dtype_cache[key] = gamma
-            return F.rms_norm(x, (x.shape[-1],), gamma, eps=1e-12)
+            if hasattr(F, "rms_norm"):
+                return F.rms_norm(x, (x.shape[-1],), gamma, eps=1e-12)
+            # The shipped PyTorch 2.0 has no fused RMSNorm. Keep the same
+            # epsilon and FP32 accumulation for low-precision inference.
+            value = x.float()
+            normalized = value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-12)
+            return (normalized * gamma.float()).to(dtype=x.dtype)
         return F.normalize(x, dim=-1) * self.scale * self.gamma
 
 

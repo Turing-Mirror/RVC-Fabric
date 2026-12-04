@@ -1387,7 +1387,7 @@ def _load_raw_checkpoint(model_path):
     try:
         with _legacy_pickle_modules():
             from infer.lib.safe_load import safe_torch_load
-            return safe_torch_load(model_path, map_location="cpu")
+            return safe_torch_load(model_path, map_location="cpu", checkpoint_kind="separation")
     except ModuleNotFoundError as exc:
         if exc.name == "diffq":
             raise ValueError("DiffQ quantized legacy Demucs checkpoints are not supported without diffq") from exc

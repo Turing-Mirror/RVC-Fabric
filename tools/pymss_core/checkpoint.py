@@ -55,13 +55,13 @@ def _restore_modules(previous: dict[str, ModuleType | None]) -> None:
 
 def _torch_load(path: str | Path, *, map_location="cpu", weights_only: bool | None = None, mmap: bool = True) -> Any:
     from infer.lib.safe_load import safe_torch_load
-    return safe_torch_load(path, map_location, weights_only=weights_only, mmap=mmap)
+    return safe_torch_load(path, map_location, weights_only=weights_only, mmap=mmap, checkpoint_kind="separation")
 
 
 def load_checkpoint(path: str | Path, *, model_type: str | None = None,
                     map_location: str | torch.device = "cpu",
                     weights_only: bool | None = None, mmap: bool = True) -> Any:
-    """Legacy model objects are rejected; only restricted state dictionaries load."""
+    """Load tensors and inert separation metadata through the restricted policy."""
     return _torch_load(path, map_location=map_location, weights_only=weights_only, mmap=mmap)
 
 

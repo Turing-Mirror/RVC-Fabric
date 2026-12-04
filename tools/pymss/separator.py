@@ -292,7 +292,7 @@ def _load_state_dict(model_type, model_path, device):
     from infer.lib.safe_load import safe_torch_load
     if model_type == "apollo":
         model_path = _apollo_state_dict_path(model_path)
-    return _unwrap_state_dict(safe_torch_load(model_path, map_location=map_location, mmap=True))
+    return _unwrap_state_dict(safe_torch_load(model_path, map_location=map_location, mmap=True, checkpoint_kind="separation"))
 
 
 @contextmanager

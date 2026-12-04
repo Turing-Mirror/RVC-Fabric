@@ -14,7 +14,6 @@ import io
 import os
 import pickle
 from pathlib import Path
-from types import ModuleType
 from typing import Any, Optional, Union
 
 logger = logging.getLogger(__name__)
@@ -39,20 +38,10 @@ _BUNDLED_CHECKPOINTS = {
 
 def _bundled_pickle(globals_):
     """Resolve code-owned names only; pickle cannot request other globals."""
+    from infer.lib.checkpoint_data import restricted_pickle
     allowed = {(module, name): getattr(importlib.import_module(module), name)
                for module, name in globals_}
-
-    class RestrictedUnpickler(pickle.Unpickler):
-        def find_class(self, module, name):
-            try:
-                return allowed[module, name]
-            except KeyError:
-                raise pickle.UnpicklingError(f"unsupported bundled checkpoint global: {module}.{name}") from None
-
-    module = ModuleType("rvc_bundled_pickle")
-    module.Unpickler = RestrictedUnpickler
-    module.load = lambda source, **kwargs: RestrictedUnpickler(source, **kwargs).load()
-    return module
+    return restricted_pickle(allowed, "bundled")
 
 
 def resolve_under_root(root: PathLike, user_path: PathLike) -> Path:
@@ -108,12 +97,14 @@ class UnsafeCheckpointError(RuntimeError):
 
 def safe_torch_load(path: PathLike, map_location: Any = "cpu", *,
                     weights_only: Optional[bool] = None, mmap: bool = False,
-                    safe_globals: tuple = (), bundled_role: Optional[str] = None) -> Any:
+                    safe_globals: tuple = (), bundled_role: Optional[str] = None,
+                    checkpoint_kind: Optional[str] = None) -> Any:
     """Fail closed; no caller may opt into executable pickle deserialization.
 
     An exact bundled hash may use its code-owned restricted unpickler, including
-    on PyTorch 2.0. Other files retain weights_only=True. Never derive an allowlist
-    from untrusted file content or accept a caller's unrestricted opt-out.
+    on PyTorch 2.0. Separation metadata may use fixed data-only adapters; other
+    files retain weights_only=True. Never derive an allowlist from untrusted
+    file content or accept a caller's unrestricted opt-out.
     """
     import torch
     import tarfile
@@ -152,7 +143,16 @@ def safe_torch_load(path: PathLike, map_location: Any = "cpu", *,
         # Avoid mapped checkpoint handles surviving a refused pickle on Windows.
         # Keep the argument for callers, but use the same restricted reader for
         # ZIP and the supported legacy pickle-stream format.
-        return loader(path, map_location=map_location, weights_only=True)
+        try:
+            return loader(path, map_location=map_location, weights_only=True)
+        except pickle.UnpicklingError:
+            if checkpoint_kind != "separation":
+                raise
+            # This is still restricted deserialization, with an exact name
+            # table and inert metadata adapters. Never retry with plain pickle.
+            from infer.lib.checkpoint_data import separation_pickle
+            return loader(path, map_location=map_location, weights_only=False,
+                          pickle_module=separation_pickle())
     except Exception as error:
         raise UnsafeCheckpointError(path, error) from error
 

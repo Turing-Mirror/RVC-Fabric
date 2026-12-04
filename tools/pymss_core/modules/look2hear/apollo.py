@@ -58,7 +58,7 @@ class RMSNorm(nn.Module):
     def forward(self, input):
         B, N, T = input.shape
         assert N % self.groups == 0
-        if self.groups == 1 and not torch.is_grad_enabled():
+        if self.groups == 1 and not torch.is_grad_enabled() and hasattr(F, "rms_norm"):
             if input.is_cuda and input.dtype in (torch.float16, torch.bfloat16):
                 weight = _cached_inference_tensor(self, "rms_weight", self.weight, input, self.weight._version)
                 return F.rms_norm(input.transpose(1, 2), (N,), weight, self.eps).transpose(1, 2)

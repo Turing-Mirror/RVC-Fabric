@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
@@ -36,6 +36,7 @@ export function MicTest({ deviceReady }: { deviceReady: boolean }) {
   const [peak, setPeak] = useState<number | undefined>(undefined);
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
+  useErrorNoticeEffect(bad ? msg : "", { key: "mic-test", feature: "recording" });
   // 事件回调里要读「现在还在测吗」，用 ref —— 闭包里的 state 是订阅那一刻的值。
   const running = useRef(false);
 
@@ -144,13 +145,8 @@ export function MicTest({ deviceReady }: { deviceReady: boolean }) {
             </Btn>
           )}
         </div>
-        {msg ? bad ? <ErrorNote text={msg} feature="recording" /> : (
-          <p
-            className={[
-              "m-0 mt-1.5 text-[12.5px] leading-relaxed whitespace-pre-line",
-              bad ? "text-[var(--danger-text)]" : "text-[var(--help)]",
-            ].join(" ")}
-          >
+        {msg && !bad ? (
+          <p className="m-0 mt-1.5 text-[12.5px] leading-relaxed whitespace-pre-line text-[var(--help)]">
             {msg}
           </p>
         ) : null}

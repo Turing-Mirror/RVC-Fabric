@@ -1,7 +1,6 @@
-import { ErrorNote } from "./ErrorNote";
-import { diagnosticOf } from "../lib/diagnostics";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useState } from "react";
-import { Btn, Group, PageHead, PagePad, Warn, copyText, useNotify, usePageActive, usePaneOn } from "trm-ui";
+import { Btn, Group, PageHead, PagePad, copyText, useNotify, usePageActive, usePaneOn } from "trm-ui";
 import { useI18n } from "../i18n";
 import { firstPackage, publication, publicationError, validUrl, type ModelDetail, type PublishedVersion } from "../lib/communityPublication";
 import { openExternal } from "../lib/plaza";
@@ -36,6 +35,13 @@ export function CommunityModelDetail({ id, title, versionId, owner, onBack, onAu
     return () => { current = false; };
   }, [active, detail, id, retry]);
 
+  useErrorNoticeEffect(error, {
+    key: `community-model-${id}`,
+    feature: "store",
+    active,
+    extraAction: { label: t("s.38108eaa1d"), run: () => { setError(""); setRetry((n) => n + 1); } },
+  });
+
   const current = detail?.versions.find((version) => version.id === versionId) ?? detail?.versions.find(firstPackage);
   const canRevise = owner === true || (owner && owner === detail?.asset.ownerId);
   return <PagePad width="wide">
@@ -47,7 +53,6 @@ export function CommunityModelDetail({ id, title, versionId, owner, onBack, onAu
     <div className="mt-4">
       <StoreSection reloadToken={0} assetId={id} detail onAuthor={onAuthor} />
     </div>
-    {error && <Warn>{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error} <Btn text onClick={() => { setError(""); setRetry((n) => n + 1); }}>{t("s.38108eaa1d")}</Btn></Warn>}
     <CatalogTransition scope={detail ? "versions" : "loading"}>
       {detail && detail.versions.length > 0 && <section className="mt-6">
         <h3 className="mb-3 mt-0 text-[16px] font-semibold">{t("publication.versions")}</h3>

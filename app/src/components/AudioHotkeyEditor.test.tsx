@@ -67,7 +67,7 @@ it("does not arm recording while a global shortcut remains registered", async ()
   act(() => record!.click());
   await tick();
   expect(mounted.container.textContent).not.toContain("请按组合键");
-  expect(mounted.container.querySelector("[role=alert]")).not.toBeNull();
+  expect(mounted.container.querySelector(".notice-card:not(.notice-out)")).not.toBeNull();
 });
 
 it("splits playback and numbered-entry bindings and filters both by the query", async () => {

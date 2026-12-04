@@ -2,7 +2,7 @@ import type { TrainingCopy } from "../lib/diagnosticActions";
 import { useState } from "react";
 import { Pager, QueueList, Tag, usePaged } from "trm-ui";
 import { Btn } from "./ui";
-import { ErrorNote } from "./ErrorNote";
+import { InlineRowError, useErrorNoticeEffect } from "./ErrorNote";
 import { t } from "../i18n/t";
 import { terminalJob, trainPercent, type TrainJob, type TrainJobState } from "../lib/trainQueue";
 
@@ -17,6 +17,7 @@ export function TrainingQueue({ jobs, error, loaded = true, waitingForRealtime, 
 }) {
   const paged = usePaged(jobs, 5);
   const [pending, setPending] = useState<string[]>([]);
+  useErrorNoticeEffect(error, { key: "train-queue", feature: "training" });
   const action = async (id: string, kind: string) => {
     setPending(p => [...p, id]);
     try { await onAction(id, kind); } finally { setPending(p => p.filter(x => x !== id)); }
@@ -26,7 +27,6 @@ export function TrainingQueue({ jobs, error, loaded = true, waitingForRealtime, 
       <h3 className="text-[15px] font-semibold m-0">{t("trainingQueue.Title")}</h3>
       {jobs.some(terminalJob) ? <Btn disabled={pending.includes("")} onClick={() => void action("", "clear")}>{t("trainingQueue.Clear")}</Btn> : null}
     </div>
-    {error ? <ErrorNote text={error} feature="training" /> : null}
     {waitingForRealtime ? <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">{t("trainingQueue.WaitRealtime")}</p> : null}
     <div className="rounded-[var(--r)] bg-[var(--group)] p-3.5 min-h-0 overflow-y-auto">
       <QueueList scope="training" page={paged.page} items={paged.slice} keyOf={job => job.id}
@@ -53,7 +53,7 @@ export function TrainingQueue({ jobs, error, loaded = true, waitingForRealtime, 
                 </div>
                 {eta ? <div className="text-[12.5px] text-[var(--meta)]">{eta}</div> : null}
               </> : null}
-              {job.state === "failed" && job.error ? <ErrorNote text={job.error} diagnostic={job.diagnostic} feature="training" onEditTrainingCopy={onBatch} /> : null}
+              {job.state === "failed" && job.error ? <InlineRowError text={job.error} diagnostic={job.diagnostic} feature="training" onEditTrainingCopy={onBatch} className="mt-0" /> : null}
               <div className="flex items-center gap-2 flex-wrap">
                 {running ? <Btn disabled={disabled || job.state === "cancelling"} onClick={() => void action(job.id, "cancel")}>{t("s.44e681a374")}</Btn> : <>
                   {terminalJob(job) || job.state === "paused" ? <Btn disabled={disabled} onClick={() => void action(job.id, "retry")}>{t(job.state === "paused" ? "trainingQueue.Continue" : "trainingQueue.Retry")}</Btn> : null}

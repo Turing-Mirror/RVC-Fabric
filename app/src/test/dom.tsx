@@ -4,6 +4,7 @@
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { NoticeProvider, Notices } from "trm-ui";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -14,10 +15,30 @@ export type Mounted = {
   unmount: () => void;
 };
 
+function wrapWithNotices(el: ReactElement): ReactElement {
+  const canRenderNotices = typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    typeof window.matchMedia("(min-width: 0px)")?.addEventListener === "function";
+  return (
+    <NoticeProvider>
+      {el}
+      {canRenderNotices ? <Notices /> : null}
+    </NoticeProvider>
+  );
+}
+
 export function mount(el: ReactElement): Mounted {
   const container = document.createElement("div");
   document.body.appendChild(container);
-  const root = createRoot(container);
+  const rawRoot = createRoot(container);
+  const root: Root = {
+    render(next) {
+      rawRoot.render(wrapWithNotices(next as ReactElement));
+    },
+    unmount() {
+      rawRoot.unmount();
+    },
+  };
   act(() => root.render(el));
   return {
     container,

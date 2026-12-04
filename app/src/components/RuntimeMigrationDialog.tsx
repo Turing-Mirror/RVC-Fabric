@@ -175,7 +175,7 @@ export function RuntimeMigrationDialog({ open, onDone }: Props) {
           </p>
         ) : null}
         {error ? (
-          <ErrorNote text={error} feature="provision" />
+          <ErrorNote text={error} feature="provision" className="mt-3 mb-4" />
         ) : null}
 
         <div className="flex items-center gap-2 justify-end">

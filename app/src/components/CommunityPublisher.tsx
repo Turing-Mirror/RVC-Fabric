@@ -1,5 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
-import { diagnosticOf } from "../lib/diagnostics";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useState } from "react";
 import { useI18n as useUiI18n, Field, Pane, Panes, SearchBox, SegmentControl, Select, TextArea, TextInput, useNotify } from "trm-ui";
 import { useI18n } from "../i18n";
@@ -34,18 +33,19 @@ const steps = ["source", "details", "preview"] as const;
 type Step = (typeof steps)[number];
 const filesPerPage = 7;
 
-function TextField({ label, value, onChange, limit, disabled, multiline = false }: {
+function TextField({ label, value, onChange, limit, disabled, multiline = false, error }: {
   label: string; value: string; onChange: (value: string) => void;
-  limit?: number; disabled?: boolean; multiline?: boolean;
+  limit?: number; disabled?: boolean; multiline?: boolean; error?: string;
 }) {
   const props = {
     "aria-label": label,
     value,
     maxLength: limit,
     disabled,
+    invalid: Boolean(error),
     onChange,
   };
-  return <Field label={label} control={multiline ? <TextArea {...props} rows={4} /> : <TextInput {...props} />} />;
+  return <Field label={label} error={error} control={multiline ? <TextArea {...props} rows={4} /> : <TextInput {...props} />} />;
 }
 
 export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted, onMySubmissions, onBatch }: {
@@ -68,6 +68,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
   const [busy, setBusy] = useState<"resolve" | "submit">();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(Boolean(initial.updatedAt));
+  useErrorNoticeEffect(error, { key: "community-publish", feature: "store" });
   const signedIn = auth.account?.signedIn === true;
   const account = auth.account?.email || "";
   const pack = draft.selection?.file;
@@ -206,7 +207,6 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
         />
         {saved && <span className="text-xs text-[var(--meta)]">{t("publication.saved")}</span>}
       </div>
-      {error && <Warn className="mb-4">{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error}</Warn>}
       <Panes value={step} order={steps} transition="slide" keepScroll>
         <Pane id="source">
           <div className="space-y-4 pb-4">
@@ -273,8 +273,9 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
                   <TextField label={t("publication.authorLinkName")} value={draft.authorUrlLabel ?? ""} limit={AUTHOR_URL_LABEL_LIMIT}
                     onChange={(authorUrlLabel) => update({ authorUrlLabel })} />
                 </>}
-                {!metadataOnly && <TextField label={t("publication.version")} value={draft.label} limit={100} onChange={(label) => update({ label })} />}
-                {issue === "unchanged_version" && <Warn>{t("publication.unchangedVersion")}</Warn>}
+                {!metadataOnly && <TextField label={t("publication.version")} value={draft.label} limit={100}
+                  error={issue === "unchanged_version" ? t("publication.unchangedVersion") : undefined}
+                  onChange={(label) => update({ label })} />}
                 <TextField label={t("community.license")} value={license.id ?? ""} limit={200} onChange={(id) => update({ license: { ...license, id }, licenseEdited: true })} />
                 <TextField label={t("publication.licenseLink")} value={license.url ?? ""} limit={2048} onChange={(url) => update({ license: { ...license, url }, licenseEdited: true })} />
               </div>

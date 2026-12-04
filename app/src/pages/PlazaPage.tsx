@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, memo, type ReactNode } from "react";
-import { Block, Btn, Group, PageHead, PagePad, Warn } from "../components/ui";
+import { Block, Btn, Group, PageHead, PagePad } from "../components/ui";
+import { useErrorNoticeEffect } from "../components/ErrorNote";
 import { Pane, Panes, useNotify, usePageActive, usePaneOn } from "trm-ui";
 import { CommunityActions, useCommunityAccount } from "../components/CommunityActions";
 import { CommunityBatchPublisher } from "../components/CommunityBatchPublisher";
@@ -289,6 +290,19 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
   }, []);
 
   const shown = changelog.slice(0, 1);
+  const feedError = feed?.errors?.length ? formatLocalizedList(feed.errors) : "";
+  useErrorNoticeEffect(feedError, {
+    key: "plaza-feed",
+    feature: "store",
+    active,
+    extraAction: onReload ? {
+      label: t("s.38108eaa1d"),
+      run: () => {
+        onReload();
+        setReloadToken((n) => n + 1);
+      },
+    } : null,
+  });
 
   return (
     <PagePad>
@@ -309,10 +323,6 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
           </>
         }
       />
-
-      {feed?.errors?.length ? (
-        <Warn className="mb-4">{formatLocalizedList(feed.errors)}</Warn>
-      ) : null}
 
       {/* 置顶排在社区音色之上。它只有一排卡片高，压不住下面的东西，而它指向的
           就是这一页最该被看到的几条 —— 排在第一屏才有意义。

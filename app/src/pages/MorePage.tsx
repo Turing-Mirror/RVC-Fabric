@@ -1,4 +1,4 @@
-import { ErrorNote } from "../components/ErrorNote";
+import { useErrorNoticeEffect } from "../components/ErrorNote";
 import { diagnosticOf, errorSummary, errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { usePageLeave } from "trm-ui";
@@ -119,6 +119,10 @@ export function MorePage({
   // Both of these are 20–40s cold starts (torch/CUDA). Say so on the row
   // itself; a button that looks like it did nothing gets clicked again.
   const [legacyMsg, setLegacyMsg] = useState<{ panel?: string; webui?: string }>({});
+  useErrorNoticeEffect(diagnosticOf(gpuMsg) ? gpuMsg : "", { key: "more-gpu", feature: "settings" });
+  useErrorNoticeEffect(diagnosticOf(busyMsg) ? busyMsg : "", { key: "more-diag", feature: "other" });
+  useErrorNoticeEffect(diagnosticOf(legacyMsg.panel) ? legacyMsg.panel : "", { key: "more-legacy-panel", feature: "enginestart" });
+  useErrorNoticeEffect(diagnosticOf(legacyMsg.webui) ? legacyMsg.webui : "", { key: "more-legacy-webui", feature: "enginestart" });
   const openLegacy = async (which: "panel" | "webui") => {
     setLegacyMsg((m) => ({ ...m, [which]: t("s.4fe38132a0") }));
     try {
@@ -367,7 +371,6 @@ export function MorePage({
                   />
                 }
               />
-              {diagnosticOf(gpuMsg) ? <ErrorNote text={gpuMsg} feature="settings" /> : null}
             </>
           ) : null}
           <ListItem
@@ -494,7 +497,6 @@ export function MorePage({
               <Btn onClick={() => setDiagOpen(true)}>{t("s.4aa2306395")}</Btn>
             }
           />
-          {diagnosticOf(busyMsg) ? <ErrorNote text={busyMsg} /> : null}
           <ListItem
             title={t("s.a5f158e6bc")}
             right={
@@ -515,13 +517,11 @@ export function MorePage({
               <Btn onClick={() => void openLegacy("panel")}>{t("s.65fc81e161")}</Btn>
             }
           />
-          {diagnosticOf(legacyMsg.panel) ? <ErrorNote text={legacyMsg.panel} feature="enginestart" /> : null}
           <ListItem
             title={t("s.a636b86646")}
             desc={diagnosticOf(legacyMsg.webui) ? undefined : legacyMsg.webui || t("s.bc94a9c280")}
             right={<Btn onClick={() => void openLegacy("webui")}>{t("s.65fc81e161")}</Btn>}
           />
-          {diagnosticOf(legacyMsg.webui) ? <ErrorNote text={legacyMsg.webui} feature="enginestart" /> : null}
           {/* 「申请专业优化」暂时隐藏（服务还没开）。 */}
           {SHOW_CONSULT ? (
             <ListItem

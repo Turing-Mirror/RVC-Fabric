@@ -1,4 +1,4 @@
-import { ErrorNote } from "./ErrorNote";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useMemo, useState } from "react";
 import { invokeFor } from "../lib/invoke";
 import { Btn } from "./ui";
@@ -78,6 +78,7 @@ export function DspPresetGrid({
 }) {
   const [list, setList] = useState<DspPreset[] | null>(null);
   const [msg, setMsg] = useState("");
+  useErrorNoticeEffect(msg, { key: "dsp-presets-load", feature: "settings" });
 
   useEffect(() => {
     let alive = true;
@@ -120,9 +121,6 @@ export function DspPresetGrid({
         {t("s.dspPresetsLoading")}
       </div>
     );
-  }
-  if (msg) {
-    return <ErrorNote text={msg} feature="settings" />;
   }
   if (!view.length) {
     return (

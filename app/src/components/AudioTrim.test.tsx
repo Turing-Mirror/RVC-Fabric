@@ -38,9 +38,9 @@ describe("trim preview ownership", () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValueOnce(new Error("unsupported")).mockResolvedValue(undefined);
     const m = mount(<AudioTrimEditor input="a.wav" disabled={false} onApply={vi.fn()} />); mounts.push(m);
     click(m, "neptune.previewSelection"); await tick();
-    expect(m.container.textContent).toContain(t("neptune.previewFailed"));
+    expect(m.container.querySelector(".notice-card:not(.notice-out)")?.textContent).toContain(t("neptune.previewFailed"));
     click(m, "neptune.previewSelection"); await tick();
-    expect(m.container.textContent).not.toContain(t("neptune.previewFailed"));
+    expect(m.container.querySelector(".notice-card:not(.notice-out)")).toBeNull();
     act(() => m.container.querySelector("audio")!.dispatchEvent(new Event("play")));
     act(() => m.container.querySelector("audio")!.dispatchEvent(new Event("ended")));
     expect(m.container.querySelector("[data-playing]")?.getAttribute("data-playing")).toBe("false");

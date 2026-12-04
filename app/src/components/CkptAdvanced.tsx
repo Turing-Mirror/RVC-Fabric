@@ -2,7 +2,7 @@ import { useState } from "react";
 import { invoke } from "../lib/invoke";
 import { TextInput } from "trm-ui";
 import { Btn } from "./ui";
-import { ErrorNote } from "./ErrorNote";
+import { ErrorDialog } from "./ErrorNote";
 import { Field, RangeBar, Select, SliderValue, Toggle } from "./controls";
 import { CatalogTransition } from "./CatalogTransition";
 import { SegmentControl } from "./SegmentControl";
@@ -389,9 +389,15 @@ export function CkptAdvanced() {
           </>
         ) : null}
 
-        {msg ? (
-          <ErrorNote feature="importexport" text={msg} error={msgErr} />
+        {msg && !msgErr ? (
+          <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] break-all leading-relaxed whitespace-pre-wrap">{msg}</p>
         ) : null}
+        <ErrorDialog
+          open={Boolean(msg && msgErr)}
+          onClose={() => { setMsg(""); setMsgErr(false); }}
+          feature="importexport"
+          text={msg}
+        />
       </div>
       </CatalogTransition>
     </div>

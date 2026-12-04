@@ -1,5 +1,5 @@
 import { diagnosticOf } from "../lib/diagnostics";
-import { ErrorNote } from "./ErrorNote";
+import { ErrorNote, InlineRowError } from "./ErrorNote";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
@@ -319,7 +319,7 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {err ? (
-          <ErrorNote text={err} feature="realtimevoicechange" />
+          <ErrorNote text={err} feature="realtimevoicechange" className="mt-0 mb-3" />
         ) : null}
 
         {!data && !err ? (
@@ -385,7 +385,7 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
                 ) : null}
               </div>
               <div className="mt-1 ml-[48px] text-[12.5px] text-[var(--ink-muted)] leading-relaxed">
-                {diagnosticOf(micNote) ? <ErrorNote text={micNote} feature="recording" /> : micState === "idle" || micState === "running"
+                {diagnosticOf(micNote) ? <InlineRowError text={micNote} feature="recording" className="mt-0" /> : micState === "idle" || micState === "running"
                   ? micNote || (data?.runtime_ready ? t("s.lcMicIdle") : t("s.lcMicNeedRuntime"))
                   : micNote}
               </div>

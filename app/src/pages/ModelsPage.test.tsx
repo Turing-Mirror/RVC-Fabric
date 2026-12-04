@@ -399,20 +399,20 @@ describe("模型页顶部提示条", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(m.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(m.container.querySelector(".notice-card:not(.notice-out)")).not.toBeNull();
 
-    // 超过 4 秒后报错条仍然保留
+    // 超过 4 秒后常驻报错通知仍然保留
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(m.container.querySelector('[role="alert"]')).not.toBeNull();
+    const errorNotice = m.container.querySelector(".notice-card:not(.notice-out)");
+    expect(errorNotice).not.toBeNull();
 
-    // 点击关闭按钮后收起
-    const closeBtn = [...m.container.querySelectorAll("button")]
-      .find((b) => b.textContent === t("s.6c14bd7f6f"));
-    expect(closeBtn).toBeDefined();
+    // 点击通知关闭按钮后收起
+    const closeBtn = errorNotice!.querySelector("button");
+    expect(closeBtn).not.toBeNull();
     act(() => closeBtn!.click());
-    expect(m.container.querySelector('[role="alert"]')).toBeNull();
+    expect(m.container.querySelector(".notice-card:not(.notice-out)")).toBeNull();
 
-    // 非报错提示（刷新完成）4 秒后照旧自动消失
+    // 非报错提示（刷新完成）自动消失
     const refreshBtn = [...m.container.querySelectorAll("button")]
       .find((b) => b.textContent === t("s.38108eaa1d"));
     expect(refreshBtn).toBeDefined();

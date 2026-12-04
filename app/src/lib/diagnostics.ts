@@ -87,15 +87,43 @@ export function isCancelledError(value: unknown): boolean {
   return String(value) === t("s.a5ffdc95ee");
 }
 
+function inferCause(detail: string, feature: Feature): { cause: string; step?: string } | null {
+  if (!detail) return null;
+  if (/\b(?:http\s*)?(?:500|502|503|504)\b|service unavailable|bad gateway|gateway timeout|internal server error/i.test(detail)) {
+    return {
+      cause: feature === "store" ? t("s.errCommunityUnavailable") : t("diag.cause.server"),
+      step: t("diag.step.wait"),
+    };
+  }
+  if (/\b429\b|too many requests|rate[\s_-]*limit/i.test(detail)) {
+    return { cause: t("diag.cause.rateLimit"), step: t("diag.step.wait") };
+  }
+  if (/\btimed?\s*out\b|\bETIMEDOUT\b|\btimeout\b/i.test(detail)) {
+    return { cause: t("diag.cause.timeout"), step: t("diag.step.network") };
+  }
+  if (/\b(?:ENOTFOUND|ECONNREFUSED|ECONNRESET|ERR_NAME_NOT_RESOLVED|EHOSTUNREACH|ENETUNREACH)\b|failed to fetch|network\s*error|dns error|connection refused|error sending request/i.test(detail)) {
+    return { cause: t("diag.cause.unreachable"), step: t("diag.step.network") };
+  }
+  if (/(?:\bhttp\b|\bstatus\b|\bapi\b|\bfetch\b|\brequest\b|\burl\b)[^\n]*\b404\b|\b404\s+not found\b/i.test(detail)) {
+    return { cause: t("diag.cause.notFound"), step: t("diag.step.refreshResource") };
+  }
+  if (/(?:\bhttp\b|\bstatus\b|\bapi\b|\bauth\b|\brequest\b)[^\n]*\b(?:401|403)\b|\b(?:401\s+unauthorized|403\s+forbidden)\b/i.test(detail)) {
+    return { cause: t("diag.cause.auth"), step: t("diag.step.access") };
+  }
+  return null;
+}
+
 export function contentFor(value: unknown, feature: Feature = "other"): ErrorNoteContent {
   const diagnostic = diagnosticOf(value) ?? legacyDiagnostic(value, feature);
   const resolve = (message: DiagnosticMessage) => t(message.key, message.params);
   const title = resolve(diagnostic.title);
-  // 已确认的情况（例如未选音色）没有可补充的原因，不再写「未能识别具体原因」。
-  const cause = diagnostic.cause
+  const explicitCause = diagnostic.cause && diagnostic.cause.key !== "diag.cause.unknown"
     ? resolve(diagnostic.cause)
-    : diagnostic.confidence === "confirmed" ? "" : t("diag.cause.unknown");
+    : "";
+  const inferred = explicitCause ? null : inferCause(diagnostic.detail.text, diagnostic.scope.feature);
+  const cause = explicitCause || inferred?.cause || "";
   const steps = diagnostic.steps.map(resolve);
+  if (inferred?.step && !steps.includes(inferred.step)) steps.unshift(inferred.step);
   const detail = diagnostic.detail.text +
     (diagnostic.detail.truncated ? `\n\n[truncated=true; log_ref=${diagnostic.detail.log_ref ?? "unavailable"}]` : "");
   const line = errorLine(diagnostic.detail.text);

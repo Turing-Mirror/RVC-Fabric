@@ -232,7 +232,7 @@ export function ConsultDialog({
 
         {err ? (
           diagnosticOf(err) ? (
-            <ErrorNote text={err} feature="recording" />
+            <ErrorNote text={err} feature="recording" className="mt-0 mb-3" />
           ) : (
             <p className="text-[12.5px] text-[var(--danger-text)] mt-0 mb-3 break-all">{err}</p>
           )

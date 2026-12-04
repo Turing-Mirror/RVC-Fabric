@@ -1,4 +1,4 @@
-import { ErrorNote } from "./components/ErrorNote";
+import { ErrorDialog } from "./components/ErrorNote";
 import {
   lazy,
   Suspense,
@@ -1536,16 +1536,6 @@ export default function App() {
             </>
           }
         >{t("s.trouble.voice.body")}</Nudge>
-      ) : trouble ? (
-        <Nudge
-          title={t("s.trouble.title")}
-          actions={
-            <>
-              <Btn onClick={() => setTroubleSeen(engine.lastError)}>{t("s.trouble.dismiss")}</Btn>
-              <Btn onClick={() => { setTroubleSeen(engine.lastError); setSelfCheckOpen(true); }}>{t("s.trouble.check")}</Btn>
-            </>
-          }
-        ><ErrorNote text={engine.lastError} feature="realtimevoicechange" /></Nudge>
       ) : updateOffer ? (
         <UpdateNudge
           offer={updateOffer}
@@ -1595,6 +1585,20 @@ export default function App() {
           }
         >{t("s.7f3ebfb67b")}</Nudge>
       ) : null}</Leave>
+
+      <ErrorDialog
+        open={Boolean(trouble && classifyTrouble(engine.lastError) !== "voice")}
+        onClose={() => setTroubleSeen(engine.lastError)}
+        text={engine.lastError}
+        feature="realtimevoicechange"
+        extraAction={{
+          label: t("s.trouble.check"),
+          run: () => {
+            setTroubleSeen(engine.lastError);
+            setSelfCheckOpen(true);
+          },
+        }}
+      />
 
       <Leave>{qr ? (
         <QrDialog src={qr.src} label={qr.label} onClose={() => setQr(null)} />

@@ -77,7 +77,12 @@ ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <I18nProvider>
       <ErrorBoundary>
-        {overlay ? <Overlay /> : tool ? <ToolWindow kind={tool} /> : (
+        {overlay ? <Overlay /> : tool ? (
+          <NoticeProvider>
+            <ToolWindow kind={tool} />
+            <Notices top={52} />
+          </NoticeProvider>
+        ) : (
           <NoticeProvider>
             <App />
             <Notices />

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NoticeProvider } from "trm-ui";
+import { NoticeProvider, Notices } from "trm-ui";
 import { I18nProvider } from "../i18n";
 import { ensurePack } from "../i18n/dict";
 import { editListingDraft, newDraft, newVersionDraft, prepareSubmission, PUBLICATION_PAGE_SIZE, type CatalogModel, type CommunityAsset, type PublishedVersion } from "../lib/communityPublication";
@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 async function openCommunity() {
-  mounted = mount(<I18nProvider><NoticeProvider><PlazaPage feed={feed} /></NoticeProvider></I18nProvider>);
+  mounted = mount(<I18nProvider><NoticeProvider><PlazaPage feed={feed} /><Notices /></NoticeProvider></I18nProvider>);
   await tick();
   return mounted.container;
 }
@@ -268,7 +268,7 @@ it("saves, previews and retries an RVC voice submission with the publisher's edi
   const preview = pane(editor, "preview");
   expect(preview.textContent).toContain("Custom license");
   await click("Submit for review", preview);
-  expect(editor.textContent).toContain("Could not complete the request. Try again.");
+  expect(mounted!.container.textContent).toContain("Could not complete the request. Try again.");
   await click("Submit for review", preview);
   const requests = invoke.mock.calls
     .filter(([command, args]) => command === "community_publication" && args.request.action === "submit")

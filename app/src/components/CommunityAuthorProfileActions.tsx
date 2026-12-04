@@ -4,7 +4,9 @@ import { useI18n as useUiI18n, Field, Modal, TextInput, useNotify } from "trm-ui
 import { useI18n } from "../i18n";
 import { AUTHOR_URL_LABEL_LIMIT, authorLinkName, validUrl } from "../lib/communityPublication";
 import { openExternal } from "../lib/plaza";
-import { Btn, Warn } from "./ui";
+import { useErrorNotice } from "./ErrorNote";
+import { errorWithTitle } from "../lib/diagnostics";
+import { Btn } from "./ui";
 
 type AuthorLink = { url: string | null; label?: string | null };
 type AuthorProfile = AuthorLink & { configured: boolean };
@@ -17,11 +19,11 @@ export function CommunityAuthorProfileActions({ fallback, own, active }: {
   const { t } = useI18n();
   const { t: uiText } = useUiI18n();
   const { tip } = useNotify();
+  const { report } = useErrorNotice();
   const [global, setGlobal] = useState<AuthorProfile>();
   const [draft, setDraft] = useState({ url: "", label: "" });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const reads = useRef(0);
 
   useEffect(() => {
@@ -52,15 +54,18 @@ export function CommunityAuthorProfileActions({ fallback, own, active }: {
     event.preventDefault();
     if (!canSave || busy) return;
     setBusy(true);
-    setFailed(false);
     try {
       const saved = await invoke<AuthorProfile>("community_account_author_profile", { update: draft });
       reads.current++;
       setGlobal(saved);
       setEditing(false);
       tip(t("publication.authorProfileSaved"));
-    } catch {
-      setFailed(true);
+    } catch (cause) {
+      report({
+        key: "author-profile-save",
+        text: errorWithTitle(cause, "publication.authorProfileSaveFailed", "store"),
+        feature: "store",
+      });
     } finally {
       setBusy(false);
     }
@@ -72,7 +77,6 @@ export function CommunityAuthorProfileActions({ fallback, own, active }: {
     </Btn>}
     {own && <Btn onClick={() => {
       setDraft({ url: current?.url ?? "", label: current?.label ?? "" });
-      setFailed(false);
       setEditing(true);
     }}>{title}</Btn>}
     <Modal open={Boolean(active && own && editing)} onClose={() => { if (!busy) setEditing(false); }} width={460} label={title}>
@@ -83,7 +87,6 @@ export function CommunityAuthorProfileActions({ fallback, own, active }: {
         <Field label={t("publication.authorLinkName")} control={<TextInput aria-label={t("publication.authorLinkName")}
           value={draft.label} onChange={label => setDraft(value => ({ ...value, label }))} maxLength={AUTHOR_URL_LABEL_LIMIT} disabled={busy} />} />
         <p className="m-0 text-[12.5px] text-[var(--help)]">{t("publication.authorProfileHint")}</p>
-        {failed && <Warn>{t("publication.authorProfileSaveFailed")}</Warn>}
         <button type="submit" hidden aria-hidden="true" />
         <div className="flex justify-end gap-2">
           <Btn disabled={busy} onClick={() => setEditing(false)}>{uiText("ui.common.cancel")}</Btn>

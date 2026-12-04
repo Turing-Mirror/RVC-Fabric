@@ -41,7 +41,6 @@
     "ignoreEnabled": "Ignorar dispositivos marcados",
     "input": "Entrada",
     "output": "Salida",
-    "close": "Cerrar",
     "deviceCheckFailed": "No se pudo completar la comprobación de audio. Pruebe el modo de compatibilidad o seleccione otro dispositivo en los ajustes de audio.",
     "trim": "Recortar audio",
     "trimStart": "Inicio (segundos)",
@@ -2266,7 +2265,6 @@
     },
     "guideStart": "Iniciar la guía",
     "trouble": {
-      "title": "No se pudo iniciar el cambio de voz",
       "dismiss": "Cerrar",
       "check": "Comprobar",
       "voice": {
@@ -2477,7 +2475,9 @@
     "archiveEntrySizeLimit": "Un archivo del paquete comprimido supera el tamaño descomprimido permitido. Se detuvo la extracción.",
     "archiveTotalSizeLimit": "El tamaño total descomprimido del archivo supera el límite permitido. Se detuvo la extracción.",
     "updateSignatureInvalid": "La firma del editor o la información de la versión del paquete de actualización no es válida, por lo que no se puede instalar. Descargue el instalador oficial.",
-    "updateVersionRejected": "Esta actualización no cumple los requisitos de versión de esta instalación o la degradaría, por lo que no se puede instalar."
+    "updateVersionRejected": "Esta actualización no cumple los requisitos de versión de esta instalación o la degradaría, por lo que no se puede instalar.",
+    "errCommunityUnavailable": "El servicio comunitario no está disponible temporalmente. Inténtelo de nuevo más tarde.",
+    "errCommunityLoadFailed": "No se pudo cargar la lista de voces de la comunidad."
   },
   "extras": {
     "engineTitle": "Recursos del motor",

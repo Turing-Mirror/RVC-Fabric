@@ -10,7 +10,7 @@ import { tip } from "../lib/glossary";
 import { openDownloadModels } from "../lib/downloadModels";
 import { openHelpSection } from "../lib/helpNav";
 import { CkptAdvanced } from "./CkptAdvanced";
-import { ErrorNote } from "./ErrorNote";
+import { ErrorDialog, InlineRowError } from "./ErrorNote";
 import { ToolActions, ToolBody, ToolTitleActions } from "./ToolWindow";
 import { t } from "../i18n/t";
 import { listText } from "../lib/text";
@@ -284,8 +284,6 @@ export function TrainPanel() {
   };
   const prog = active?.progress;
   const [msg, setMsg] = useState("");
-  // 配一个能按的按钮要靠错误码，光有文案认不出来是哪一类错。
-  const [msgCode, setMsgCode] = useState("");
   // msg 这一格既报错也报成功。「复制完整错误 / 打开日志」只在报错时才该出现，
   // 所以两条路分开走，别让 ErrorNote 去猜。
   const [msgErr, setMsgErr] = useState(false);
@@ -451,7 +449,6 @@ export function TrainPanel() {
   const start = async () => {
     if (addingRef.current) return;
     showInfo("");
-    setMsgCode("");
     addingRef.current = true;
     setAdding(true);
     try {
@@ -831,7 +828,7 @@ export function TrainPanel() {
                         className="py-0.5 text-[11.5px] text-[var(--meta)] break-all leading-snug"
                       >
                         <span className="font-medium text-[var(--ink-muted)]">{t("s.itemPrefix", { v0: f.name })}</span>
-                        <ErrorNote text={f.reason} feature="training" />
+                        <InlineRowError text={f.reason} feature="training" className="mt-0.5" />
                       </li>
                     ))}
                   </ul>
@@ -871,14 +868,16 @@ export function TrainPanel() {
           </div>
         ) : null}
 
-        {msg ? (
-          <ErrorNote feature="training"
-            text={msg}
-            error={msgErr}
-            code={msgCode}
-            onEditTrainingCopy={editTrainingCopy}
-          />
+        {msg && !msgErr ? (
+          <p className="m-0 mt-3 text-[12.5px] text-[var(--ink-muted)] break-all leading-relaxed whitespace-pre-wrap">{msg}</p>
         ) : null}
+        <ErrorDialog
+          open={Boolean(msg && msgErr)}
+          onClose={() => { setMsg(""); setMsgErr(false); }}
+          feature="training"
+          text={msg}
+          onEditTrainingCopy={editTrainingCopy}
+        />
 
         {/* 进阶设置的按钮进了底栏，展开的内容留在这里 —— 那是一整块表单，塞进
             操作栏没地方放。展开时把它滚进视野，否则按钮在窗口底部、内容在正文

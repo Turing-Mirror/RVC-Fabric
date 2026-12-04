@@ -1,11 +1,10 @@
-import { ErrorNote } from "./ErrorNote";
-import { diagnosticOf } from "../lib/diagnostics";
+import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n as useUiI18n, SearchBox, useMenu, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
 import { useI18n } from "../i18n";
 import { openExternal } from "../lib/plaza";
 import { PUBLICATION_PAGE_SIZE, publication, publicationError, validUrl, type CatalogModel } from "../lib/communityPublication";
-import { Btn, PageHead, Warn } from "./ui";
+import { Btn, PageHead } from "./ui";
 import { CatalogTransition } from "./CatalogTransition";
 import { CommunityAuthorProfileActions } from "./CommunityAuthorProfileActions";
 import { CommunityPublicationCard, CommunityPublicationCards, publicationGroups } from "./CommunityPublicationCard";
@@ -151,6 +150,12 @@ export function CommunityModelList({ list, ownName, ownAuthor, authorActive, sho
   const { t: uiText } = useUiI18n();
   const menu = useMenu();
   const { query, search, profile, page, visiblePage, result, error, busy, availablePages, setQuery, setPage, retry } = list;
+  useErrorNoticeEffect(error, {
+    key: "community-models",
+    feature: "store",
+    active: authorActive ?? true,
+    extraAction: showRetry ? { label: t("s.38108eaa1d"), run: retry } : null,
+  });
   const results = useRef<HTMLDivElement>(null);
   const oldPage = useRef(visiblePage);
   useLayoutEffect(() => {
@@ -178,7 +183,6 @@ export function CommunityModelList({ list, ownName, ownAuthor, authorActive, sho
     {onBack && <PageHead title={profile?.name || ownName || t("s.voiceLinkAuthor")} back={onBack}
       actions={<CommunityAuthorProfileActions fallback={profile?.link} own={ownAuthor} active={authorActive} />} />}
     <div className="mb-4 mt-3"><SearchBox value={query} ariaLabel={uiText("ui.common.search")} onChange={setQuery} /></div>
-    {error && <Warn className="mb-4">{diagnosticOf(error) ? <ErrorNote text={error} feature="store" /> : error}{showRetry && <> <Btn text onClick={retry}>{t("s.38108eaa1d")}</Btn></>}</Warn>}
     <div ref={results} aria-busy={busy}>
       <CatalogTransition scope={search} page={visiblePage}>
         {result?.items.length ? (

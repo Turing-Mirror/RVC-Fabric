@@ -1,5 +1,5 @@
-import { ErrorNote } from "../components/ErrorNote";
-import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
+import { useErrorNoticeEffect } from "../components/ErrorNote";
+import { errorWithTitle } from "../lib/diagnostics";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { SearchBox, TextInput, usePageLeave } from "trm-ui";
 import { invoke } from "../lib/invoke";
@@ -91,6 +91,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
   const [scanned, setScanned] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useErrorNoticeEffect(error, { key: "audio-library", feature: "other" });
   // 来源行的「⋯」/右键菜单：绑定的是被点开的那条来源，跟左侧当前筛选无关。
   const [srcMenu, setSrcMenu] = useState<{ anchor: PopupAnchor; align: "left" | "right"; source: Source } | null>(null);
   // 关菜单时把焦点还给打开它的那枚按钮（右键打开的还给同一行的 ⋯）。
@@ -487,7 +488,6 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
           <Btn onClick={() => pick("directory")} disabled={busy}>{t("audio.importFolders")}</Btn>
         </>
       } />
-      {error ? diagnosticOf(error) ? <ErrorNote text={error} feature="other" /> : <p role="alert" className="flex-none text-[13px] text-[var(--danger-text)] mt-4 mb-0">{error}</p> : null}
       {notice ? <p role="status" className="flex-none text-[13px] text-[var(--meta)] mt-4 mb-0">{notice}</p> : null}
       {scanActive ? <div className="flex-none flex items-center gap-3 mt-4 text-[12.5px] text-[var(--meta)]" role="status">
         <span>{t("audio.scanProgress", { count: scanned })}</span>

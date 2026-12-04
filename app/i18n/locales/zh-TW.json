@@ -41,7 +41,6 @@
     "ignoreEnabled": "忽略已標記的故障裝置",
     "input": "輸入",
     "output": "輸出",
-    "close": "關閉",
     "deviceCheckFailed": "無法完成音訊裝置檢查。請嘗試相容模式，或在裝置與音訊設定中重新選擇裝置。",
     "trim": "裁剪音訊",
     "trimStart": "開始時間（秒）",
@@ -2266,7 +2265,6 @@
     },
     "guideStart": "開始新手引導",
     "trouble": {
-      "title": "變聲未能啟動",
       "dismiss": "知道了",
       "check": "執行自我檢查",
       "voice": {
@@ -2477,7 +2475,9 @@
     "archiveEntrySizeLimit": "壓縮檔中單一檔案的解壓縮大小超過允許上限，已停止解壓縮。",
     "archiveTotalSizeLimit": "壓縮檔總解壓縮大小超過允許上限，已停止解壓縮。",
     "updateSignatureInvalid": "更新套件的發布者簽章或發布資訊無效，無法安裝。請下載正式安裝套件。",
-    "updateVersionRejected": "此更新不符合本機版本要求，或會使版本降級，無法安裝。"
+    "updateVersionRejected": "此更新不符合本機版本要求，或會使版本降級，無法安裝。",
+    "errCommunityUnavailable": "社群服務暫時無法使用，請稍後再試。",
+    "errCommunityLoadFailed": "社群音色清單載入失敗。"
   },
   "extras": {
     "engineTitle": "引擎資源",

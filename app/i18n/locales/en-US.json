@@ -716,7 +716,7 @@
       "recordingDefault": "Recording (System default)"
     },
     "model": {
-      "safeLoadRejected": "无法安全加载模型“{name}”。该文件可能使用不安全的旧格式、不完整或已损坏。请从可信来源重新下载，或使用安全格式重新导出；本次未加载。\n原始错误：{error}"
+      "safeLoadRejected": "The model \"{name}\" cannot be loaded safely. The file may use an unsafe legacy format, be incomplete or be damaged. Download it again from a trusted source or export it again in a safe format. It was not loaded.\nOriginal error: {error}"
     }
   },
   "s": {
@@ -2473,11 +2473,11 @@
     "localApiParamSeed": "Random seed",
     "localApiParamSampleSteps": "Sampling steps",
     "recordDefaultDevice": "System default",
-    "archiveEntryCountLimit": "压缩包条目数量超过允许上限，已停止解压。",
-    "archiveEntrySizeLimit": "压缩包单个文件的解压大小超过允许上限，已停止解压。",
-    "archiveTotalSizeLimit": "压缩包总解压大小超过允许上限，已停止解压。",
-    "updateSignatureInvalid": "更新包的发布者签名或发布信息无效，无法安装。请下载正式安装包。",
-    "updateVersionRejected": "此更新不满足本机版本要求，或会使版本降级，无法安装。"
+    "archiveEntryCountLimit": "The archive contains more entries than allowed. Extraction stopped.",
+    "archiveEntrySizeLimit": "A file in the archive exceeds the allowed extracted size. Extraction stopped.",
+    "archiveTotalSizeLimit": "The total extracted size of the archive exceeds the allowed limit. Extraction stopped.",
+    "updateSignatureInvalid": "The publisher signature or release information of the update package is invalid, so it cannot be installed. Download the official installer.",
+    "updateVersionRejected": "This update does not meet the version requirements of this installation or would downgrade it, so it cannot be installed."
   },
   "extras": {
     "engineTitle": "Engine resources",

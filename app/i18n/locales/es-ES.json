@@ -716,7 +716,7 @@
       "recordingDefault": "Grabando (Predeterminado del sistema)"
     },
     "model": {
-      "safeLoadRejected": "无法安全加载模型“{name}”。该文件可能使用不安全的旧格式、不完整或已损坏。请从可信来源重新下载，或使用安全格式重新导出；本次未加载。\n原始错误：{error}"
+      "safeLoadRejected": "No se puede cargar de forma segura el modelo «{name}». Es posible que el archivo use un formato antiguo no seguro, esté incompleto o esté dañado. Vuelva a descargarlo de una fuente de confianza o vuelva a exportarlo en un formato seguro. No se ha cargado.\nError original: {error}"
     }
   },
   "s": {
@@ -2473,11 +2473,11 @@
     "localApiParamSeed": "Semilla aleatoria",
     "localApiParamSampleSteps": "Pasos de muestreo",
     "recordDefaultDevice": "Predeterminado del sistema",
-    "archiveEntryCountLimit": "压缩包条目数量超过允许上限，已停止解压。",
-    "archiveEntrySizeLimit": "压缩包单个文件的解压大小超过允许上限，已停止解压。",
-    "archiveTotalSizeLimit": "压缩包总解压大小超过允许上限，已停止解压。",
-    "updateSignatureInvalid": "更新包的发布者签名或发布信息无效，无法安装。请下载正式安装包。",
-    "updateVersionRejected": "此更新不满足本机版本要求，或会使版本降级，无法安装。"
+    "archiveEntryCountLimit": "El archivo comprimido contiene más entradas de las permitidas. Se detuvo la extracción.",
+    "archiveEntrySizeLimit": "Un archivo del paquete comprimido supera el tamaño descomprimido permitido. Se detuvo la extracción.",
+    "archiveTotalSizeLimit": "El tamaño total descomprimido del archivo supera el límite permitido. Se detuvo la extracción.",
+    "updateSignatureInvalid": "La firma del editor o la información de la versión del paquete de actualización no es válida, por lo que no se puede instalar. Descargue el instalador oficial.",
+    "updateVersionRejected": "Esta actualización no cumple los requisitos de versión de esta instalación o la degradaría, por lo que no se puede instalar."
   },
   "extras": {
     "engineTitle": "Recursos del motor",

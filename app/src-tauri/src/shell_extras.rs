@@ -30,30 +30,18 @@ use crate::{config, paths, worker};
 /// the window is out of the way, so the tray must always exist — not only when
 /// the user picked "minimise to tray".
 pub fn install_tray(app: &AppHandle) -> Result<(), String> {
-    let show = MenuItem::with_id(
-        app,
-        "show",
-        &crate::i18n::t("tray.show"),
-        true,
-        None::<&str>,
-    )
-    .map_err(|e| e.to_string())?;
+    let show = MenuItem::with_id(app, "show", crate::i18n::t("tray.show"), true, None::<&str>)
+        .map_err(|e| e.to_string())?;
     let toggle = MenuItem::with_id(
         app,
         "toggle",
-        &crate::i18n::t("tray.toggle"),
+        crate::i18n::t("tray.toggle"),
         true,
         None::<&str>,
     )
     .map_err(|e| e.to_string())?;
-    let quit = MenuItem::with_id(
-        app,
-        "quit",
-        &crate::i18n::t("tray.quit"),
-        true,
-        None::<&str>,
-    )
-    .map_err(|e| e.to_string())?;
+    let quit = MenuItem::with_id(app, "quit", crate::i18n::t("tray.quit"), true, None::<&str>)
+        .map_err(|e| e.to_string())?;
     let menu = Menu::with_items(app, &[&show, &toggle, &quit]).map_err(|e| e.to_string())?;
 
     TrayIconBuilder::with_id("main")
@@ -191,12 +179,12 @@ mod audio_hotkey_conflict_tests {
         };
         assert!(!audio_conflicts_with_legacy_config(
             &config,
-            &[binding.clone()]
+            std::slice::from_ref(&binding)
         ));
         config.insert("hotkey_toggle_vc".into(), json!("CmdOrCtrl+F12"));
         assert!(audio_conflicts_with_legacy_config(
             &config,
-            &[binding.clone()]
+            std::slice::from_ref(&binding)
         ));
         assert!(audio_conflicts_with_legacy_config(
             &config,
@@ -208,7 +196,7 @@ mod audio_hotkey_conflict_tests {
         config.insert("hotkey_toggle_vc".into(), json!(""));
         assert!(!audio_conflicts_with_legacy_config(
             &config,
-            &[binding.clone()]
+            std::slice::from_ref(&binding)
         ));
         config.insert("hotkey_toggle_vc".into(), json!("CmdOrCtrl+F12"));
         assert!(!audio_conflicts_with_legacy_config(
@@ -668,7 +656,7 @@ pub fn run_perf_bench(root: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| crate::i18n::t("s.c8c05e7db7"))?;
     let script = root.join("tools").join("benchmark_realtime.py");
     if !script.is_file() {
-        return Err(crate::i18n::t("s.c41c6ca117").into());
+        return Err(crate::i18n::t("s.c41c6ca117"));
     }
 
     let cfg = config::read(root);
@@ -689,7 +677,7 @@ pub fn run_perf_bench(root: &Path) -> Result<PathBuf, String> {
             .trim()
             .to_string();
         if alt.is_empty() || !Path::new(&alt).is_file() {
-            return Err(crate::i18n::t("s.40019094c0").into());
+            return Err(crate::i18n::t("s.40019094c0"));
         }
         alt
     };
@@ -797,7 +785,7 @@ pub fn run_perf_bench(root: &Path) -> Result<PathBuf, String> {
         return Err(crate::i18n::t("s.470a002848"));
     }
     if !json_out.is_file() {
-        return Err(crate::i18n::t("s.f9e62f8c38").into());
+        return Err(crate::i18n::t("s.f9e62f8c38"));
     }
     Ok(json_out)
 }
@@ -1739,7 +1727,7 @@ pub fn reveal(path: &Path) -> Result<(), String> {
 /// * `tray` — hide, keep converting. That is the point of having a tray.
 /// * `exit` — stop the stream, then quit.
 /// * `ask`  — hand it to the UI, which offers the same two choices plus
-///            「记住我的选择」, like the Tk shell.
+///   「记住我的选择」, like the Tk shell.
 pub fn install_close_handler(app: &AppHandle) {
     let Some(win) = app.get_webview_window("main") else {
         return;

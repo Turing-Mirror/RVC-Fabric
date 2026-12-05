@@ -606,7 +606,7 @@ fn autostart_get() -> autostart::AutostartStatus {
 
 #[tauri::command]
 fn autostart_set(enabled: bool) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| autostart::set(enabled))();
+    let result: Result<_, String> = autostart::set(enabled);
     result.map_err(|error| crate::diagnostics::command_error("autostart_set", error))
 }
 
@@ -637,10 +637,10 @@ async fn cover_resolve_many(
 fn pick_wallpaper(window: tauri::WebviewWindow) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(Some(&window))
         .add_filter(
-            &crate::i18n::t("s.be8da62ea1"),
+            crate::i18n::t("s.be8da62ea1"),
             &["jpg", "jpeg", "png", "webp", "bmp"],
         )
-        .set_title(&crate::i18n::t("s.501fdcd3ef"))
+        .set_title(crate::i18n::t("s.501fdcd3ef"))
         .pick_file()
         .map(|p| p.to_string_lossy().into_owned());
     // 壁纸可以是盘上任何一张图，asset 协议只放行选中的这一个文件。
@@ -772,7 +772,7 @@ fn legacy_hotkey_set(
 
 #[tauri::command]
 fn legacy_hotkeys_status(app: AppHandle) -> Result<Vec<Value>, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| shell_extras::legacy_hotkey_status(&app))();
+    let result: Result<_, String> = shell_extras::legacy_hotkey_status(&app);
     result.map_err(|error| crate::diagnostics::command_error("legacy_hotkeys_status", error))
 }
 
@@ -786,7 +786,7 @@ fn audio_hotkeys_get(
 
 #[tauri::command]
 fn audio_hotkeys_status(app: AppHandle) -> Result<Vec<Value>, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| shell_extras::audio_hotkey_status(&app))();
+    let result: Result<_, String> = shell_extras::audio_hotkey_status(&app);
     result.map_err(|error| crate::diagnostics::command_error("audio_hotkeys_status", error))
 }
 
@@ -1060,22 +1060,15 @@ fn onboarding_status(
 /// 那边跑。没有 cfg 门的话 `std::os::windows` 直接让整个 crate 编不过。
 #[tauri::command]
 fn open_sound_settings() -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            std::process::Command::new("explorer.exe")
-                .arg("ms-settings:sound")
-                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-                .spawn()
-                .map(|_| ())
-                .map_err(|e| e.to_string())
-        }
-        #[cfg(not(windows))]
-        {
-            Err(i18n::t("s.vcrWindowsOnly"))
-        }
-    })();
+    let result: Result<_, String> = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:sound")
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    };
     result.map_err(|error| crate::diagnostics::command_error("open_sound_settings", error))
 }
 
@@ -1491,7 +1484,7 @@ fn open_external(app: AppHandle, url: String) -> Result<(), crate::diagnostics::
     let result: Result<_, String> = (|| {
         let ok = url.starts_with("https://") || url.starts_with("http://");
         if !ok {
-            return Err(crate::i18n::t("s.88d3b1cad9").into());
+            return Err(crate::i18n::t("s.88d3b1cad9"));
         }
         use tauri_plugin_opener::OpenerExt;
         app.opener()
@@ -1784,13 +1777,13 @@ fn separate_pick(
     let d = shell_extras::dialog_on(Some(&window));
     let folder = dir || input_folder.unwrap_or(false);
     let picked = if folder {
-        d.set_title(&crate::i18n::t("s.cb12ce77e7")).pick_folder()
+        d.set_title(crate::i18n::t("s.cb12ce77e7")).pick_folder()
     } else {
         d.add_filter(
-            &crate::i18n::t("s.461189f186"),
+            crate::i18n::t("s.461189f186"),
             &["wav", "mp3", "flac", "m4a", "ogg", "wma", "aac"],
         )
-        .set_title(&crate::i18n::t("s.7ba52d2bf3"))
+        .set_title(crate::i18n::t("s.7ba52d2bf3"))
         .pick_file()
     }
     .map(|p| p.to_string_lossy().into_owned());
@@ -1816,7 +1809,14 @@ async fn separate_start(
         let aggression = aggression.unwrap_or(10).min(20);
         // 一次分离是几十秒到几分钟，绝不能占着 IPC 线程 —— 那就是窗口全程卡死。
         tauri::async_runtime::spawn_blocking(move || {
-            separate::run(&app, &root, &input, &output, &model, &format, aggression)
+            let separation = separate::Separation {
+                input: &input,
+                output: &output,
+                model: &model,
+                format: &format,
+                aggression,
+            };
+            separate::run(&app, &root, separation)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -1854,13 +1854,11 @@ fn tools_open_downloads(
     reason: Option<String>,
     filter: Option<String>,
 ) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
-        tool_window::focus_main_downloads(
-            &app,
-            reason.as_deref().unwrap_or(""),
-            filter.as_deref().unwrap_or(""),
-        )
-    })();
+    let result: Result<_, String> = tool_window::focus_main_downloads(
+        &app,
+        reason.as_deref().unwrap_or(""),
+        filter.as_deref().unwrap_or(""),
+    );
     result.map_err(|error| crate::diagnostics::command_error("tools_open_downloads", error))
 }
 
@@ -1871,13 +1869,13 @@ fn tools_open_help(
     section: Option<String>,
 ) -> Result<(), crate::diagnostics::CommandError> {
     let result: Result<_, String> =
-        (|| tool_window::focus_main_help(&app, section.as_deref().unwrap_or("train")))();
+        tool_window::focus_main_help(&app, section.as_deref().unwrap_or("train"));
     result.map_err(|error| crate::diagnostics::command_error("tools_open_help", error))
 }
 
 #[tauri::command]
 fn tools_open_audio(app: AppHandle) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| tool_window::focus_main_audio(&app))();
+    let result: Result<_, String> = tool_window::focus_main_audio(&app);
     result.map_err(|error| crate::diagnostics::command_error("tools_open_audio", error))
 }
 
@@ -2079,7 +2077,7 @@ fn sts_rename_input(
 
 #[tauri::command]
 fn sts_reveal_input(path: String) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| sts::reveal_path(&path))();
+    let result: Result<_, String> = sts::reveal_path(&path);
     result.map_err(|error| crate::diagnostics::command_error("sts_reveal_input", error))
 }
 
@@ -2158,6 +2156,8 @@ fn mic_test_stop() {
 }
 
 #[tauri::command]
+// Tauri commands take each argument by name from the frontend, so the list mirrors the IPC call.
+#[allow(clippy::too_many_arguments)]
 async fn sts_start(
     app: AppHandle,
     state: State<'_, Mutex<AppState>>,
@@ -2201,19 +2201,16 @@ async fn sts_start(
         opts.owner = owner;
         opts.excluded = excluded;
         tauri::async_runtime::spawn_blocking(move || {
-            sts::run(
-                &app,
-                &root,
-                &input,
-                &output,
+            let conversion = sts::Conversion {
+                input: &input,
+                output: &output,
                 pitch,
-                &f0method,
+                f0method: &f0method,
                 index_rate,
-                &model_path,
-                &index_path,
-                opts,
-                manifest,
-            )
+                model_path: &model_path,
+                index_path: &index_path,
+            };
+            sts::run(&app, &root, conversion, opts, manifest)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -2448,7 +2445,14 @@ async fn tts_speak(
     let result: Result<_, String> = async {
         let root = root_clone(&state)?;
         tauri::async_runtime::spawn_blocking(move || {
-            tts::run(&app, &root, &text, &voice, rate, pitch, use_rvc)
+            let speech = tts::Speech {
+                text: &text,
+                voice: &voice,
+                rate,
+                pitch,
+                use_rvc,
+            };
+            tts::run(&app, &root, speech)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -2472,16 +2476,14 @@ async fn voice_audition(
         let root = root_clone(&state)?;
         tauri::async_runtime::spawn_blocking(move || {
             let text = crate::i18n::t("s.auditionText");
-            tts::run_with_model(
-                &app,
-                &root,
-                &text,
-                voice.as_deref().unwrap_or(""),
-                0,
-                0,
-                true,
-                &model_path,
-            )
+            let speech = tts::Speech {
+                text: &text,
+                voice: voice.as_deref().unwrap_or(""),
+                rate: 0,
+                pitch: 0,
+                use_rvc: true,
+            };
+            tts::run_with_model(&app, &root, speech, &model_path)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -2620,7 +2622,7 @@ fn train_status(
 #[tauri::command]
 fn train_pick_dataset(window: tauri::WebviewWindow) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(Some(&window))
-        .set_title(&crate::i18n::t("s.612dddefc4"))
+        .set_title(crate::i18n::t("s.612dddefc4"))
         .pick_folder()
         .map(|p| p.to_string_lossy().into_owned());
     if let Some(ref p) = picked {
@@ -2633,7 +2635,7 @@ fn train_pick_dataset(window: tauri::WebviewWindow) -> Option<String> {
 #[tauri::command]
 fn train_pick_output_dir(window: tauri::WebviewWindow) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(Some(&window))
-        .set_title(&crate::i18n::t("s.trainOutPick"))
+        .set_title(crate::i18n::t("s.trainOutPick"))
         .pick_folder()
         .map(|p| p.to_string_lossy().into_owned());
     // 训练输出目录在模型页之外：音色的封面要从那里读，得放行。
@@ -2793,6 +2795,8 @@ async fn engine_force_kill(
 }
 
 #[tauri::command]
+// Tauri commands take each argument by name from the frontend, so the list mirrors the IPC call.
+#[allow(clippy::too_many_arguments)]
 async fn engine_set_hot(
     app: AppHandle,
     state: State<'_, Mutex<AppState>>,
@@ -2907,7 +2911,7 @@ fn engine_set_hot_inner(
         }
     }
     if payload.is_empty() {
-        return Err(crate::i18n::t("s.40018c2fe1").into());
+        return Err(crate::i18n::t("s.40018c2fe1"));
     }
     // 底栏拖音高/共鸣以前只 set_hot、不写盘：界面重启后仍显示旧数（来自
     // app_config），但 inuse 还是 0，引擎按默认起 —— 显示对、声音不对。
@@ -2977,7 +2981,7 @@ async fn engine_list_devices(
 
 fn list_devices_blocking(root: std::path::PathBuf) -> Result<Value, String> {
     let root = &root;
-    if !paths::runtime_ready(&root) {
+    if !paths::runtime_ready(root) {
         return Ok(json!({
             "state": "error",
             "error": crate::i18n::t("s.9f39847f54"),
@@ -2986,18 +2990,18 @@ fn list_devices_blocking(root: std::path::PathBuf) -> Result<Value, String> {
             "hostapis": []
         }));
     }
-    if !worker::is_worker_alive(&root) {
-        worker::start_worker(&root)?;
-        let st = worker::wait_worker_ready(&root, 90_000);
+    if !worker::is_worker_alive(root) {
+        worker::start_worker(root)?;
+        let st = worker::wait_worker_ready(root, 90_000);
         if st.get("state").and_then(|v| v.as_str()) == Some("error") {
             return Ok(st);
         }
     }
     // 派发失败直接透出：不能把盘上那份旧设备列表当成「刷新成功」交回去。
-    let seq = worker::send_command(&root, "list_devices", Map::new())?;
+    let seq = worker::send_command(root, "list_devices", Map::new())?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while std::time::Instant::now() < deadline {
-        let st = worker::status_for_ui(&root);
+        let st = worker::status_for_ui(root);
         // 只认 devices_seq 对号：worker 在枚举收尾（成功或失败）时才写它。
         // last_cmd_seq 只证明认领了命令，那时盘上的列表还是上一次的旧数据。
         let done = st
@@ -3008,7 +3012,7 @@ fn list_devices_blocking(root: std::path::PathBuf) -> Result<Value, String> {
         if done {
             return Ok(st);
         }
-        if !worker::is_worker_alive(&root) {
+        if !worker::is_worker_alive(root) {
             return Err(crate::i18n::t("s.wkDiedListDevices"));
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
@@ -3099,10 +3103,10 @@ async fn provision_start(
 
 #[tauri::command]
 fn provision_cancel() -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
+    let result: Result<_, String> = {
         provision::cancel_provision();
         Ok(())
-    })();
+    };
     result.map_err(|error| crate::diagnostics::command_error("provision_cancel", error))
 }
 
@@ -3401,7 +3405,7 @@ async fn voices_import(
             None => {
                 let picked = voices::pick_import_files(Some(&window));
                 if picked.is_empty() {
-                    return Err(crate::i18n::t("s.a5ffdc95ee").into());
+                    return Err(crate::i18n::t("s.a5ffdc95ee"));
                 }
                 picked
             }
@@ -3588,11 +3592,11 @@ async fn store_install(
 
 #[tauri::command]
 fn store_cancel(voice_id: Option<String>) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
+    let result: Result<_, String> = {
         // Empty / omitted id cancels everything in flight.
         store::cancel_store_download(voice_id.as_deref().unwrap_or(""));
         Ok(())
-    })();
+    };
     result.map_err(|error| crate::diagnostics::command_error("store_cancel", error))
 }
 

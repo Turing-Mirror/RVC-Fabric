@@ -26,7 +26,7 @@ pub struct CommandError {
     pub message: String,
     pub message_code: Option<String>,
     pub params: Value,
-    pub diagnostic: Diagnostic,
+    pub diagnostic: Box<Diagnostic>,
 }
 impl CommandError {
     pub fn encoded(&self) -> String {
@@ -93,7 +93,7 @@ pub fn failure(evidence: Evidence, message: String) -> CommandError {
         message,
         message_code: evidence.source_code,
         params: Value::Object(evidence.source_params),
-        diagnostic,
+        diagnostic: Box::new(diagnostic),
     }
 }
 
@@ -307,31 +307,31 @@ impl LogSlice {
 }
 
 pub fn event(mut value: Value, feature: Feature) -> Value {
-    if value["phase"] == "error" || value["state"] == "error" || value["phase"] == "skip" {
-        if value.get("diagnostic").is_none() {
-            let raw = value["error"]
-                .as_str()
-                .or_else(|| value["reason"].as_str())
-                .or_else(|| value["message"].as_str())
-                .unwrap_or("");
-            let error = decode(raw).unwrap_or_else(|| {
-                let mut e = worker_evidence(feature, &value);
-                if raw == crate::i18n::t("s.a5ffdc95ee") {
-                    e.context.outcome = Some(Outcome::Cancelled);
-                }
-                failure(e, raw.to_owned())
-            });
-            value["diagnostic"] = json!(error.diagnostic);
-            value["message"] = json!(error.message);
-            if value.get("error").is_some() {
-                value["error"] = json!(error.message);
+    if (value["phase"] == "error" || value["state"] == "error" || value["phase"] == "skip")
+        && value.get("diagnostic").is_none()
+    {
+        let raw = value["error"]
+            .as_str()
+            .or_else(|| value["reason"].as_str())
+            .or_else(|| value["message"].as_str())
+            .unwrap_or("");
+        let error = decode(raw).unwrap_or_else(|| {
+            let mut e = worker_evidence(feature, &value);
+            if raw == crate::i18n::t("s.a5ffdc95ee") {
+                e.context.outcome = Some(Outcome::Cancelled);
             }
-            if value.get("message_code").is_none() {
-                value["message_code"] = json!(error.message_code);
-            }
-            if value.get("params").is_none() {
-                value["params"] = error.params;
-            }
+            failure(e, raw.to_owned())
+        });
+        value["diagnostic"] = json!(error.diagnostic);
+        value["message"] = json!(error.message);
+        if value.get("error").is_some() {
+            value["error"] = json!(error.message);
+        }
+        if value.get("message_code").is_none() {
+            value["message_code"] = json!(error.message_code);
+        }
+        if value.get("params").is_none() {
+            value["params"] = error.params;
         }
     }
     if value["phase"] == "done" && value["skip"].as_u64().unwrap_or(0) > 0 {
@@ -519,7 +519,7 @@ pub fn status(mut value: Value, feature: Feature) -> Value {
     if cache.len() >= 64 {
         cache.clear();
     }
-    cache.insert(key, diagnostic.clone());
+    cache.insert(key, (*diagnostic).clone());
     value["diagnostic"] = json!(diagnostic);
     value
 }
@@ -619,7 +619,7 @@ pub fn status_error(root: &Path, value: Value, feature: Feature) -> String {
             message,
             message_code: source["message_code"].as_str().map(str::to_owned),
             params: source["message_params"].clone(),
-            diagnostic,
+            diagnostic: Box::new(diagnostic),
         }
         .encoded(),
         Err(_) => command_error("engine_start", message).encoded(),

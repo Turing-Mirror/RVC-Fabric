@@ -255,12 +255,11 @@ fn find_cover(folder: &Path) -> Option<String> {
             for e in rd.flatten() {
                 let p = e.path();
                 let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-                if name.eq_ignore_ascii_case(&format!("cover{ext}"))
-                    || name.to_ascii_lowercase().ends_with(ext)
+                if (name.eq_ignore_ascii_case(&format!("cover{ext}"))
+                    || name.to_ascii_lowercase().ends_with(ext))
+                    && p.is_file()
                 {
-                    if p.is_file() {
-                        return Some(p.to_string_lossy().into_owned());
-                    }
+                    return Some(p.to_string_lossy().into_owned());
                 }
             }
         }
@@ -356,12 +355,11 @@ fn path_inside_dir(path: &Path, folder: &Path) -> bool {
 
 fn ensure_index_in_model_dir(model_dir: &Path, index_src: &Path) -> Result<String, String> {
     if !index_src.is_file()
-        || index_src
+        || !index_src
             .extension()
             .and_then(|s| s.to_str())
             .unwrap_or("")
-            .to_ascii_lowercase()
-            != "index"
+            .eq_ignore_ascii_case("index")
     {
         return Err(crate::i18n::t("s.voiceNotIndexFile"));
     }
@@ -865,7 +863,7 @@ pub fn select_voice(root: &Path, path: &str, dir: &str, name: &str) -> Result<Va
     }
     let m = found.ok_or_else(|| crate::i18n::t("s.8cfc8f198c"))?;
     if m.get("missing").and_then(|v| v.as_bool()).unwrap_or(false) {
-        return Err(crate::i18n::t("s.01eba6e7b6").into());
+        return Err(crate::i18n::t("s.01eba6e7b6"));
     }
     let mut cfg = load_app_config(root);
     cfg.insert(
@@ -1106,10 +1104,10 @@ pub fn list_index_bindings(root: &Path, model_dir: &str) -> Result<Value, String
 pub(crate) fn guard_model_dir(root: &Path, md: &Path) -> Result<(), String> {
     let models = paths::models_dir(root);
     let Ok(md_c) = md.canonicalize() else {
-        return Err(crate::i18n::t("s.3c07b16355").into());
+        return Err(crate::i18n::t("s.3c07b16355"));
     };
     let Ok(root_c) = models.canonicalize() else {
-        return Err(crate::i18n::t("s.3ba595eced").into());
+        return Err(crate::i18n::t("s.3ba595eced"));
     };
     // 1.5.3 起音色可以合法地待在音色库外：训练自定义存放目录
     // （`train_output_dir`，可以指到另一个盘）落下来的音色会被列进模型页，
@@ -1128,7 +1126,7 @@ pub(crate) fn guard_model_dir(root: &Path, md: &Path) -> Result<(), String> {
         .map(|e| md_c.starts_with(e))
         .unwrap_or(false);
     if !in_models && !in_extra {
-        return Err(crate::i18n::t("s.899c21edd3").into());
+        return Err(crate::i18n::t("s.899c21edd3"));
     }
     // starts_with is also true when the paths are equal, so without this a
     // delete_voice(models_dir) would recursively wipe the whole library. The UI
@@ -1136,7 +1134,7 @@ pub(crate) fn guard_model_dir(root: &Path, md: &Path) -> Result<(), String> {
     // app and it should not be one bad argument away. 训练输出根目录同样不能
     // 整根删（那里还有切片/特征/日志，删了等于把训练现场也端了）。
     if md_c == root_c || extra_c.as_ref().map(|e| md_c == *e).unwrap_or(false) {
-        return Err(crate::i18n::t("s.b43921940c").into());
+        return Err(crate::i18n::t("s.b43921940c"));
     }
     Ok(())
 }
@@ -1253,9 +1251,9 @@ pub fn unbind_index(root: &Path, model_dir: &str, index_path: &str) -> Result<Va
 
 pub fn pick_index_file(win: Option<&tauri::WebviewWindow>) -> Option<String> {
     crate::shell_extras::dialog_on(win)
-        .add_filter(&crate::i18n::t("s.dc66c55a2e"), &["index"])
-        .add_filter(&crate::i18n::t("s.778fc8f994"), &["*"])
-        .set_title(&crate::i18n::t("s.6832505652"))
+        .add_filter(crate::i18n::t("s.dc66c55a2e"), &["index"])
+        .add_filter(crate::i18n::t("s.778fc8f994"), &["*"])
+        .set_title(crate::i18n::t("s.6832505652"))
         .pick_file()
         .map(|p| p.to_string_lossy().into_owned())
 }
@@ -1682,7 +1680,7 @@ pub fn delete_profile(root: &Path, model_dir: &str, profile_id: &str) -> Result<
     let md = PathBuf::from(model_dir);
     guard_model_dir(root, &md)?;
     if profile_id.is_empty() {
-        return Err(crate::i18n::t("s.5584cc4752").into());
+        return Err(crate::i18n::t("s.5584cc4752"));
     }
     let path = profile_path(&md, profile_id)?;
     let _ = fs::remove_file(&path);
@@ -1704,15 +1702,15 @@ pub fn import_profile(
     model_dir: &str,
 ) -> Result<Value, String> {
     let path = crate::shell_extras::dialog_on(win)
-        .add_filter(&crate::i18n::t("s.5ec6f626c3"), &["tmvp", "json"])
-        .set_title(&crate::i18n::t("s.a49f8d4a05"))
+        .add_filter(crate::i18n::t("s.5ec6f626c3"), &["tmvp", "json"])
+        .set_title(crate::i18n::t("s.a49f8d4a05"))
         .pick_file()
         .ok_or_else(|| crate::i18n::t("s.a5ffdc95ee"))?;
     let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let mut data: Value =
         serde_json::from_str(&raw).map_err(|e| crate::i18n::te("s.a5a2f91ea1", &(e)))?;
     if !data.is_object() {
-        return Err(crate::i18n::t("s.dab1a19c29").into());
+        return Err(crate::i18n::t("s.dab1a19c29"));
     }
     let fresh_id = || {
         format!(
@@ -1768,11 +1766,11 @@ pub fn export_active_profile(
         .unwrap_or("")
         .to_string();
     if pid.is_empty() {
-        return Err(crate::i18n::t("s.fffda47f1e").into());
+        return Err(crate::i18n::t("s.fffda47f1e"));
     }
     let src = profile_path(&md, &pid)?;
     if !src.is_file() {
-        return Err(crate::i18n::t("s.8af26d69aa").into());
+        return Err(crate::i18n::t("s.8af26d69aa"));
     }
     let name = read_json(&src)
         .get("name")
@@ -1786,8 +1784,8 @@ pub fn export_active_profile(
         .collect();
     let dest = crate::shell_extras::dialog_on(win)
         .set_file_name(format!("{safe}.tmvp"))
-        .add_filter(&crate::i18n::t("s.5ec6f626c3"), &["tmvp"])
-        .set_title(&crate::i18n::t("s.217b12a5cb"))
+        .add_filter(crate::i18n::t("s.5ec6f626c3"), &["tmvp"])
+        .set_title(crate::i18n::t("s.217b12a5cb"))
         .save_file()
         .ok_or_else(|| crate::i18n::t("s.a5ffdc95ee"))?;
     fs::copy(&src, &dest).map_err(|e| e.to_string())?;
@@ -1800,9 +1798,9 @@ pub fn export_active_profile(
 
 pub fn pick_import_files(win: Option<&tauri::WebviewWindow>) -> Vec<String> {
     crate::shell_extras::dialog_on(win)
-        .add_filter(&crate::i18n::t("s.c4301894a2"), &["pth", "index", "zip"])
-        .add_filter(&crate::i18n::t("s.778fc8f994"), &["*"])
-        .set_title(&crate::i18n::t("s.54b3625b92"))
+        .add_filter(crate::i18n::t("s.c4301894a2"), &["pth", "index", "zip"])
+        .add_filter(crate::i18n::t("s.778fc8f994"), &["*"])
+        .set_title(crate::i18n::t("s.54b3625b92"))
         .pick_files()
         .unwrap_or_default()
         .into_iter()
@@ -2049,6 +2047,8 @@ pub fn delete_voice(root: &Path, model_dir: &str) -> Result<Value, String> {
     fn clear_ro(p: &Path) {
         if let Ok(meta) = fs::metadata(p) {
             let mut perms = meta.permissions();
+            // Windows only clears the read-only attribute here; there are no Unix mode bits to widen.
+            #[allow(clippy::permissions_set_readonly_false)]
             perms.set_readonly(false);
             let _ = fs::set_permissions(p, perms);
         }
@@ -2163,7 +2163,7 @@ pub fn rename_voice(root: &Path, model_dir: &str, new_name: &str) -> Result<Valu
     guard_model_dir(root, &md)?;
     let name = new_name.trim();
     if name.is_empty() {
-        return Err(crate::i18n::t("s.ca898456b2").into());
+        return Err(crate::i18n::t("s.ca898456b2"));
     }
     let mut side = read_sidecar(&md);
     side.insert("name".into(), json!(name));
@@ -2399,7 +2399,7 @@ fn decode_base64(s: &str) -> Option<Vec<u8>> {
 
 fn encode_base64(data: &[u8]) -> String {
     const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let a = chunk[0] as u32;
         let b = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
@@ -2496,15 +2496,15 @@ pub fn cover_to_data_url(src: &str) -> Result<String, String> {
 pub fn pick_cover_image(win: Option<&tauri::WebviewWindow>) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(win)
         .add_filter(
-            &crate::i18n::t("s.be8da62ea1"),
+            crate::i18n::t("s.be8da62ea1"),
             &["jpg", "jpeg", "png", "webp", "bmp"],
         )
-        .set_title(&crate::i18n::t("models.pickCover"))
+        .set_title(crate::i18n::t("models.pickCover"))
         .pick_file()
         .map(|p| p.to_string_lossy().into_owned());
-    if let (Some(w), Some(ref p)) = (win, picked.as_ref()) {
+    if let (Some(w), Some(p)) = (win, picked.as_ref()) {
         use tauri::Manager;
-        crate::asset_scope::grant_file(&w.app_handle(), p);
+        crate::asset_scope::grant_file(w.app_handle(), p);
     }
     picked
 }
@@ -2528,12 +2528,12 @@ pub fn set_cover(root: &Path, model_dir: &str, image_data_url: &str) -> Result<V
     }
     let data = decode_base64(b64).ok_or_else(|| crate::i18n::t("models.coverBadImage"))?;
     if data.is_empty() || data.len() > MAX_COVER_BYTES {
-        return Err(crate::i18n::t("models.coverBadImage").into());
+        return Err(crate::i18n::t("models.coverBadImage"));
     }
     let is_jpeg = data.len() >= 3 && data[0] == 0xFF && data[1] == 0xD8;
     let is_png = data.len() > 8 && data[0..4] == [0x89, 0x50, 0x4E, 0x47];
     if !is_jpeg && !is_png {
-        return Err(crate::i18n::t("models.coverBadImage").into());
+        return Err(crate::i18n::t("models.coverBadImage"));
     }
     let ext = if is_png { "png" } else { "jpg" };
     // 先清掉另一种扩展名的旧自定义封面，别让目录里同时躺两张。
@@ -2589,7 +2589,7 @@ pub fn reset_cover(root: &Path, model_dir: &str) -> Result<Value, String> {
 pub fn promote_legacy(root: &Path, pth_path: &str) -> Result<Value, String> {
     let src = PathBuf::from(pth_path);
     if !src.is_file() {
-        return Err(crate::i18n::t("s.6f0a06a10f").into());
+        return Err(crate::i18n::t("s.6f0a06a10f"));
     }
     import_pth(root, &src)
 }
@@ -2603,7 +2603,7 @@ pub fn open_models_dir(root: &Path) -> Result<(), String> {
             .arg(d.as_os_str())
             .spawn()
             .map_err(|e| e.to_string())?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(windows))]
     {

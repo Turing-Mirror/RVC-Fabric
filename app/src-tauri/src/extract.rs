@@ -41,7 +41,7 @@ fn check_path_safety(name: &str) -> Result<(), String> {
     let name = name.replace('\\', "/");
     let name = name.trim_start_matches('/');
     if name.is_empty() {
-        return Err(crate::i18n::t("s.70f6a74f68").into());
+        return Err(crate::i18n::t("s.70f6a74f68"));
     }
     if name.len() > 1 && name.as_bytes().get(1) == Some(&b':') {
         return Err(crate::i18n::te("s.099b711760", &(name)));
@@ -189,7 +189,7 @@ pub fn extract_runtime_tar_into(
     }
     if !(candidate.join("python.exe")).is_file() {
         let _ = fs::remove_dir_all(staging);
-        return Err(crate::i18n::t("s.b4817b7fdf").into());
+        return Err(crate::i18n::t("s.b4817b7fdf"));
     }
 
     if let Some(parent) = target.parent() {
@@ -203,7 +203,7 @@ pub fn extract_runtime_tar_into(
 
     if !target.join("python.exe").is_file() {
         let _ = fs::remove_dir_all(target);
-        return Err(crate::i18n::t("s.101fd24d34").into());
+        return Err(crate::i18n::t("s.101fd24d34"));
     }
     Ok(())
 }
@@ -294,7 +294,7 @@ pub fn extract_zip_selected(
             // No symlink is meaningful in a voice/UI package.
             if entry
                 .unix_mode()
-                .map_or(false, |mode| mode & 0o170000 == 0o120000)
+                .is_some_and(|mode| mode & 0o170000 == 0o120000)
             {
                 return Err(crate::i18n::te("s.4a02ebe151", &name));
             }

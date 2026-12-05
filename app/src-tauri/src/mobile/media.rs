@@ -304,13 +304,15 @@ fn convert(s: &Service, id: &str, name: &str, models: &[Value], pitch: i32) {
             let result = crate::sts::run(
                 s.backend.app()?,
                 &s.root,
-                &input.to_string_lossy(),
-                &folder.to_string_lossy(),
-                pitch,
-                "rmvpe",
-                model["index_rate"].as_f64().unwrap_or(0.0),
-                string(model, "path"),
-                string(model, "index"),
+                crate::sts::Conversion {
+                    input: &input.to_string_lossy(),
+                    output: &folder.to_string_lossy(),
+                    pitch,
+                    f0method: "rmvpe",
+                    index_rate: model["index_rate"].as_f64().unwrap_or(0.0),
+                    model_path: string(model, "path"),
+                    index_path: string(model, "index"),
+                },
                 opts,
                 None,
             )?;

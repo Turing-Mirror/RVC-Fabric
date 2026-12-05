@@ -287,13 +287,15 @@ fn convert_all(
         let res = crate::sts::run(
             app,
             root,
-            &raw.to_string_lossy(),
-            &dst_dir.to_string_lossy(),
-            pitch,
-            &f0method,
-            index_rate,
-            &pth,
-            &index,
+            crate::sts::Conversion {
+                input: &raw.to_string_lossy(),
+                output: &dst_dir.to_string_lossy(),
+                pitch,
+                f0method: &f0method,
+                index_rate,
+                model_path: &pth,
+                index_path: &index,
+            },
             opts,
             None,
         );

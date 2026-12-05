@@ -373,14 +373,14 @@ pub fn apply_gui_patch(
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     if url.is_empty() {
-        return Err(crate::i18n::t("s.099b3eb863").into());
+        return Err(crate::i18n::t("s.099b3eb863"));
     }
     // download_file skips verification when the expected hash is empty, so an
     // absent sha256 in the catalog would mean "apply whatever this URL
     // returns" — for code that becomes the UI. Refuse instead of trusting the
     // feed to always be well-formed.
     if sha256.len() != 64 || !sha256.bytes().all(|c| c.is_ascii_hexdigit()) {
-        return Err(crate::i18n::t("s.a6af760282").into());
+        return Err(crate::i18n::t("s.a6af760282"));
     }
     // IPC URL/hash are hints only. Re-fetch and authenticate the release in Rust.
     let cat = crate::plaza::fetch_release_feed("app.json", feed_timeout())?;
@@ -410,7 +410,7 @@ pub fn apply_gui_patch(
     let payload = single_child_dir(&stage).unwrap_or_else(|| stage.clone());
     if !payload.join("index.html").is_file() {
         let _ = std::fs::remove_dir_all(&stage);
-        return Err(crate::i18n::t("s.f0098a67e2").into());
+        return Err(crate::i18n::t("s.f0098a67e2"));
     }
 
     // Persist only authenticated version information for subsequent rollback checks.
@@ -475,6 +475,68 @@ fn installer_urls(raw: &Value, picked: &tauri::Url) -> Vec<tauri::Url> {
         }
     }
     urls
+}
+
+// ---------------------------------------------------------------------------
+// Strategy B — replace the executable via the Tauri updater
+// ---------------------------------------------------------------------------
+
+/// Check the signed updater feed and install if a newer build is published.
+///
+/// Signature verification is done by the plugin against the pubkey compiled
+/// into the binary. Both update paths also authenticate the release metadata
+/// and payload digest before installation.
+pub async fn run_app_updater(app: &tauri::AppHandle) -> Result<Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+
+    // Without a signing key pair there is nothing to verify against, and
+    // shipping an unverified exe replacement is worse than not having the
+    // feature. Say so plainly instead of failing with a plugin error.
+    let updater = app.updater().map_err(|_| crate::i18n::t("s.6a3b354477"))?;
+    let Some(update) = updater
+        .check()
+        .await
+        .map_err(|e| crate::download::plain_error(&e.to_string()))?
+    else {
+        return Ok(json!({"available": false, "local": APP_VERSION}));
+    };
+    let version = update.version.clone();
+    let release = &update.raw_json["release"];
+    let manifest = authenticate(release)?;
+    if manifest.version != version || field(release, "signature") != update.signature {
+        return Err(crate::i18n::t("s.updateSignatureInvalid"));
+    }
+    validate_installer_version(&manifest, &effective_version(), APP_VERSION)?;
+    let mut errors = Vec::new();
+    let mut installed = false;
+    for url in installer_urls(&update.raw_json, &update.download_url) {
+        let mut attempt = update.clone();
+        attempt.download_url = url;
+        match attempt.download(|_chunk, _total| {}, || {}).await {
+            Ok(bytes) => {
+                verify_release_digest(&bytes, &manifest.sha256)?;
+                let _lock = UPDATE_INSTALL_LOCK
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner());
+                validate_installer_version(&manifest, &effective_version(), APP_VERSION)?;
+                attempt
+                    .install(bytes)
+                    .map_err(|error| crate::download::plain_error(&error.to_string()))?;
+                installed = true;
+                break;
+            }
+            Err(e) => errors.push(e.to_string()),
+        }
+    }
+    if !installed {
+        return Err(crate::download::plain_error(&errors.join("; ")));
+    }
+    Ok(json!({
+        "available": true,
+        "installed": true,
+        "version": version,
+        "restart_required": true,
+    }))
 }
 
 #[cfg(test)]
@@ -679,66 +741,4 @@ mod tests {
         assert_eq!(compare_versions("", "1.3.0"), 0);
         assert_eq!(compare_versions("1.2.3.4", "1.3.0"), 0);
     }
-}
-
-// ---------------------------------------------------------------------------
-// Strategy B — replace the executable via the Tauri updater
-// ---------------------------------------------------------------------------
-
-/// Check the signed updater feed and install if a newer build is published.
-///
-/// Signature verification is done by the plugin against the pubkey compiled
-/// into the binary. Both update paths also authenticate the release metadata
-/// and payload digest before installation.
-pub async fn run_app_updater(app: &tauri::AppHandle) -> Result<Value, String> {
-    use tauri_plugin_updater::UpdaterExt;
-
-    // Without a signing key pair there is nothing to verify against, and
-    // shipping an unverified exe replacement is worse than not having the
-    // feature. Say so plainly instead of failing with a plugin error.
-    let updater = app.updater().map_err(|_| crate::i18n::t("s.6a3b354477"))?;
-    let Some(update) = updater
-        .check()
-        .await
-        .map_err(|e| crate::download::plain_error(&e.to_string()))?
-    else {
-        return Ok(json!({"available": false, "local": APP_VERSION}));
-    };
-    let version = update.version.clone();
-    let release = &update.raw_json["release"];
-    let manifest = authenticate(release)?;
-    if manifest.version != version || field(release, "signature") != update.signature {
-        return Err(crate::i18n::t("s.updateSignatureInvalid"));
-    }
-    validate_installer_version(&manifest, &effective_version(), APP_VERSION)?;
-    let mut errors = Vec::new();
-    let mut installed = false;
-    for url in installer_urls(&update.raw_json, &update.download_url) {
-        let mut attempt = update.clone();
-        attempt.download_url = url;
-        match attempt.download(|_chunk, _total| {}, || {}).await {
-            Ok(bytes) => {
-                verify_release_digest(&bytes, &manifest.sha256)?;
-                let _lock = UPDATE_INSTALL_LOCK
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner());
-                validate_installer_version(&manifest, &effective_version(), APP_VERSION)?;
-                attempt
-                    .install(bytes)
-                    .map_err(|error| crate::download::plain_error(&error.to_string()))?;
-                installed = true;
-                break;
-            }
-            Err(e) => errors.push(e.to_string()),
-        }
-    }
-    if !installed {
-        return Err(crate::download::plain_error(&errors.join("; ")));
-    }
-    Ok(json!({
-        "available": true,
-        "installed": true,
-        "version": version,
-        "restart_required": true,
-    }))
 }

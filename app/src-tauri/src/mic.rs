@@ -56,7 +56,7 @@ fn emit(app: &AppHandle, phase: &str, peak: Option<f64>, sec: Option<f64>, messa
     if let Some(v) = sec {
         body["sec"] = json!(v);
     }
-    let _ = crate::diagnostics::emit(&app, "mic-test", body);
+    let _ = crate::diagnostics::emit(app, "mic-test", body);
 }
 
 /// worker 报的稳定标识 → 界面文案的键。诊断认不出原因时，这句话作为原因显示。
@@ -282,11 +282,11 @@ mod tests {
     #[test]
     fn the_heard_threshold_separates_speech_from_room_noise() {
         // 安静房间的底噪 / 未插线的输入
-        assert!(-60.0 < HEARD_PEAK_DB);
-        assert!(-90.0 < HEARD_PEAK_DB);
+        const { assert!(-60.0 < HEARD_PEAK_DB) };
+        const { assert!(-90.0 < HEARD_PEAK_DB) };
         // 正常说话的峰值
-        assert!(-20.0 > HEARD_PEAK_DB);
-        assert!(-40.0 > HEARD_PEAK_DB);
+        const { assert!(-20.0 > HEARD_PEAK_DB) };
+        const { assert!(-40.0 > HEARD_PEAK_DB) };
     }
 
     /// 标识对不上时必须退回 worker 那句中文，不能变成空字符串 ——

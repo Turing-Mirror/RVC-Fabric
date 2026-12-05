@@ -38,19 +38,19 @@ pub fn pick(win: Option<&tauri::WebviewWindow>, kind: &str) -> Option<String> {
     let d = crate::shell_extras::dialog_on(win);
     match kind {
         "folder" => d
-            .set_title(&crate::i18n::t("s.ckptPickFolder"))
+            .set_title(crate::i18n::t("s.ckptPickFolder"))
             .pick_folder(),
         "onnx" => d
             .add_filter("ONNX", &["onnx"])
-            .set_title(&crate::i18n::t("s.ckptPickOnnx"))
+            .set_title(crate::i18n::t("s.ckptPickOnnx"))
             .save_file(),
         "f0" => d
-            .add_filter(&crate::i18n::t("s.ckptPickF0"), &["txt", "csv", "f0"])
-            .set_title(&crate::i18n::t("s.ckptPickF0"))
+            .add_filter(crate::i18n::t("s.ckptPickF0"), &["txt", "csv", "f0"])
+            .set_title(crate::i18n::t("s.ckptPickF0"))
             .pick_file(),
         _ => d
             .add_filter("PTH", &["pth", "pt"])
-            .set_title(&crate::i18n::t("s.ckptPickPth"))
+            .set_title(crate::i18n::t("s.ckptPickPth"))
             .pick_file(),
     }
     .map(|p| p.to_string_lossy().into_owned())
@@ -61,10 +61,10 @@ fn preflight(root: &Path, action: &str, req: &Value) -> Result<(), String> {
         return Err(crate::i18n::te("s.ckptBadAction", &action));
     }
     if !paths::runtime_ready(root) {
-        return Err(crate::i18n::t("s.dc92f52f68").into());
+        return Err(crate::i18n::t("s.dc92f52f68"));
     }
     if !worker_script(root).is_file() {
-        return Err(crate::i18n::t("s.5164f3e0db").into());
+        return Err(crate::i18n::t("s.5164f3e0db"));
     }
     if action == "merge" || action == "extract" {
         let name = req.get("name").and_then(|v| v.as_str()).unwrap_or("");
@@ -78,7 +78,7 @@ pub fn run(app: &AppHandle, root: &Path, mut req: Value) -> Result<Value, String
     {
         let mut g = BUSY.lock().unwrap_or_else(|e| e.into_inner());
         if *g {
-            return Err(crate::i18n::t("s.ckptBusy").into());
+            return Err(crate::i18n::t("s.ckptBusy"));
         }
         *g = true;
     }
@@ -184,7 +184,7 @@ fn run_inner(
             let _ = child.kill();
             let _ = child.wait();
             trace.note("cancelled by user");
-            return Err(crate::i18n::t("s.a5ffdc95ee").into());
+            return Err(crate::i18n::t("s.a5ffdc95ee"));
         }
         let Ok(v) = serde_json::from_str::<Value>(&line) else {
             continue;

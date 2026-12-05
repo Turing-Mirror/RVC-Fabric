@@ -457,30 +457,29 @@ impl Application for AudioApp {
                 opts.format = args["format"].as_str().unwrap_or("wav").into();
                 opts.protect = args["protect"].as_f64().unwrap_or(opts.protect);
                 opts.rms_mix_rate = args["rmsMixRate"].as_f64().unwrap_or(opts.rms_mix_rate);
-                sts::run(
-                    &self.app,
-                    &self.root,
-                    args["input"].as_str().unwrap(),
-                    &output.to_string_lossy(),
-                    args["pitch"].as_i64().unwrap_or(0) as i32,
-                    args["f0method"].as_str().unwrap_or("rmvpe"),
-                    args["indexRate"].as_f64().unwrap_or(0.75),
-                    args["modelPath"].as_str().unwrap(),
-                    args["indexPath"].as_str().unwrap_or(""),
-                    opts,
-                    None,
-                )
+                let output = output.to_string_lossy();
+                let conversion = sts::Conversion {
+                    input: args["input"].as_str().unwrap(),
+                    output: &output,
+                    pitch: args["pitch"].as_i64().unwrap_or(0) as i32,
+                    f0method: args["f0method"].as_str().unwrap_or("rmvpe"),
+                    index_rate: args["indexRate"].as_f64().unwrap_or(0.75),
+                    model_path: args["modelPath"].as_str().unwrap(),
+                    index_path: args["indexPath"].as_str().unwrap_or(""),
+                };
+                sts::run(&self.app, &self.root, conversion, opts, None)
             }
-            "audio.separate" => separate::run_owned(
-                &self.app,
-                &self.root,
-                args["input"].as_str().unwrap(),
-                &output.to_string_lossy(),
-                args["model"].as_str().unwrap(),
-                args["format"].as_str().unwrap_or("wav"),
-                args["aggression"].as_u64().unwrap_or(10) as u32,
-                Some(context.id.clone()),
-            ),
+            "audio.separate" => {
+                let output = output.to_string_lossy();
+                let separation = separate::Separation {
+                    input: args["input"].as_str().unwrap(),
+                    output: &output,
+                    model: args["model"].as_str().unwrap(),
+                    format: args["format"].as_str().unwrap_or("wav"),
+                    aggression: args["aggression"].as_u64().unwrap_or(10) as u32,
+                };
+                separate::run_owned(&self.app, &self.root, separation, Some(context.id.clone()))
+            }
             _ => Err("Unknown capability".into()),
         };
         ended.store(true, Ordering::Release);

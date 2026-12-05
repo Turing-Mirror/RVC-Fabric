@@ -88,7 +88,7 @@ impl PcmMapping {
     /// delayed microphone can never build up seconds of audible latency.
     pub fn read_into(&mut self, out: &mut [f32], max_lag_frames: u32) -> Result<usize, String> {
         let channels = self.header.format.channels as usize;
-        if out.len() % channels != 0
+        if !out.len().is_multiple_of(channels)
             || max_lag_frames == 0
             || max_lag_frames > self.header.capacity_frames
         {

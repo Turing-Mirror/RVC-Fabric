@@ -682,7 +682,7 @@ pub(crate) fn download(
         .map_err(|e| check_cancel(&guard.cancel).err().unwrap_or(e));
     if let Err(ref e) = r {
         let _ = crate::diagnostics::emit(
-            &app,
+            app,
             "extra-progress",
             json!({
                 "key": key,
@@ -763,7 +763,7 @@ fn download_inner(
 
     check_cancel(cancel)?;
     let _ = crate::diagnostics::emit(
-        &app,
+        app,
         "extra-progress",
         json!({ "key": key, "phase": "done", "done": total.max(1),
                 "total": total.max(1), "message": &crate::i18n::t("s.4bbcf94739") }),
@@ -830,7 +830,7 @@ mod tests {
     }
 
     fn sha(c: char) -> String {
-        std::iter::repeat(c).take(64).collect()
+        std::iter::repeat_n(c, 64).collect()
     }
 
     #[test]

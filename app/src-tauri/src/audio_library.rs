@@ -332,7 +332,7 @@ fn collect(
             } else if kind.is_file() && audio_file(&item.path()) {
                 files.push(item.path());
                 *found += 1;
-                if *found % 32 == 0 {
+                if (*found).is_multiple_of(32) {
                     progress(*found);
                 }
             }
@@ -1207,14 +1207,14 @@ pub async fn audio_library_pick(
             let picker = crate::shell_extras::dialog_on(Some(&window));
             let paths = match kind.as_str() {
                 "file" => picker
-                    .set_title(&crate::i18n::t("audio.importFiles"))
+                    .set_title(crate::i18n::t("audio.importFiles"))
                     .add_filter(
-                        &crate::i18n::t("audio.title"),
+                        crate::i18n::t("audio.title"),
                         &["wav", "mp3", "flac", "m4a", "ogg", "aac", "opus"],
                     )
                     .pick_files(),
                 "directory" => picker
-                    .set_title(&crate::i18n::t("audio.importFolders"))
+                    .set_title(crate::i18n::t("audio.importFolders"))
                     .pick_folders(),
                 _ => return Err("audio_pick_kind_invalid".into()),
             };
@@ -1241,14 +1241,14 @@ pub async fn audio_library_pick_replacement(
             let picker = crate::shell_extras::dialog_on(Some(&window));
             let path = match kind.as_str() {
                 "file" => picker
-                    .set_title(&crate::i18n::t("audio.relinkFile"))
+                    .set_title(crate::i18n::t("audio.relinkFile"))
                     .add_filter(
-                        &crate::i18n::t("audio.title"),
+                        crate::i18n::t("audio.title"),
                         &["wav", "mp3", "flac", "m4a", "ogg", "aac", "opus"],
                     )
                     .pick_file(),
                 "directory" => picker
-                    .set_title(&crate::i18n::t("audio.relinkSource"))
+                    .set_title(crate::i18n::t("audio.relinkSource"))
                     .pick_folder(),
                 _ => return Err("audio_pick_kind_invalid".into()),
             };
@@ -1617,7 +1617,7 @@ pub async fn audio_library_export(
                 .collect();
             let Some(target) = crate::shell_extras::dialog_on(Some(&window))
                 .add_filter("WAV", &["wav"])
-                .set_title(&crate::i18n::t("audio.exportWav"))
+                .set_title(crate::i18n::t("audio.exportWav"))
                 .set_file_name(format!("{suggested}.wav"))
                 .save_file()
             else {
@@ -1806,7 +1806,13 @@ mod tests {
     fn copying_keeps_original_and_uses_managed_media() {
         let f = Fixture::new();
         let original = f.audio("song.wav");
-        let st = import(&f.0, &[original.clone()], ImportMode::Copy, true).unwrap();
+        let st = import(
+            &f.0,
+            std::slice::from_ref(&original),
+            ImportMode::Copy,
+            true,
+        )
+        .unwrap();
         assert_ne!(st.assets[0].path, original.to_string_lossy());
         assert!(Path::new(&st.assets[0].path).is_file());
         assert_eq!(fs::read(original).unwrap(), b"fixture");
@@ -1876,9 +1882,21 @@ mod tests {
     fn reference_refresh_does_not_mask_missing_managed_copy() {
         let f = Fixture::new();
         let original = f.audio("song.wav");
-        let copied = import(&f.0, &[original.clone()], ImportMode::Copy, true).unwrap();
+        let copied = import(
+            &f.0,
+            std::slice::from_ref(&original),
+            ImportMode::Copy,
+            true,
+        )
+        .unwrap();
         let managed = copied.assets[0].path.clone();
-        let both = import(&f.0, &[f.0.clone()], ImportMode::Reference, true).unwrap();
+        let both = import(
+            &f.0,
+            std::slice::from_ref(&f.0),
+            ImportMode::Reference,
+            true,
+        )
+        .unwrap();
         assert_eq!(both.assets.len(), 1);
         fs::remove_file(managed).unwrap();
         let updated = refresh(&f.0, &both.sources[1].id).unwrap();

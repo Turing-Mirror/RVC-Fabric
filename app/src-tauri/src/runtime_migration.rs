@@ -96,7 +96,7 @@ pub fn status(root: &Path) -> Value {
 
 fn emit(app: &AppHandle, phase: &str, message: String, percent: u8) {
     let _ = crate::diagnostics::emit(
-        &app,
+        app,
         "runtime-migration-progress",
         json!({
             "phase": phase,

@@ -50,10 +50,9 @@ fn store_progress_payload(id: &str, phase: &str, done: u64, total: u64, message:
 /// 「服务器拒绝提供该文件，清单中的地址可能已过期」。
 fn voice_download_urls(root: &Path, url: &str) -> Vec<String> {
     let mut urls = crate::hf::download_urls_with(url, &crate::mirrors::hf_endpoints(root));
-    if url.starts_with(crate::engine_assets::CNB_REPO) {
+    if let Some(suffix) = url.strip_prefix(crate::engine_assets::CNB_REPO) {
         // 同一个附件路径搬到每个镜像基址上。官方仓库自己不用重排 —— 它
         // 已经是 urls[0]；只追加清单里配置的备份基址。
-        let suffix = &url[crate::engine_assets::CNB_REPO.len()..];
         for base in crate::mirrors::lfs_bases(root) {
             if base == crate::engine_assets::CNB_REPO {
                 continue;
@@ -684,14 +683,11 @@ pub fn resolve_covers(root: &Path, urls: &[String]) -> Map<String, Value> {
     let out: Mutex<Map<String, Value>> = Mutex::new(Map::new());
     let next = AtomicUsize::new(0);
     // 连接复用：每个 URL 各建一个 Client 等于每张封面都重握手一次。
-    let client = match reqwest::blocking::Client::builder()
+    let client = reqwest::blocking::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(30))
         .build()
-    {
-        Ok(c) => Some(c),
-        Err(_) => None,
-    };
+        .ok();
     let lanes = urls.len().clamp(1, 8); // 封面是小图，8 路并行加快批次返回，少拖后腿
     std::thread::scope(|s| {
         for _ in 0..lanes {
@@ -1044,16 +1040,29 @@ fn copy_i18n_fields(entry: &Value, extra: &mut Map<String, Value>) {
     }
 }
 
+/// The sidecar fields written next to an installed voice.
+struct VoiceConfig<'a> {
+    name: &'a str,
+    online_id: &'a str,
+    index_path: &'a str,
+    source: &'a str,
+    official: bool,
+    extra: &'a Map<String, Value>,
+}
+
 fn write_voice_config(
     dest_dir: &Path,
     dest_pth: &Path,
-    name: &str,
-    online_id: &str,
-    index_path: &str,
-    source: &str,
-    official: bool,
-    extra: &Map<String, Value>,
+    config: VoiceConfig,
 ) -> Result<Value, String> {
+    let VoiceConfig {
+        name,
+        online_id,
+        index_path,
+        source,
+        official,
+        extra,
+    } = config;
     let mut side = Map::new();
     side.insert("name".into(), json!(name));
     side.insert(
@@ -1201,7 +1210,7 @@ pub fn install_voice_pack_zip(
         let pth = find_first(&content, "pth").ok_or_else(|| crate::i18n::t("s.41e7454584"))?;
         let size = pth.metadata().map(|m| m.len()).unwrap_or(0);
         if size < MIN_PTH_BYTES {
-            return Err(crate::i18n::t("s.713173a2d7").into());
+            return Err(crate::i18n::t("s.713173a2d7"));
         }
         // optional pack config
         let pack_cfg = {
@@ -1411,12 +1420,14 @@ pub fn install_voice_pack_zip(
         let info = write_voice_config(
             &work_dir,
             &dest_pth,
-            &name,
-            online_id,
-            &index_path,
-            source,
-            official,
-            &extra,
+            VoiceConfig {
+                name: &name,
+                online_id,
+                index_path: &index_path,
+                source,
+                official,
+                extra: &extra,
+            },
         )?;
         if package.is_some() {
             let backup = tmp.with_extension("previous");
@@ -1599,7 +1610,7 @@ pub fn install_voice_entry(app: AppHandle, root: PathBuf, entry: Value) -> Resul
     }
 
     if pth_url.is_empty() {
-        return Err(crate::i18n::t("s.5ca65185f2").into());
+        return Err(crate::i18n::t("s.5ca65185f2"));
     }
     // multi-file install
     let vid = safe_model_dir_name(if id.is_empty() { &name } else { &id })?;
@@ -1647,7 +1658,7 @@ pub fn install_voice_entry(app: AppHandle, root: PathBuf, entry: Value) -> Resul
     }
     if pth_tmp.metadata().map(|m| m.len()).unwrap_or(0) < MIN_PTH_BYTES {
         drop_cancel_flag(&id);
-        return Err(crate::i18n::t("s.281cb87781").into());
+        return Err(crate::i18n::t("s.281cb87781"));
     }
 
     if stage_only {
@@ -1751,12 +1762,14 @@ pub fn install_voice_entry(app: AppHandle, root: PathBuf, entry: Value) -> Resul
     let info = write_voice_config(
         &dest_dir,
         &dest_pth,
-        &name,
-        &vid,
-        &index_path,
-        source,
-        official,
-        &extra,
+        VoiceConfig {
+            name: &name,
+            online_id: &vid,
+            index_path: &index_path,
+            source,
+            official,
+            extra: &extra,
+        },
     );
     drop_cancel_flag(&id);
     let info = info?;
@@ -1836,7 +1849,7 @@ pub fn staged_status(root: &Path) -> Value {
 pub fn reveal_staged(root: &Path, voice_id: &str) -> Result<(), String> {
     let dir = staged_dir(root, voice_id)?;
     if !dir.is_dir() {
-        return Err(crate::i18n::t("s.0c6c58c683").into());
+        return Err(crate::i18n::t("s.0c6c58c683"));
     }
     crate::shell_extras::reveal(&dir.join("x"))
 }
@@ -1989,12 +2002,14 @@ fn install_staged_files(
     write_voice_config(
         &dest_dir,
         &dest_pth,
-        name,
-        &vid,
-        &index_path,
-        source,
-        official,
-        &extra,
+        VoiceConfig {
+            name,
+            online_id: &vid,
+            index_path: &index_path,
+            source,
+            official,
+            extra: &extra,
+        },
     )
 }
 

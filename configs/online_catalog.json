@@ -16900,42 +16900,20 @@
       "key": "voice-isolation",
       "label": "仅本人声音",
       "dest": "assets/voice_isolation",
-      "notes": "过滤他人说话声，只保留你的声音。",
+      "notes": "保留靠近麦克风的本人声音，抑制远处人声与环境混响。",
       "group": "realtime",
       "recommended": false,
       "order": 10,
-      "size_bytes": 105865553,
+      "size_bytes": 5693672,
       "files": [
         {
-          "name": "enroll.onnx",
-          "sha256": "81f305c9b7a32f13d1401f53bb4c6301826a607c9e807e60912f36ef1b9fae29",
-          "size_bytes": 21023799,
+          "name": "nearfield_v5.onnx",
+          "sha256": "e07c819ce2c02b773daadb845f4fcff3efb94a9d31d68dd69237946a7c101661",
+          "size_bytes": 5693672,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/39eec37ccc14e45d7e624810c341516fd01e2087/fabric/extras/voice-isolation/enroll.onnx",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/enroll.onnx"
-          ],
-          "release_tag": "voice-isolation"
-        },
-        {
-          "name": "chunk_int8.onnx",
-          "sha256": "c50ffdc8d723fd4f91cb08889f3d0143491f95967b705f35c444a0b4afe88172",
-          "size_bytes": 56560589,
-          "channel": "release",
-          "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/47597297ee6ddf258fafffa443d46760a2deb30a/fabric/extras/voice-isolation/chunk_int8.onnx",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/chunk_int8.onnx"
-          ],
-          "release_tag": "voice-isolation"
-        },
-        {
-          "name": "speaker.onnx",
-          "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
-          "size_bytes": 28281165,
-          "channel": "release",
-          "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/f1426658dad12706f1be75dd6f15496fbc49ce00/fabric/extras/voice-isolation/speaker.onnx",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/speaker.onnx"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/master/fabric/extras/voice-isolation/nearfield_v5.onnx",
+            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/nearfield_v5.onnx"
           ],
           "release_tag": "voice-isolation"
         }

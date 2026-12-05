@@ -2,8 +2,9 @@ import { ErrorDialog } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "../lib/invoke";
+import { Switch } from "trm-ui";
 import { Btn } from "./ui";
-import { Field, Toggle } from "./controls";
+import { Field } from "./controls";
 import { Select } from "./Select";
 import { MicTest } from "./MicTest";
 import { Modal } from "./Modal";
@@ -307,7 +308,11 @@ function DevicesStep({ status, workerAlive, devicesBusy, onReloadDevices }: Prop
         <div className="flex flex-col gap-4">
           <Field label={t("s.c15e33676a")} control={<Select full value={c.str("sg_input_device")} options={inputs} onChange={(v) => c.set("sg_input_device", v, true)} />} />
           <Field label={t("s.3aa83c304c")} control={<Select full value={c.str("sg_output_device")} options={outputs} onChange={(v) => c.set("sg_output_device", v, true)} />} />
-          <Toggle label={t("s.dcf690b953")} checked={c.bool("monitor_self")} onChange={(v) => void setMonitor(c, status, v)} />
+          <Field
+            label={t("s.dcf690b953")}
+            inline
+            control={<Switch label={t("s.dcf690b953")} checked={c.bool("monitor_self")} onChange={(v) => void setMonitor(c, status, v)} />}
+          />
           {c.bool("monitor_self") ? (
             <Field label={t("s.550c08627b")} control={<Select full value={c.str("monitor_device")} options={outputs} onChange={(v) => c.set("monitor_device", v, true)} />} />
           ) : null}
@@ -343,7 +348,11 @@ function TryStep({ status, running, starting, micDb, cableDb, onToggleRun, onRes
       <Title>{t("s.guide.try.title")}</Title>
       <Lead>{t("s.guide.try.body")}</Lead>
       <div className="mb-5">
-        <Toggle label={t("s.dcf690b953")} checked={c.bool("monitor_self")} disabled={starting} onChange={(v) => void monitor(v)} />
+        <Field
+          label={t("s.dcf690b953")}
+          inline
+          control={<Switch label={t("s.dcf690b953")} checked={c.bool("monitor_self")} disabled={starting} onChange={(v) => void monitor(v)} />}
+        />
       </div>
       <div className="flex items-center gap-4">
         <Btn primary={!running} busy={starting} onClick={onToggleRun}>

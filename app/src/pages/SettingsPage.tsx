@@ -1,12 +1,13 @@
 import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
 import { ErrorDialog, useErrorNoticeEffect } from "../components/ErrorNote";
-import { useEffect, useMemo, useRef, useState, memo } from "react";
-import { SearchBox, TextInput, usePageLeave } from "trm-ui";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, memo, type ComponentProps, type ReactNode } from "react";
+import { Filters, SearchBox, Switch, TextInput, usePageLeave } from "trm-ui";
 import { invoke, invokeFor } from "../lib/invoke";
 import { listen } from "../lib/listen";
-import { SegmentControl } from "../components/SegmentControl";
 import { CatalogTransition } from "../components/CatalogTransition";
-import { Block, Btn, HelpMark, PagePad, Warn } from "../components/ui";
+import { Block, Btn, Group, ListItem, PageHead, PagePad, Warn } from "../components/ui";
+import { openExternal } from "../lib/plaza";
+import { CREDITS } from "../lib/credits";
 import { Field, Select, Slider, Toggle } from "../components/controls";
 import { MicTest } from "../components/MicTest";
 import { VoiceIso } from "../components/VoiceIso";
@@ -30,6 +31,7 @@ const TAB_KEYS = [
   "general",
   "hotkeys",
   "update",
+  "credits",
 ] as const;
 
 export type SettingsTab = (typeof TAB_KEYS)[number];
@@ -73,6 +75,81 @@ function deviceOptions(list: unknown): { id: string; label: string }[] {
 
 const CARD =
   "bg-[var(--group)] rounded-[var(--r)] px-5 py-[22px] flex flex-col gap-6";
+
+/** 设置页搜索词（已转小写）。空串表示没在搜索。 */
+const SettingsQuery = createContext("");
+
+/** 搜索时，只在给出的文字里有搜索词才显示。 */
+function Searchable({ text, children }: { text: (string | undefined)[]; children: ReactNode }) {
+  const needle = useContext(SettingsQuery);
+  if (needle && !text.some((value) => value?.toLowerCase().includes(needle))) return null;
+  return <div data-setting className="flex flex-col gap-6">{children}</div>;
+}
+
+/** 一个设置项。搜索时只留标题或说明里有搜索词的项。 */
+function Setting(props: ComponentProps<typeof Field>) {
+  return <Searchable text={[props.label, props.tip, props.desc]}><Field {...props} /></Searchable>;
+}
+
+/** 开关类设置项：标题在左，开关在右，说明放进问号。 */
+function SwitchSetting({ label, tip, checked, onChange, disabled }: {
+  label: string;
+  tip?: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return <Setting label={label} tip={tip} inline
+    control={<Switch checked={checked} onChange={onChange} label={label} disabled={disabled} />} />;
+}
+
+/** 设置项以外的内容（按钮行、测试、提示）。搜索时不显示。 */
+function Extra({ children }: { children: ReactNode }) {
+  return useContext(SettingsQuery) ? null : <>{children}</>;
+}
+
+/** 一个设置卡片。搜索时若卡内无命中项则隐藏，避免多卡分类出现空卡片。 */
+function SettingCard({ className = "", children }: { className?: string; children: ReactNode }) {
+  const needle = useContext(SettingsQuery);
+  return (
+    <div className={`${CARD} ${needle ? "hidden has-[[data-setting]]:flex" : ""} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** 一个分类。搜索词命中分类名时整类显示；否则只在有命中的项时显示。 */
+function Section({ label, needle, children }: { label: string; needle: string; children: ReactNode }) {
+  const own = needle && !label.toLowerCase().includes(needle) ? needle : "";
+  return (
+    <SettingsQuery.Provider value={own}>
+      <div className={own ? "hidden has-[[data-setting]]:block" : undefined}>{children}</div>
+    </SettingsQuery.Provider>
+  );
+}
+
+/** 致谢：每组一块，名称旁给打开主页的按钮。 */
+function Credits() {
+  return (
+    <>
+      {CREDITS.map((group) => (
+        <Searchable key={group.titleKey} text={[t(group.titleKey), ...group.items.map((item) => item.name)]}>
+          <Block title={t(group.titleKey)} className="!mt-6">
+            <Group>
+              {group.items.map((item) => (
+                <ListItem
+                  key={item.name}
+                  title={item.name}
+                  right={<Btn onClick={() => void openExternal(item.url)}>{t("s.65fc81e161")}</Btn>}
+                />
+              ))}
+            </Group>
+          </Block>
+        </Searchable>
+      ))}
+    </>
+  );
+}
 
 /** 五段 EQ 的中心频率，必须和 `tools/dsp_fx.EQ_LABELS` 一致（引擎按下标取值）。 */
 const EQ_BANDS = ["60Hz", "250Hz", "1kHz", "4kHz", "8kHz"] as const;
@@ -148,6 +225,10 @@ function SettingsPageImpl({
     [t],
   );
   const [localTab, setLocalTab] = useState<TabKey>("device");
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  // 搜索时各分类一起列出命中的项；没在搜索时只显示当前分类。
+  const shown = (k: TabKey) => Boolean(needle) || tab === k;
   const tab = selectedTab ?? localTab;
   const setTab = (next: TabKey) => {
     setLocalTab(next);
@@ -268,26 +349,35 @@ function SettingsPageImpl({
   };
 
   return (
-    <div>
-      {/* 「联系社区」跟标签栏同一行，八个子设置都在 —— 卡住的人不会先想到
-          去翻「其他」页，得让求助的路在他正卡着的那一页上就看得见。 */}
-      <div className="px-[30px] pt-4 max-[1020px]:px-[22px] max-[720px]:px-4 flex items-center gap-3 flex-wrap">
-        <div className="min-w-0 overflow-x-auto">
-          <SegmentControl
-            options={TAB_KEYS.map((k) => ({ id: k, label: tabLabels[k] }))}
-            value={tab}
-            onChange={setTab}
-            className="!inline-flex !ml-0 max-w-full"
-          />
-        </div>
-        {onOpenCommunity ? (
-          <Btn className="ml-auto shrink-0" onClick={() => onOpenCommunity()}>
-            {t("s.contactCommunity")}
-          </Btn>
-        ) : null}
+    <PagePad width="read">
+      <PageHead
+        title={t("nav.settings")}
+        actions={
+          <>
+            <SearchBox
+              fit
+              value={query}
+              onChange={setQuery}
+              placeholder={t("settings.search")}
+              ariaLabel={t("settings.search")}
+              className="w-[240px]"
+            />
+            {onOpenCommunity ? (
+              <Btn onClick={() => onOpenCommunity()}>{t("s.contactCommunity")}</Btn>
+            ) : null}
+          </>
+        }
+      />
+      <div className="mt-3">
+        <Filters
+          value={(needle ? "" : tab) as TabKey}
+          options={TAB_KEYS.map((k) => ({ id: k, label: tabLabels[k] }))}
+          onChange={(next) => {
+            setQuery("");
+            setTab(next);
+          }}
+        />
       </div>
-
-      <PagePad>
         {c.restartKeys.length ? (
           <Warn
             className="mt-4"
@@ -317,10 +407,13 @@ function SettingsPageImpl({
         ) : null}
 
         {/* 分类按标签顺序左右切换，表单更新保留当前内容。 */}
-        <CatalogTransition scope={tab} order={TAB_KEYS}>
-        {c.loaded && tab === "device" ? (
+        <CatalogTransition scope={needle ? "search" : tab} order={needle ? undefined : TAB_KEYS}>
+        <div className="settings-results">
+        {c.loaded && shown("device") ? (
+          <Section label={tabLabels.device} needle={needle}>
           <Block
             title={t("s.9bef06a1f5")}
+            titleTip={t("s.d4b9d6c80f")}
             className="!mt-6"
             action={
               onOpenHelp ? (
@@ -328,10 +421,11 @@ function SettingsPageImpl({
               ) : undefined
             }
           >
-            <p className="text-[12.5px] text-[var(--help)] leading-relaxed m-0 mb-4 w-full min-w-0">{t("s.d4b9d6c80f")}</p>
-            <AudioRecoverySettings config={c.cfg} />
-            <div className={CARD}>
-              <Field
+            <Searchable text={[t("neptune.deviceCompatibility"), t("neptune.compatibilityHint"), t("neptune.ignoreEnabled"), t("neptune.ignoredHint")]}>
+              <AudioRecoverySettings config={c.cfg} />
+            </Searchable>
+            <SettingCard>
+              <Setting
                 label={t("s.47a991d18c")}
                 tip={TIPS.sg_hostapi}
                 control={
@@ -344,7 +438,7 @@ function SettingsPageImpl({
                 }
                 note={t("s.b663153cef", { v0: inputs.length, v1: outputs.length })}
               />
-              <Field
+              <Setting
                 label={t("s.c15e33676a")}
                 tip={TIPS.sg_input_device}
                 control={
@@ -356,7 +450,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.02942ba343")}
                 tip={TIPS.in_gain_db}
                 control={
@@ -370,7 +464,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.3aa83c304c")}
                 tip={TIPS.sg_output_device}
                 control={
@@ -382,16 +476,15 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Toggle
+              <SwitchSetting
                 label={t("s.dcf690b953")}
                 tip={TIPS.monitor_self}
                 checked={c.bool("monitor_self")}
                 onChange={setMonitor}
               />
-              <Field
+              <Setting
                 label={t("s.550c08627b")}
                 tip={TIPS.monitor_device}
-                desc={t("s.1bce2ccca4")}
                 control={
                   <Select
                     full
@@ -401,16 +494,17 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <div className="flex items-center gap-3 flex-wrap">
-                <Toggle
-                  label={t("s.1747a288fd")}
-                  tip={TIPS.sg_wasapi_exclusive}
-                  checked={c.bool("sg_wasapi_exclusive")}
-                  onChange={(v) => c.set("sg_wasapi_exclusive", v, true)}
-                />
-                <span className="ml-auto flex items-center gap-2.5 flex-wrap">
-                  <span className="text-[12.5px] text-[var(--meta)]">{t("s.ab4dae189d")}</span>
-                  <HelpMark title={TIPS.sr_type} />
+              <SwitchSetting
+                label={t("s.1747a288fd")}
+                tip={TIPS.sg_wasapi_exclusive}
+                checked={c.bool("sg_wasapi_exclusive")}
+                onChange={(v) => c.set("sg_wasapi_exclusive", v, true)}
+              />
+              <Setting
+                label={t("s.ab4dae189d")}
+                tip={TIPS.sr_type}
+                inline
+                control={
                   <Select
                     width={140}
                     value={c.str("sr_type", "sr_device")}
@@ -420,6 +514,10 @@ function SettingsPageImpl({
                     ]}
                     onChange={(v) => c.set("sr_type", v, true)}
                   />
+                }
+              />
+              <Extra>
+                <div className="flex items-center justify-end gap-2.5 flex-wrap">
                   <Btn
                     disabled={devicesBusy}
                     busy={oneClick.busy}
@@ -430,31 +528,35 @@ function SettingsPageImpl({
                   <Btn onClick={onReloadDevices} busy={devicesBusy}>
                     {devicesBusy ? t("s.f950213ab7") : t("s.966b701690")}
                   </Btn>
-                </span>
-              </div>
+                </div>
+              </Extra>
               {deviceHint ? (
-                <div className="text-[12.5px] text-[var(--help)]">{deviceHint}</div>
+                <Extra><div className="text-[12.5px] text-[var(--help)]">{deviceHint}</div></Extra>
               ) : null}
-              {autoDevShown && oneClick.busy && oneClick.cableMsg ? (
-                <div className="text-[12.5px] text-[var(--help)]">{oneClick.cableMsg}</div>
-              ) : autoDevMsg ? (
-                <div className="text-[12.5px] text-[var(--help)]">{autoDevMsg}</div>
-              ) : null}
+              <Extra>
+                {autoDevShown && oneClick.busy && oneClick.cableMsg ? (
+                  <div className="text-[12.5px] text-[var(--help)]">{oneClick.cableMsg}</div>
+                ) : autoDevMsg ? (
+                  <div className="text-[12.5px] text-[var(--help)]">{autoDevMsg}</div>
+                ) : null}
+              </Extra>
               <ErrorDialog
                 open={Boolean(autoDevShown && !oneClick.busy && diagnosticOf(oneClick.cableMsg) && oneClick.cableMsg !== dismissedCableErr)}
                 onClose={() => setDismissedCableErr(oneClick.cableMsg)}
                 text={oneClick.cableMsg}
                 feature="provision"
               />
-              <MicTest deviceReady={devicesReady} />
-            </div>
+              <Extra><MicTest deviceReady={devicesReady} /></Extra>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "voice" ? (
+        {c.loaded && shown("voice") ? (
+          <Section label={tabLabels.voice} needle={needle}>
           <Block title={t("s.ae7cbbecbc")} note={t("s.d48a0bf3c8")} className="!mt-6">
-            <div className={CARD}>
-              <Field
+            <SettingCard>
+              <Setting
                 label={t("s.bda11a3c2d")}
                 tip={TIPS.pitch}
                 control={
@@ -469,7 +571,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.7c4a58ca1b")}
                 tip={TIPS.formant}
                 control={
@@ -484,7 +586,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.389bc211b2")}
                 tip={TIPS.index_rate}
                 control={
@@ -499,7 +601,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.02791c87b8")}
                 tip={TIPS.rms_mix_rate}
                 control={
@@ -514,7 +616,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.75e7326c34")}
                 tip={TIPS.threhold}
                 control={
@@ -528,7 +630,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.outGainLabel")}
                 tip={TIPS.out_gain_db}
                 control={
@@ -542,7 +644,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.3579ac474b")}
                 tip={TIPS.f0method}
                 inline
@@ -561,38 +663,36 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <SwitchSetting
                 label={t("settings.f0Repair")}
                 tip={t("settings.f0RepairTip")}
-                control={
-                  <Toggle
-                    label={
-                      c.cfg.f0_repair === true
-                        ? t("settings.f0RepairOn")
-                        : t("settings.f0RepairOff")
-                    }
-                    checked={c.cfg.f0_repair === true}
-                    onChange={(v) => {
-                      // 落盘之后立刻推给引擎：这是热键，变声进行中也要当场生效，
-                      // 否则用户没法对比开与关的差别。
-                      c.set("f0_repair", v, true);
-                      void setHot({ f0_repair: v }).catch(() => {});
-                    }}
-                  />
-                }
+                checked={c.cfg.f0_repair === true}
+                onChange={(v) => {
+                  // 落盘之后立刻推给引擎：这是热键，变声进行中也要当场生效，
+                  // 否则用户没法对比开与关的差别。
+                  c.set("f0_repair", v, true);
+                  void setHot({ f0_repair: v }).catch(() => {});
+                }}
               />
-            </div>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "perf" ? (
+        {c.loaded && shown("perf") ? (
+          <Section label={tabLabels.perf} needle={needle}>
           <Block title={t("s.eb1f3e5ef6")} note={t("s.9ad8c4b79c")} className="!mt-6">
-            <div className={CARD}>
-              <Field
+            <SettingCard>
+              {/* 界面选的和引擎实际跑的要能对上（E-03）：选了 CPU 而底下
+                  还显示核显，就是后端没遵守选择。 */}
+              <Setting
                 label={t("s.accelBackend")}
                 tip={t("s.accelBackendTip")}
+                desc={backendLine ? t("s.accelBackendNow", { v0: backendLine }) : undefined}
+                inline
                 control={
                   <Select
+                    width={180}
                     value={normalizeAccel(c.str("accel_backend"))}
                     options={[
                       { id: "auto", label: t("s.accelAuto") },
@@ -604,14 +704,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              {/* 界面选的和引擎实际跑的要能对上（E-03）：选了 CPU 而底下
-                  还显示核显，就是后端没遵守选择。 */}
-              {backendLine ? (
-                <div className="text-[12.5px] text-[var(--help)] -mt-2">
-                  {t("s.accelBackendNow", { v0: backendLine })}
-                </div>
-              ) : null}
-              <Field
+              <Setting
                 label={t("s.2f2caa6a62")}
                 tip={TIPS.block_time}
                 control={
@@ -626,7 +719,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.98454ca754")}
                 tip={TIPS.crossfade_length}
                 control={
@@ -641,7 +734,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.5ecc71c141")}
                 tip={TIPS.extra_time}
                 control={
@@ -656,7 +749,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.1e48570a18")}
                 tip={TIPS.n_cpu}
                 control={
@@ -670,47 +763,51 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Toggle
+              <SwitchSetting
                 label={t("s.5b833d9334")}
                 tip={TIPS.cuda_graph}
                 checked={c.bool("cuda_graph")}
                 onChange={(v) => c.set("cuda_graph", v)}
               />
-            </div>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "fx" ? (
+        {c.loaded && shown("fx") ? (
+          <Section label={tabLabels.fx} needle={needle}>
           <Block title={t("s.d66ab479e1")} note={t("s.eb434c8c24")} className="!mt-6">
-            <div className={CARD}>
-              <Toggle
+            <SettingCard>
+              <SwitchSetting
                 label={t("s.18b35795d9")}
                 tip={TIPS.I_noise_reduce}
                 checked={c.bool("I_noise_reduce")}
                 onChange={(v) => c.set("I_noise_reduce", v, true)}
               />
-              <VoiceIso
-                tip={TIPS.voice_iso}
-                checked={c.bool("voice_iso")}
-                onChange={(v) => c.set("voice_iso", v, true)}
-              />
-              <Toggle
+              <Searchable text={[t("voiceIso.label"), TIPS.voice_iso]}>
+                <VoiceIso
+                  tip={TIPS.voice_iso}
+                  checked={c.bool("voice_iso")}
+                  onChange={(v) => c.set("voice_iso", v, true)}
+                />
+              </Searchable>
+              <SwitchSetting
                 label={t("s.b5b981b099")}
                 tip={TIPS.O_noise_reduce}
                 checked={c.bool("O_noise_reduce")}
                 onChange={(v) => c.set("O_noise_reduce", v, true)}
               />
-              <Toggle
+              <SwitchSetting
                 label={t("s.9e03f8df04")}
                 tip={TIPS.use_pv}
                 checked={c.bool("use_pv")}
                 onChange={(v) => c.set("use_pv", v, true)}
               />
-            </div>
+            </SettingCard>
 
             {/* 变声后的 DSP 链。引擎侧一直有，迁到 Tauri 时壳层漏掉了整节。 */}
-            <div className={`${CARD} mt-4`}>
-              <Toggle
+            <SettingCard className="mt-4">
+              <SwitchSetting
                 label={t("s.19e933ad2a")}
                 tip={TIPS.fx_enabled}
                 checked={c.bool("fx_enabled")}
@@ -718,23 +815,19 @@ function SettingsPageImpl({
               />
               {fxOn ? (
                 <>
-                  <Field
+                  <SwitchSetting
                     label={t("s.c193661369")}
                     tip={TIPS.fx_eq_enabled}
-                    inline
-                    control={
-                      <Toggle
-                        label=""
-                        checked={c.bool("fx_eq_enabled")}
-                        onChange={(v) => c.set("fx_eq_enabled", v, true)}
-                      />
-                    }
+                    checked={c.bool("fx_eq_enabled")}
+                    onChange={(v) => c.set("fx_eq_enabled", v, true)}
                   />
-                  <Field
+                  <Setting
                     label={t("s.65d7aca5f1")}
                     tip={TIPS.fx_eq_preset}
+                    inline
                     control={
                       <Select
+                        width={160}
                         value={c.str("fx_eq_preset", "flat")}
                         options={[
                           ...eqPresets().map((p) => ({
@@ -753,7 +846,7 @@ function SettingsPageImpl({
                     }
                   />
                   {EQ_BANDS.map((band, i) => (
-                    <Field
+                    <Setting
                       key={band}
                       label={band}
                       control={
@@ -770,19 +863,13 @@ function SettingsPageImpl({
                       }
                     />
                   ))}
-                  <Field
+                  <SwitchSetting
                     label={t("s.038c681d8c")}
                     tip={TIPS.fx_gate_enabled}
-                    inline
-                    control={
-                      <Toggle
-                        label=""
-                        checked={c.bool("fx_gate_enabled")}
-                        onChange={(v) => c.set("fx_gate_enabled", v, true)}
-                      />
-                    }
+                    checked={c.bool("fx_gate_enabled")}
+                    onChange={(v) => c.set("fx_gate_enabled", v, true)}
                   />
-                  <Field
+                  <Setting
                     label={t("s.55adfb8c3f")}
                     tip={TIPS.fx_gate_threshold_db}
                     control={
@@ -796,19 +883,13 @@ function SettingsPageImpl({
                       />
                     }
                   />
-                  <Field
+                  <SwitchSetting
                     label={t("s.690ac0b101")}
                     tip={TIPS.fx_comp_enabled}
-                    inline
-                    control={
-                      <Toggle
-                        label=""
-                        checked={c.bool("fx_comp_enabled")}
-                        onChange={(v) => c.set("fx_comp_enabled", v, true)}
-                      />
-                    }
+                    checked={c.bool("fx_comp_enabled")}
+                    onChange={(v) => c.set("fx_comp_enabled", v, true)}
                   />
-                  <Field
+                  <Setting
                     label={t("s.ecf753d9da")}
                     tip={TIPS.fx_comp_threshold_db}
                     control={
@@ -822,7 +903,7 @@ function SettingsPageImpl({
                       />
                     }
                   />
-                  <Field
+                  <Setting
                     label={t("s.3a23a85820")}
                     tip={TIPS.fx_comp_ratio}
                     control={
@@ -836,7 +917,7 @@ function SettingsPageImpl({
                       />
                     }
                   />
-                  <Field
+                  <Setting
                     label={t("s.60e69dd480")}
                     tip={TIPS.fx_out_gain_db}
                     control={
@@ -854,14 +935,16 @@ function SettingsPageImpl({
                   />
                 </>
               ) : null}
-            </div>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "appearance" ? (
+        {c.loaded && shown("appearance") ? (
+          <Section label={tabLabels.appearance} needle={needle}>
           <Block title={tabLabels.appearance} className="!mt-6">
-            <div className={CARD}>
-              <Field
+            <SettingCard>
+              <Setting
                 label={t("settings.language")}
                 tip={t("settings.languageTip")}
                 inline
@@ -885,7 +968,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("settings.theme")}
                 inline
                 control={
@@ -906,9 +989,9 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.e5c12c3be5")}
-                desc={t("s.3451ca742f")}
+                tip={t("s.3451ca742f")}
                 control={
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <Btn onClick={() => void pickWallpaper(c.set)}>{t("s.18104edf89")}</Btn>
@@ -925,7 +1008,7 @@ function SettingsPageImpl({
                   </div>
                 }
               />
-              <Field
+              <Setting
                 label={t("s.910adcad16")}
                 tip={TIPS.wallpaper_blur}
                 control={
@@ -939,7 +1022,7 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("s.b4efb6cdcf")}
                 tip={TIPS.wallpaper_opacity}
                 control={
@@ -953,9 +1036,8 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <Setting
                 label={t("settings.bannerText")}
-                tip={TIPS.home_banner_text}
                 control={
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <TextInput
@@ -975,9 +1057,8 @@ function SettingsPageImpl({
                   </div>
                 }
               />
-              <Field
+              <Setting
                 label={t("settings.bannerSub")}
-                tip={TIPS.home_banner_sub}
                 control={
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <TextInput
@@ -997,9 +1078,8 @@ function SettingsPageImpl({
                   </div>
                 }
               />
-              <Field
+              <Setting
                 label={t("settings.bannerOpacity")}
-                tip={TIPS.home_banner_opacity}
                 control={
                   <Slider
                     value={c.num("home_banner_opacity", 100)}
@@ -1011,14 +1091,16 @@ function SettingsPageImpl({
                   />
                 }
               />
-            </div>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "general" ? (
+        {c.loaded && shown("general") ? (
+          <Section label={tabLabels.general} needle={needle}>
           <Block title={t("s.f1484fa78b")} className="!mt-6">
-            <div className={CARD}>
-              <Field
+            <SettingCard>
+              <Setting
                 label={t("s.f0ace6ccbe")}
                 tip={TIPS.close_action}
                 inline
@@ -1035,79 +1117,50 @@ function SettingsPageImpl({
                   />
                 }
               />
-              <Field
+              <SwitchSetting
                 label={t("settings.autoStart")}
                 tip={t("settings.autoStartTip")}
-                control={
-                  <Toggle
-                    label={autoStart ? t("settings.autoStartOn") : t("settings.autoStartOff")}
-                    checked={autoStart}
-                    onChange={(v) => {
-                      if (autoStartBusy) return;
-                      setAutoStartBusy(true);
-                      try {
-                        invokeFor("settings", "autostart_set", { enabled: v })
-                          .then(() => setAutoStart(v))
-                          // 写失败（权限/注册表异常）回读真实状态，开关跟着
-                          // 注册表走，不假装改成了。
-                          .catch(() => {
-                            void invoke<{ enabled: boolean }>("autostart_get").then((s) =>
-                              setAutoStart(s.enabled),
-                            );
-                          })
-                          .finally(() => setAutoStartBusy(false));
-                      } catch {
-                        // 浏览器预览没有 Tauri 后端，开关保持原样即可。
-                        setAutoStartBusy(false);
-                      }
-                    }}
-                  />
-                }
+                checked={autoStart}
+                disabled={autoStartBusy}
+                onChange={(v) => {
+                  if (autoStartBusy) return;
+                  setAutoStartBusy(true);
+                  try {
+                    invokeFor("settings", "autostart_set", { enabled: v })
+                      .then(() => setAutoStart(v))
+                      // 写失败（权限/注册表异常）回读真实状态，开关跟着
+                      // 注册表走，不假装改成了。
+                      .catch(() => {
+                        void invoke<{ enabled: boolean }>("autostart_get").then((s) =>
+                          setAutoStart(s.enabled),
+                        );
+                      })
+                      .finally(() => setAutoStartBusy(false));
+                  } catch {
+                    // 浏览器预览没有 Tauri 后端，开关保持原样即可。
+                    setAutoStartBusy(false);
+                  }
+                }}
               />
-              <Field
+              <SwitchSetting
                 label={t("settings.compatRender")}
                 tip={t("settings.compatRenderTip")}
-                control={
-                  <Toggle
-                    label={
-                      c.cfg.ui_compat_render === true
-                        ? t("settings.compatRenderOn")
-                        : t("settings.compatRenderOff")
-                    }
-                    checked={c.cfg.ui_compat_render === true}
-                    onChange={(v) => c.set("ui_compat_render", v, true)}
-                  />
-                }
+                checked={c.cfg.ui_compat_render === true}
+                onChange={(v) => c.set("ui_compat_render", v, true)}
               />
-              <Field
+              <SwitchSetting
                 label={t("settings.prewarm")}
-                tip={t("settings.prewarmTip")}
-                desc={t("settings.prewarmDesc")}
-                control={
-                  <Toggle
-                    label={
-                      c.cfg.prewarm_on_start === true
-                        ? t("settings.prewarmOn")
-                        : t("settings.prewarmOff")
-                    }
-                    checked={c.cfg.prewarm_on_start === true}
-                    onChange={(v) => c.set("prewarm_on_start", v, true)}
-                  />
-                }
+                tip={`${t("settings.prewarmTip")}\n${t("settings.prewarmDesc")}`}
+                checked={c.cfg.prewarm_on_start === true}
+                onChange={(v) => c.set("prewarm_on_start", v, true)}
               />
-              <Field
+              <SwitchSetting
                 label={t("s.3ff3e5ff9b")}
-                tip={TIPS.telemetry_opt_in}
-                desc={t("s.dc3f6fc6fd")}
-                control={
-                  <Toggle
-                    label={c.cfg.telemetry_opt_in === true ? t("s.a056bc39f4") : t("s.ef92935b07")}
-                    checked={c.cfg.telemetry_opt_in === true}
-                    onChange={(v) => c.set("telemetry_opt_in", v, true)}
-                  />
-                }
+                tip={`${t("s.dc3f6fc6fd")}\n${TIPS.telemetry_opt_in}`}
+                checked={c.cfg.telemetry_opt_in === true}
+                onChange={(v) => c.set("telemetry_opt_in", v, true)}
               />
-              <Field
+              <Setting
                 label={t("settings.hfEndpoint")}
                 tip={t("settings.hfEndpointTip")}
                 inline
@@ -1147,14 +1200,16 @@ function SettingsPageImpl({
                   />
                 }
               />
-            </div>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "hotkeys" ? (
+        {c.loaded && shown("hotkeys") ? (
+          <Section label={tabLabels.hotkeys} needle={needle}>
           <Block title={t("s.31e3310765")} className="!mt-6">
-            <div className={CARD}>
-              <Toggle
+            <SettingCard>
+              <SwitchSetting
                 label={t("s.8ef23e2698")}
                 tip={TIPS.hotkeys_enabled}
                 checked={c.bool("hotkeys_enabled")}
@@ -1164,26 +1219,30 @@ function SettingsPageImpl({
                     .then(() => safeInvoke("hotkeys_apply", { enabled: v }));
                 }}
               />
-              <HotkeyGroups
-                value={(key, fallback) => c.str(key, fallback)}
-                global={(key) => c.cfg[`${key}_global`] !== false}
-                onChange={persistHotkey}
-                onRecording={setRecordingHotkey}
-              />
-              <p className="text-xs text-[var(--help)] m-0">
-                <b>{t("s.d15328af87")}</b>：<br />{t("s.b8d74a5e97")}<br />{t("s.d7278f3458")}<br />{t("s.5ece668b53")}<br />{t("s.e6eed3ec41")}</p>
-            </div>
+              <Extra>
+                <HotkeyGroups
+                  value={(key, fallback) => c.str(key, fallback)}
+                  global={(key) => c.cfg[`${key}_global`] !== false}
+                  onChange={persistHotkey}
+                  onRecording={setRecordingHotkey}
+                />
+                <p className="text-xs text-[var(--help)] m-0">
+                  <b>{t("s.d15328af87")}</b>：<br />{t("s.b8d74a5e97")}<br />{t("s.d7278f3458")}<br />{t("s.5ece668b53")}<br />{t("s.e6eed3ec41")}</p>
+              </Extra>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
 
-        {c.loaded && tab === "update" ? (
+        {c.loaded && shown("update") ? (
+          <Section label={tabLabels.update} needle={needle}>
           <Block title={t("s.f0332ff72a")} className="!mt-6">
-            <div className={CARD}>
+            <SettingCard>
               {/* 当前版本单独一行，常驻。
                   以前这一整块只有一个按钮，点完什么都不变（desc 被 inline 版
                   吞了），于是「我到底是不是最新的」这个问题在设置页里根本
                   没有答案。版本号摆出来，起码有一半答案是白纸黑字的。 */}
-              <Field
+              <Setting
                 label={t("s.46e66f6321")}
                 inline
                 control={
@@ -1192,8 +1251,9 @@ function SettingsPageImpl({
                   </span>
                 }
               />
-              <Field
+              <Setting
                 label={t("s.a6df38586d")}
+                tip={`${t("s.5fe7a5211b")}\n${t("s.6c26ecbfb3")}`}
                 desc={diagnosticOf(updateLine) ? undefined : updateLine || t("s.1fd4658c44")}
                 inline
                 control={
@@ -1202,13 +1262,23 @@ function SettingsPageImpl({
                   </Btn>
                 }
               />
-              <p className="text-xs text-[var(--help)] m-0 leading-[1.75]">{t("s.5fe7a5211b")}<br />{t("s.6c26ecbfb3")}</p>
-            </div>
+            </SettingCard>
           </Block>
+          </Section>
         ) : null}
+        {shown("credits") ? (
+          <Section label={tabLabels.credits} needle={needle}>
+            <Credits />
+          </Section>
+        ) : null}
+        </div>
         </CatalogTransition>
-      </PagePad>
-    </div>
+        {needle ? (
+          <p className="hidden [.settings-results:not(:has([data-setting]))+&]:block text-[13px] text-[var(--ink-muted)] mt-6 mb-0">
+            {t("settings.searchNoHit")}
+          </p>
+        ) : null}
+    </PagePad>
   );
 }
 

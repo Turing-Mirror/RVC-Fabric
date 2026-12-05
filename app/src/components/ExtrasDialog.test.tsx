@@ -31,7 +31,7 @@ it("opens the real-time category when the catalog has real-time models", async (
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   bridge.invoke.mockResolvedValue({ available: true, items: [
     { key: "test-separation", label: "Separation model", group: "separate", size_bytes: 1048576, files: ["model.pth"], installed: false },
-    { key: "voice-isolation", label: "Isolation model", group: "realtime", size_bytes: 1048576, files: ["enroll.onnx"], installed: false },
+    { key: "voice-isolation", label: "Isolation model", group: "realtime", size_bytes: 1048576, files: ["nearfield_v5.onnx"], installed: false },
   ] });
   const host = document.createElement("div");
   const root = createRoot(host);

@@ -2482,14 +2482,16 @@ function TtsSection({ draft }: { draft: ReturnType<typeof useTtsDraft> }) {
             format={(v) => v > 0 ? `+${v}` : String(v)} ariaLabel={t("s.bda11a3c2d")} className="w-[52px] text-right text-[13px] tabular-nums" />
         </div>
         <div className={ROW}>
-          <span className={LABEL}>{t("s.a46919fc8e")}</span>
+          <span className={`${LABEL} flex items-center gap-1.5`}>
+            {t("s.a46919fc8e")}
+            <HelpMark title={t("s.b3009f6985")} />
+          </span>
           <Toggle
             look="inline"
             checked={useRvc}
             onChange={setUseRvc}
             label={st.model_name || t("s.9bbf6a5dce")}
           />
-          <span className="text-[12.5px] text-[var(--meta)]">{t("s.b3009f6985")}</span>
         </div>
         {/* 只显示当前模式那一路。两行并排摆出来的话，用户改了不用的那一行却
             以为改的是这一次要用的，比不给还糟。 */}

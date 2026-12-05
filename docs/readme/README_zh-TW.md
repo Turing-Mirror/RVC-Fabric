@@ -109,7 +109,9 @@ cd app && npm test       # 前端單元測試
 - [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) 提供核心演算法與上游基礎。
 - [ContentVec](https://github.com/auspicious3000/contentvec)、[VITS](https://github.com/jaywalnut310/vits)、[HiFi-GAN](https://github.com/jik876/hifi-gan) 和 [RMVPE](https://github.com/Dream-High/RMVPE) 提供聲學模型與音高擷取功能。
 - [faiss](https://github.com/facebookresearch/faiss) 和 [TorchGate](https://github.com/timsainb/TorchGate) 提供特徵檢索與即時降噪功能。
-- [VoxLock](https://github.com/arbazsiddiqui/voxlock) 提供「僅本人聲音」使用的目標說話者擷取模型。
+- [FastEnhancer](https://github.com/aask1357/fastenhancer)：「僅本人聲音」近場模型的網路結構。
+- 近場模型的訓練資料：語音來自 [AISHELL-3](https://www.openslr.org/93/)、[VCTK](https://datashare.ed.ac.uk/handle/10283/3443)、[LibriTTS-R](https://www.openslr.org/141/)；噪音來自 [MUSAN](https://www.openslr.org/17/) 和 [DNS Challenge](https://github.com/microsoft/DNS-Challenge) 的 Freesound 部分；房間脈衝響應來自 [OpenSLR SLR28](https://www.openslr.org/28/)。
+- 近場模型的評測資料：[AISHELL-1](https://www.openslr.org/33/)、[THCHS-30](https://www.openslr.org/18/)、[FLEURS](https://huggingface.co/datasets/google/fleurs)、[JVNV](https://sites.google.com/site/shinnosuketakamichi/research-topics/jvnv_corpus)、[AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/)、[BUT ReverbDB](https://speech.fit.vut.cz/software/but-speech-fit-reverb-database)。
 - [FCPE](https://github.com/CNChTu/FCPE)、[Parselmouth](https://github.com/YannickJadoul/Parselmouth) 和 [torchcrepe](https://github.com/maxrmorrison/torchcrepe) 提供可選用的音高演算法。
 - [PyMSS](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) 和 [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) 提供人聲分離引擎與分離模型。
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg) 提供音訊處理功能。

@@ -309,7 +309,7 @@ export function MorePage({
     <PagePad width="read">
       <PageHead title={t("s.1a26edf94a")} />
       <Block title={t("overlay.open")}>
-        <Group><ListItem title={t("overlay.open")} desc={t("overlay.openHint")}
+        <Group><ListItem title={t("overlay.open")} titleTip={t("overlay.openHint")}
           right={<Btn onClick={openOverlay}>{t("s.65fc81e161")}</Btn>} /></Group>
       </Block>
       {mobile && <MobileSection mobile={mobile} />}
@@ -357,12 +357,7 @@ export function MorePage({
               <ListItem
                 title={t("s.6b26feecc1")}
                 titleTip={mainGpuTip()}
-                desc={
-                  diagnosticOf(gpuMsg)
-                    ? undefined
-                    : gpuMsg ||
-                      t("s.63d89cdb5c")
-                }
+                desc={diagnosticOf(gpuMsg) ? undefined : gpuMsg || undefined}
                 right={
                   <MainGpuPicker
                     gpus={nvGpus}
@@ -430,23 +425,23 @@ export function MorePage({
         <Group>
           <ListItem
             title={t("s.8fd038283b")}
-            desc={t("s.be70b437af")}
+            titleTip={t("s.be70b437af")}
             right={<Btn onClick={() => openTool("separate")}>{t("s.65fc81e161")}</Btn>}
           />
           <ListItem
             title={t("s.ba65bd5595")}
-            desc={t("s.6a71c2fde0")}
+            titleTip={t("s.6a71c2fde0")}
             right={<Btn onClick={() => openTool("train")}>{t("s.65fc81e161")}</Btn>}
           />
           <ListItem
             title={t("s.6f311c47fe")}
-            desc={t("s.ba7bd6e071")}
+            titleTip={t("s.ba7bd6e071")}
             right={<Btn onClick={() => openTool("tts")}>{t("s.65fc81e161")}</Btn>}
           />
           {/* 入口留着（老用户是从这儿找它的），功能已经搬去广场了。 */}
           <ListItem
             title={t("s.1252c81119")}
-            desc={t("s.e197a257da")}
+            titleTip={t("s.e197a257da")}
             right={
               <Btn onClick={() => onOpenDownloadModels?.()}>{t("s.65fc81e161")}</Btn>
             }
@@ -459,17 +454,19 @@ export function MorePage({
         <Group>
           <ListItem
             title={t("s.sumCopyTitle")}
-            desc={sumMsg || t("s.sumCopyDesc")}
+            titleTip={t("s.sumCopyDesc")}
+            desc={sumMsg || undefined}
             right={<Btn onClick={() => void copySummary()}>{t("s.sumCopyBtn")}</Btn>}
           />
           <ListItem
             title={t("s.selfCheckTitle")}
+            titleTip={t("s.selfCheckDesc")}
             desc={
               checkState === "failed"
                 ? t("s.selfCheckFailed")
                 : checkState === "done" && findings.length === 0
                   ? t("s.diagFindingsNone")
-                  : t("s.selfCheckDesc")
+                  : undefined
             }
             right={
               <Btn
@@ -492,7 +489,8 @@ export function MorePage({
           ) : null}
           <ListItem
             title={t("s.8b720e5330")}
-            desc={diagnosticOf(busyMsg) ? undefined : busyMsg || t("s.df51787548")}
+            titleTip={t("s.df51787548")}
+            desc={diagnosticOf(busyMsg) ? undefined : busyMsg || undefined}
             right={
               <Btn onClick={() => setDiagOpen(true)}>{t("s.4aa2306395")}</Btn>
             }
@@ -512,14 +510,16 @@ export function MorePage({
           />
           <ListItem
             title={t("s.91e6c9b862")}
-            desc={diagnosticOf(legacyMsg.panel) ? undefined : legacyMsg.panel || t("s.bc94a9c280")}
+            titleTip={t("s.legacyPanelTip")}
+            desc={diagnosticOf(legacyMsg.panel) ? undefined : legacyMsg.panel || undefined}
             right={
               <Btn onClick={() => void openLegacy("panel")}>{t("s.65fc81e161")}</Btn>
             }
           />
           <ListItem
             title={t("s.a636b86646")}
-            desc={diagnosticOf(legacyMsg.webui) ? undefined : legacyMsg.webui || t("s.bc94a9c280")}
+            titleTip={t("s.legacyWebuiTip")}
+            desc={diagnosticOf(legacyMsg.webui) ? undefined : legacyMsg.webui || undefined}
             right={<Btn onClick={() => void openLegacy("webui")}>{t("s.65fc81e161")}</Btn>}
           />
           {/* 「申请专业优化」暂时隐藏（服务还没开）。 */}
@@ -534,7 +534,7 @@ export function MorePage({
           ) : null}
           <ListItem
             title={t("s.e327258774")}
-            desc={t("s.5258b304cc")}
+            titleTip={t("s.5258b304cc")}
             right={
               <Btn
                 danger

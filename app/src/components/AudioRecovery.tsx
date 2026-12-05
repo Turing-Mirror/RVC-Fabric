@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { invoke } from "../lib/invoke";
 import { Btn } from "./ui";
-import { Toggle } from "./controls";
+import { Field } from "./controls";
+import { Switch } from "trm-ui";
 import { ErrorDialog, useErrorNotice } from "./ErrorNote";
 import { useI18n } from "../i18n";
 import { setConfig, type Config } from "../lib/config";
@@ -66,11 +67,12 @@ export function AudioRecoverySettings({ config }: { config: Config }) {
     }
   };
   return <div className="my-4 rounded-[var(--r)] bg-[var(--group)] px-5 py-4 flex flex-col gap-3">
-    <Toggle label={t("neptune.deviceCompatibility")} tip={t("neptune.compatibilityHint")} checked={config.audio_compatibility === true} disabled={busy} onChange={(v) => void run("compatibility", v)} />
+    <Field label={t("neptune.deviceCompatibility")} tip={t("neptune.compatibilityHint")} inline
+      control={<Switch label={t("neptune.deviceCompatibility")} checked={config.audio_compatibility === true} disabled={busy} onChange={(v) => void run("compatibility", v)} />} />
     {ignored.length > 0 && <>
       <span>{t("neptune.ignoredDevices")}</span>
-      <Toggle label={t("neptune.ignoreEnabled")} checked={config.audio_ignore_enabled === true} disabled={busy} onChange={(v) => void run("ignore", v)} />
-      <p className="m-0 text-[12.5px] text-[var(--help)]">{t("neptune.ignoredHint")}</p>
+      <Field label={t("neptune.ignoreEnabled")} tip={t("neptune.ignoredHint")} inline
+        control={<Switch label={t("neptune.ignoreEnabled")} checked={config.audio_ignore_enabled === true} disabled={busy} onChange={(v) => void run("ignore", v)} />} />
       {ignored.map((device) => <div key={`${device.hostapi}:${device.name}:${device.direction}`} className="flex items-center justify-between gap-3">
         <span className="min-w-0 break-words">{t("s.labelWithDetail", { v0: device.name, v1: joinClauses([device.hostapi, t(device.direction === "input" ? "neptune.input" : "neptune.output")]) })}</span>
         <Btn disabled={busy} onClick={() => void run("restore", undefined, device)}>{t("neptune.deviceRestore")}</Btn>

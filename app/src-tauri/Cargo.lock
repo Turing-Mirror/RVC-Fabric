@@ -6663,6 +6663,7 @@ dependencies = [
 [[package]]
 name = "trm-app-protocol"
 version = "0.1.0"
+source = "git+https://github.com/Turing-Mirror/trm-app-protocol.git?rev=b925a42d60a51b93cf6c1809e699e73cc2ff117a#b925a42d60a51b93cf6c1809e699e73cc2ff117a"
 dependencies = [
  "base64 0.23.1",
  "futures-util",

@@ -16912,7 +16912,7 @@
           "size_bytes": 5693672,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/master/fabric/extras/voice-isolation/nearfield_v5.onnx",
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/25dbe73a1aa69eb025a8e4a340601277ce172666/fabric/extras/voice-isolation/nearfield_v5.onnx",
             "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/nearfield_v5.onnx"
           ],
           "release_tag": "voice-isolation"

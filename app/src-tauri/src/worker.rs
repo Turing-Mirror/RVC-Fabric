@@ -337,12 +337,11 @@ pub(crate) fn env_for_runtime(root: &Path) -> HashMap<String, String> {
     // E-03 唯一后端选择：用户保存的选择 > 旧环境变量 > auto。
     // 显式选择时清掉 TM_USE_DML——不然用户在界面选 CPU，OS 环境里
     // 遗留的 TM_USE_DML=1 会把它顶回 DirectML。
-    match cfg.get("accel_backend").and_then(|v| v.as_str()) {
-        Some(v @ ("auto" | "cuda" | "dml" | "cpu")) => {
-            env.insert("TM_ACCEL".into(), v.into());
-            env.remove("TM_USE_DML");
-        }
-        _ => {}
+    if let Some(v @ ("auto" | "cuda" | "dml" | "cpu")) =
+        cfg.get("accel_backend").and_then(|v| v.as_str())
+    {
+        env.insert("TM_ACCEL".into(), v.into());
+        env.remove("TM_USE_DML");
     }
     if !env.contains_key("TM_ACCEL") {
         env.insert("TM_ACCEL".into(), "auto".into());
@@ -1779,7 +1778,7 @@ pub fn stop_vc(root: &Path, force: bool) -> Result<(), String> {
 
 pub fn set_hot(root: &Path, payload: Map<String, Value>) -> Result<u64, String> {
     if !is_worker_alive(root) {
-        return Err(crate::i18n::t("s.7764d6bdd2").into());
+        return Err(crate::i18n::t("s.7764d6bdd2"));
     }
     send_command(root, "set", payload)
 }
@@ -1801,7 +1800,7 @@ pub fn swap_model(root: &Path) -> Result<u64, String> {
         .trim()
         .to_string();
     if pth.is_empty() {
-        return Err(crate::i18n::t("s.b3b2c06973").into());
+        return Err(crate::i18n::t("s.b3b2c06973"));
     }
     let index = cfg
         .get("index_path")

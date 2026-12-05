@@ -43,7 +43,7 @@ fn preview_device_allowed(root: &Path, id: &str) -> Result<(), String> {
 #[tauri::command]
 pub fn audio_preview_devices() -> Result<Vec<output::OutputDevice>, crate::diagnostics::CommandError>
 {
-    let result: Result<_, String> = (|| output::devices())();
+    let result: Result<_, String> = output::devices();
     result.map_err(|error| crate::diagnostics::command_error("audio_preview_devices", error))
 }
 
@@ -82,7 +82,7 @@ pub fn audio_preview_status() -> PlaybackStatus {
 pub fn audio_preview_pause(
     paused: bool,
 ) -> Result<PlaybackStatus, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| PREVIEW.pause(paused))();
+    let result: Result<_, String> = PREVIEW.pause(paused);
     result.map_err(|error| crate::diagnostics::command_error("audio_preview_pause", error))
 }
 

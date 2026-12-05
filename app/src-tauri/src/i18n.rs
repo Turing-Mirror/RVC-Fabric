@@ -274,10 +274,8 @@ pub fn locale_candidates(locale: &str) -> Vec<String> {
                     out.push("fr-FR".into());
                 }
             }
-            "ru" => {
-                if !out.iter().any(|x| x == "ru-RU") {
-                    out.push("ru-RU".into());
-                }
+            "ru" if !out.iter().any(|x| x == "ru-RU") => {
+                out.push("ru-RU".into());
             }
             _ => {}
         }

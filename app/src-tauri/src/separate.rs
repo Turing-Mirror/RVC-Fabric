@@ -136,32 +136,37 @@ fn emit(app: &AppHandle, phase: &str, done: u64, total: u64, message: &str) {
     );
 }
 
+/// What to separate, with which model, and how to write the results.
+#[derive(Clone, Copy)]
+pub struct Separation<'a> {
+    pub input: &'a str,
+    pub output: &'a str,
+    pub model: &'a str,
+    pub format: &'a str,
+    pub aggression: u32,
+}
+
 /// 跑一次分离。阻塞，调用方负责挪到后台线程。
-pub fn run(
-    app: &AppHandle,
-    root: &Path,
-    input: &str,
-    output: &str,
-    model: &str,
-    format: &str,
-    aggression: u32,
-) -> Result<Value, String> {
-    run_owned(app, root, input, output, model, format, aggression, None)
+pub fn run(app: &AppHandle, root: &Path, separation: Separation) -> Result<Value, String> {
+    run_owned(app, root, separation, None)
 }
 pub fn run_owned(
     app: &AppHandle,
     root: &Path,
-    input: &str,
-    output: &str,
-    model: &str,
-    format: &str,
-    aggression: u32,
+    separation: Separation,
     owner: Option<String>,
 ) -> Result<Value, String> {
+    let Separation {
+        input,
+        output,
+        model,
+        format,
+        aggression,
+    } = separation;
     {
         let mut g = BUSY.lock().unwrap_or_else(|e| e.into_inner());
         if *g {
-            return Err(crate::i18n::t("s.38d4c44c83").into());
+            return Err(crate::i18n::t("s.38d4c44c83"));
         }
         *g = true;
         *OWNER.lock().unwrap_or_else(|e| e.into_inner()) = owner;
@@ -187,10 +192,8 @@ pub fn run_owned(
     let log_slice = crate::diagnostics::LogSlice::start(&log);
     let mut trace = crate::logging::RunTrace::new(log.clone());
     let started = std::time::Instant::now();
-    let result = run_inner(
-        app, root, input, output, model, format, aggression, &mut trace,
-    )
-    .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Separation, raw));
+    let result = run_inner(app, root, separation, &mut trace)
+        .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::Separation, raw));
     let outcome = match &result {
         Ok(_) => "ok",
         Err(e) if e == &crate::i18n::t("s.a5ffdc95ee") => "cancelled",
@@ -240,15 +243,18 @@ pub fn run_owned(
 fn run_inner(
     app: &AppHandle,
     root: &Path,
-    input: &str,
-    output: &str,
-    model: &str,
-    format: &str,
-    aggression: u32,
+    separation: Separation,
     trace: &mut crate::logging::RunTrace,
 ) -> Result<Value, String> {
+    let Separation {
+        input,
+        output,
+        model,
+        format,
+        aggression,
+    } = separation;
     if !paths::runtime_ready(root) {
-        return Err(crate::i18n::t("s.75b84a31d6").into());
+        return Err(crate::i18n::t("s.75b84a31d6"));
     }
     let script = worker_script(root);
     if !script.is_file() {
@@ -258,7 +264,7 @@ fn run_inner(
         return Err(crate::i18n::t("s.6ff3d83b8f"));
     }
     if input.trim().is_empty() || output.trim().is_empty() {
-        return Err(crate::i18n::t("s.494f3ed5a0").into());
+        return Err(crate::i18n::t("s.494f3ed5a0"));
     }
     let mdir = model_dir(root);
     if !any_model_present(&mdir) {
@@ -342,7 +348,7 @@ fn run_inner(
             let _ = child.kill();
             let _ = child.wait();
             trace.note("cancelled by user");
-            return Err(crate::i18n::t("s.a5ffdc95ee").into());
+            return Err(crate::i18n::t("s.a5ffdc95ee"));
         }
         let line = match rx.recv_timeout(std::time::Duration::from_millis(100)) {
             Ok(line) => line,

@@ -393,7 +393,7 @@ fn live_modelscope_all_files_downloads() {
             let source = log[before..]
                 .lines()
                 .filter_map(|line| line.split_once(&marker).map(|(_, url)| url.to_owned()))
-                .last()
+                .next_back()
                 .ok_or("Missing successful download source log")?;
             let bytes = dest.metadata().map_err(|e| e.to_string())?.len();
             let actual_sha = download::file_sha256(&dest)?;

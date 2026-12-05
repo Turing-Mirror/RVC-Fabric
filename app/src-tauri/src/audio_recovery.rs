@@ -344,7 +344,10 @@ mod tests {
         let input = json!({"name":"USB", "hostapi":"MME", "direction":"input"});
         let output = json!({"name":"USB", "hostapi":"MME", "direction":"output"});
         assert_eq!(
-            merge_failed(&[input.clone()], &[input.clone(), output.clone()]),
+            merge_failed(
+                std::slice::from_ref(&input),
+                &[input.clone(), output.clone()]
+            ),
             vec![input, output]
         );
     }

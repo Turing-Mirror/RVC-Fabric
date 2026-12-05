@@ -23,6 +23,7 @@ use crate::paths;
 /// 锁序（全仓只允许这两个方向，反向嵌锁不存在）：
 /// - RUN → REC_BUSY：run()/record() 互查占用都按这个序；
 /// - RUN → STATE / RUN → LAST_PROGRESS：来源变更守卫、认领时清旧进度。
+///
 /// STATE、LAST_PROGRESS、REC_BUSY 的持有者从不回头取 RUN。
 /// CANCEL/QUIET 是原子量，只在 RUN 临界区内写。
 pub(crate) struct RunCtl {
@@ -345,7 +346,7 @@ pub fn cancel_for(owner: Option<&str>) -> bool {
 pub(crate) fn mutation_guard() -> Result<MutexGuard<'static, RunCtl>, String> {
     let g = RUN.lock().unwrap_or_else(|e| e.into_inner());
     if g.busy {
-        return Err(crate::i18n::t("s.6a025ac81b").into());
+        return Err(crate::i18n::t("s.6a025ac81b"));
     }
     Ok(g)
 }
@@ -688,7 +689,7 @@ pub fn list_input(root: &Path, input: &str) -> Value {
             files = walk;
         }
     }
-    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
     let truncated = files.len() > LIST_CAP;
     if truncated {
         files.truncate(LIST_CAP);
@@ -1068,7 +1069,7 @@ fn record_inner(
         Some(s) => s,
         None => {
             let _ = child.kill();
-            return Err(crate::i18n::t("s.68759edc4b").into());
+            return Err(crate::i18n::t("s.68759edc4b"));
         }
     };
 
@@ -1217,7 +1218,7 @@ fn resolve_model(
         .trim()
         .to_string();
     if pth.is_empty() || !Path::new(&pth).is_file() {
-        return Err(crate::i18n::t("s.e84378f99a").into());
+        return Err(crate::i18n::t("s.e84378f99a"));
     }
     let idx = cfg
         .get("index_path")
@@ -1506,7 +1507,7 @@ fn run_hot(
             // worker 死了就别再等了 —— 进程没了 sts.json 也不会再变。
             if !crate::worker::is_worker_alive(root) {
                 return Err(if saw_any {
-                    HotError::Failed(crate::i18n::t("s.stsHotWorkerGone").into())
+                    HotError::Failed(crate::i18n::t("s.stsHotWorkerGone"))
                 } else {
                     HotError::Unavailable("worker exited".into())
                 });
@@ -1515,7 +1516,7 @@ fn run_hot(
             let budget = if saw_any { HOT_STALL_MS } else { HOT_FIRST_MS };
             if idle > budget {
                 return Err(HotError::Unavailable(if saw_any {
-                    crate::i18n::t("s.stsHotStalled").into()
+                    crate::i18n::t("s.stsHotStalled")
                 } else {
                     format!("no progress within {budget}ms (seq={seq})")
                 }));
@@ -1582,7 +1583,7 @@ fn forward_sts_event(
                 v,
             ))));
         }
-        "cancelled" => return Some(Err(HotError::Failed(crate::i18n::t("s.a5ffdc95ee").into()))),
+        "cancelled" => return Some(Err(HotError::Failed(crate::i18n::t("s.a5ffdc95ee")))),
         "done" => {
             let files: Vec<String> = v
                 .get("files")
@@ -1669,20 +1670,35 @@ fn forward_sts_event(
     None
 }
 
+/// What to convert and with which voice.
+#[derive(Clone, Copy)]
+pub struct Conversion<'a> {
+    pub input: &'a str,
+    pub output: &'a str,
+    pub pitch: i32,
+    pub f0method: &'a str,
+    pub index_rate: f64,
+    pub model_path: &'a str,
+    pub index_path: &'a str,
+}
+
 /// 跑一次转换。阻塞。
 pub fn run(
     app: &AppHandle,
     root: &Path,
-    input: &str,
-    output: &str,
-    pitch: i32,
-    f0method: &str,
-    index_rate: f64,
-    model_path: &str,
-    index_path: &str,
+    conversion: Conversion,
     opts: ConvertOpts,
     manifest: Option<Vec<Value>>,
 ) -> Result<Value, String> {
+    let Conversion {
+        input,
+        output,
+        pitch,
+        f0method,
+        index_rate,
+        model_path,
+        index_path,
+    } = conversion;
     {
         // 认领在 RUN 一把锁里做完：busy 判定、录音占用互查、记名、
         // 静默/进度/取消旗初始化。认领后才到达的 cancel_for 必然看到
@@ -1690,12 +1706,12 @@ pub fn run(
         // 「busy 已置、取消旗还没清」的中间态窗口。
         let mut g = RUN.lock().unwrap_or_else(|e| e.into_inner());
         if g.busy {
-            return Err(crate::i18n::t("s.6a025ac81b").into());
+            return Err(crate::i18n::t("s.6a025ac81b"));
         }
         // RUN → REC_BUSY 序：与 record() 的认领同向，两个方向的互斥
         // 判定因此对彼此原子，且无锁序环。
         if *REC_BUSY.lock().unwrap_or_else(|e| e.into_inner()) {
-            return Err(crate::i18n::t("s.stsRecordConvertBusy").into());
+            return Err(crate::i18n::t("s.stsRecordConvertBusy"));
         }
         g.busy = true;
         // 认领成功才记名：抢 RUN 失败的调用方不会顶掉在跑单子的归属。
@@ -1741,11 +1757,8 @@ pub fn run(
     );
     let log_slice = crate::diagnostics::LogSlice::start(&log_path);
     let mut job = StsLog::new(log_path.clone());
-    let result = run_inner(
-        app, root, input, output, pitch, f0method, index_rate, model_path, index_path, &opts,
-        &manifest, &mut job,
-    )
-    .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::VoiceChange, raw));
+    let result = run_inner(app, root, conversion, &opts, &manifest, &mut job)
+        .map_err(|raw| log_slice.finish(fabric_diagnostics::Feature::VoiceChange, raw));
     match &result {
         Ok(v) => {
             if let Some(arr) = v.get("files").and_then(|x| x.as_array()) {
@@ -1799,19 +1812,22 @@ pub fn run(
 fn run_inner(
     app: &AppHandle,
     root: &Path,
-    input: &str,
-    output: &str,
-    pitch: i32,
-    f0method: &str,
-    index_rate: f64,
-    model_path: &str,
-    index_path: &str,
+    conversion: Conversion,
     opts: &ConvertOpts,
     manifest: &Option<Vec<Value>>,
     job: &mut StsLog,
 ) -> Result<Value, String> {
+    let Conversion {
+        input,
+        output,
+        pitch,
+        f0method,
+        index_rate,
+        model_path,
+        index_path,
+    } = conversion;
     if !paths::runtime_ready(root) {
-        return Err(crate::i18n::t("s.75b84a31d6").into());
+        return Err(crate::i18n::t("s.75b84a31d6"));
     }
     if !crate::engine_assets::engine_core_ready(root) {
         let miss = crate::i18n::join_list(&crate::engine_assets::engine_core_missing(root));
@@ -1823,7 +1839,7 @@ fn run_inner(
     }
     let has_manifest = manifest.as_ref().map(|m| !m.is_empty()).unwrap_or(false);
     if input.trim().is_empty() && !has_manifest {
-        return Err(crate::i18n::t("s.e9c01e81cb").into());
+        return Err(crate::i18n::t("s.e9c01e81cb"));
     }
     let out = if output.trim().is_empty() {
         out_dir(root)
@@ -2000,7 +2016,7 @@ fn run_inner(
                 Some(s) => s,
                 None => {
                     let _ = child.kill();
-                    return Err(crate::i18n::t("s.68759edc4b").into());
+                    return Err(crate::i18n::t("s.68759edc4b"));
                 }
             };
 
@@ -2049,7 +2065,7 @@ fn run_inner(
             let _ = sess.child.kill();
             let _ = sess.child.wait();
             job.trace.note("cancelled by user");
-            return Err(crate::i18n::t("s.a5ffdc95ee").into());
+            return Err(crate::i18n::t("s.a5ffdc95ee"));
         }
         let line = match sess.rx.recv_timeout(std::time::Duration::from_millis(200)) {
             Ok(l) => l,
@@ -2533,8 +2549,8 @@ mod tests {
     #[test]
     fn hot_stall_budget_covers_a_low_vram_synthesizer_window() {
         // 26.8.22/3: 3GB fp32 上一窗 synthesizer 可能 >20s；20_000 会误杀还活着的转换。
-        assert!(HOT_STALL_MS >= 60_000);
-        assert!(HOT_STALL_MS <= HOT_FIRST_MS * 3);
+        const { assert!(HOT_STALL_MS >= 60_000) };
+        const { assert!(HOT_STALL_MS <= HOT_FIRST_MS * 3) };
     }
 
     #[test]

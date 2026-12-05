@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn findings_are_sorted_with_the_worst_first() {
-        let mut v = vec![
+        let mut v = [
             Finding {
                 code: "a",
                 level: INFO,

@@ -1143,7 +1143,7 @@ pub fn audio_voice_loop(
     instance_id: Option<u64>,
     looping: Option<bool>,
 ) -> Result<VoicePlaybackStatus, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| set_loop(instance_id, looping))();
+    let result: Result<_, String> = set_loop(instance_id, looping);
     result.map_err(|error| crate::diagnostics::command_error("audio_voice_loop", error))
 }
 

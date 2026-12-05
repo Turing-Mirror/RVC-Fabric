@@ -323,7 +323,7 @@ fn source_error_details(attempts: u32, source_errors: &[(String, String)]) -> St
 /// 主错误只用于分类，备用源的错误不参与主原因判断。
 fn download_error_text(raw: &str, attempts: u32, source_errors: &[(String, String)]) -> String {
     let details = source_error_details(attempts, source_errors);
-    let compatibility = (|| -> String {
+    let compatibility = {
         let mut out = String::new();
         match explain_error(raw) {
             Some(key) => out.push_str(&crate::i18n::t(key)),
@@ -341,7 +341,7 @@ fn download_error_text(raw: &str, attempts: u32, source_errors: &[(String, Strin
         }
         out.push_str(&details);
         out
-    })();
+    };
     let mut evidence = fabric_diagnostics::Evidence::new(
         fabric_diagnostics::Feature::Download,
         crate::diagnostics::error_id(),
@@ -617,7 +617,7 @@ pub fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
         .collect::<String>()
         .to_ascii_lowercase();
     if exp.len() != 64 {
-        return Err(crate::i18n::t("s.5ca337dd03").into());
+        return Err(crate::i18n::t("s.5ca337dd03"));
     }
     let got = file_sha256(path)?;
     if got != exp {
@@ -777,7 +777,7 @@ pub fn download_request(
     progress: Option<ProgressFn>,
 ) -> Result<(), String> {
     if req.urls.is_empty() {
-        return Err(crate::i18n::t("s.d08e45e275").into());
+        return Err(crate::i18n::t("s.d08e45e275"));
     }
     let expected_size = if matches!(req.kind, DownloadKind::Runtime) {
         req.size_hint
@@ -801,7 +801,7 @@ pub fn download_request(
     }
 
     if cancel.load(Ordering::SeqCst) {
-        return Err(crate::i18n::t("s.a5ffdc95ee").into());
+        return Err(crate::i18n::t("s.a5ffdc95ee"));
     }
 
     // Setup packages preserve their bytes from the first connection.
@@ -870,7 +870,7 @@ pub fn download_request(
                 continue;
             }
             if cancel.load(Ordering::SeqCst) {
-                return Err(crate::i18n::t("s.a5ffdc95ee").into());
+                return Err(crate::i18n::t("s.a5ffdc95ee"));
             }
             let use_resume = threads == 1 || attempt > 1 || !resume_url.is_empty();
             let conns = if use_resume {
@@ -1104,7 +1104,7 @@ async fn download_one_url(
     tokio::select! {
         biased;
         _ = wait_for_cancel(&cancel) => {
-            Err(crate::i18n::t("s.a5ffdc95ee").into())
+            Err(crate::i18n::t("s.a5ffdc95ee"))
         }
         timed_out = &mut first_byte_wait => {
             timed_out

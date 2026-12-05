@@ -119,7 +119,7 @@ fn load_for_write(root: &Path) -> Result<SourcesFile, String> {
     }
     let text =
         std::fs::read_to_string(&p).map_err(|e| crate::i18n::te("s.stsStateUnreadable", &e))?;
-    serde_json::from_str(&text).map_err(|_| crate::i18n::t("s.stsStateCorrupt").into())
+    serde_json::from_str(&text).map_err(|_| crate::i18n::t("s.stsStateCorrupt"))
 }
 
 fn save(root: &Path, st: &SourcesFile) -> Result<(), String> {
@@ -270,7 +270,7 @@ fn rule_key(raw: &str) -> Result<String, String> {
     let raw = raw.trim();
     let p = Path::new(raw);
     if raw.is_empty() || !p.is_absolute() {
-        return Err(crate::i18n::t("s.e9c01e81cb").into());
+        return Err(crate::i18n::t("s.e9c01e81cb"));
     }
     Ok(norm_key(p))
 }
@@ -280,14 +280,14 @@ pub fn add(root: &Path, raw: &str) -> Result<Value, String> {
     let _run_guard = ensure_not_running()?;
     let path = Path::new(raw.trim());
     if raw.trim().is_empty() {
-        return Err(crate::i18n::t("s.e9c01e81cb").into());
+        return Err(crate::i18n::t("s.e9c01e81cb"));
     }
     let kind = if path.is_file() {
         "file"
     } else if path.is_dir() {
         "dir"
     } else {
-        return Err(crate::i18n::t("s.stsInputDirMissing").into());
+        return Err(crate::i18n::t("s.stsInputDirMissing"));
     };
     let _g = lock_state();
     let mut st = load_for_write(root)?;
@@ -573,11 +573,9 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
             norm_key(Path::new(t))
         }
     };
-    let mut items: Vec<Item> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    let mut scan = Scan::default();
     let mut missing: Vec<Value> = Vec::new();
     let mut output_in_source = false;
-    let mut source_in_output = false;
 
     for (idx, src) in st.sources.iter().enumerate() {
         if scan_expired(gen) {
@@ -592,19 +590,10 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
             }
             // 文件源落在输出树里：它是成品不是输入，回流只会再造一份 _rvc。
             if skey == out_key || skey.starts_with(&format!("{out_key}\\")) {
-                source_in_output = true;
+                scan.source_in_output = true;
                 continue;
             }
-            push_file(
-                &st,
-                &out_key,
-                &mut items,
-                &mut seen,
-                &mut source_in_output,
-                idx,
-                spath,
-                spath,
-            );
+            scan.push_file(&st, &out_key, idx, spath, spath);
             continue;
         }
         if !spath.is_dir() {
@@ -613,7 +602,7 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
         }
         // 来源根本身就是输出目录：整个来源都是成品，全跳过并提示范围变化。
         if skey == out_key {
-            source_in_output = true;
+            scan.source_in_output = true;
             continue;
         }
         // 迭代遍历 + 排除剪枝；不跟随链接循环（file_type 的 symlink 不展开）。
@@ -661,20 +650,16 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
                     continue;
                 }
                 // 目录里的文件落在输出树里，只可能是这个来源本身在输出目录下面。
-                push_file(
-                    &st,
-                    &out_key,
-                    &mut items,
-                    &mut seen,
-                    &mut source_in_output,
-                    idx,
-                    spath,
-                    &p,
-                );
+                scan.push_file(&st, &out_key, idx, spath, &p);
             }
         }
     }
 
+    let Scan {
+        mut items,
+        source_in_output,
+        ..
+    } = scan;
     items.sort_by(|a, b| a.path.cmp(&b.path));
     let mut taken: HashSet<String> = HashSet::new();
     let short: Vec<String> = st
@@ -718,70 +703,79 @@ fn scan_impl(root: &Path, output: &str, gen: u64) -> Value {
     })
 }
 
-fn push_file(
-    st: &SourcesFile,
-    out_key: &str,
-    items: &mut Vec<Item>,
-    seen: &mut HashSet<String>,
-    source_in_output: &mut bool,
-    idx: usize,
-    source_root: &Path,
-    file: &Path,
-) {
-    let key = norm_key(file);
-    // 输出树里的文件一律不当输入。目录层已经把输出子树剪掉，这里是 file
-    // 源/非常规入口的兜底——之前 `_out_key` 接了不用，成品能被扫回清单。
-    if key == out_key || key.starts_with(&format!("{out_key}\\")) {
-        *source_in_output = true;
-        return;
-    }
-    // 规范化后的真实路径身份去重：重叠目录、不同写法只处理一次。
-    if !seen.insert(key.clone()) {
-        return;
-    }
-    let src = &st.sources[idx];
-    let rel = if src.kind == "dir" {
-        file.strip_prefix(source_root)
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_else(|_| {
-                file.file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default()
-            })
-    } else {
-        file.file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    };
-    let meta = file.metadata().ok();
-    let ex_dir = {
-        // 文件自身不在排除表里、但父目录在 → 目录级排除。
-        match file.parent() {
-            Some(par) => {
-                is_excluded_dir(&norm_key(par), &st.excludes)
-                    && !st.excludes.iter().any(|e| e == &key)
-            }
-            None => false,
+/// Files collected while walking the sources.
+#[derive(Default)]
+struct Scan {
+    items: Vec<Item>,
+    /// Normalized path keys already listed, so overlapping sources list a file once.
+    seen: HashSet<String>,
+    source_in_output: bool,
+}
+
+impl Scan {
+    fn push_file(
+        &mut self,
+        st: &SourcesFile,
+        out_key: &str,
+        idx: usize,
+        source_root: &Path,
+        file: &Path,
+    ) {
+        let key = norm_key(file);
+        // 输出树里的文件一律不当输入。目录层已经把输出子树剪掉，这里是 file
+        // 源/非常规入口的兜底——之前 `_out_key` 接了不用，成品能被扫回清单。
+        if key == out_key || key.starts_with(&format!("{out_key}\\")) {
+            self.source_in_output = true;
+            return;
         }
-    };
-    let excluded = ex_dir || st.excludes.iter().any(|e| e == &key);
-    items.push(Item {
-        name: file
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| rel.clone()),
-        rel,
-        path: file.to_path_buf(),
-        source_idx: idx,
-        size: meta.as_ref().map(|m| m.len()).unwrap_or(0),
-        mtime: meta
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0),
-        excluded,
-        excluded_by_dir: ex_dir,
-    });
+        // 规范化后的真实路径身份去重：重叠目录、不同写法只处理一次。
+        if !self.seen.insert(key.clone()) {
+            return;
+        }
+        let src = &st.sources[idx];
+        let rel = if src.kind == "dir" {
+            file.strip_prefix(source_root)
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_else(|_| {
+                    file.file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                })
+        } else {
+            file.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        let meta = file.metadata().ok();
+        let ex_dir = {
+            // 文件自身不在排除表里、但父目录在 → 目录级排除。
+            match file.parent() {
+                Some(par) => {
+                    is_excluded_dir(&norm_key(par), &st.excludes)
+                        && !st.excludes.iter().any(|e| e == &key)
+                }
+                None => false,
+            }
+        };
+        let excluded = ex_dir || st.excludes.iter().any(|e| e == &key);
+        self.items.push(Item {
+            name: file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| rel.clone()),
+            rel,
+            path: file.to_path_buf(),
+            source_idx: idx,
+            size: meta.as_ref().map(|m| m.len()).unwrap_or(0),
+            mtime: meta
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+            excluded,
+            excluded_by_dir: ex_dir,
+        });
+    }
 }
 
 /// 输出相对路径：多来源加「来源短名/」前缀防同名覆盖；单来源保持原层级。
@@ -907,7 +901,7 @@ mod tests {
         audio(&out.join("done.wav")); // 已是成品的文件不能回流成输入
         add_src(&root, &d);
         let v = scan(&root, &out.to_string_lossy());
-        assert_eq!(v["output_in_source"].as_bool().unwrap(), true);
+        assert!(v["output_in_source"].as_bool().unwrap());
         assert_eq!(v["pending"].as_u64().unwrap(), 1);
     }
 
@@ -1259,7 +1253,7 @@ mod tests {
         assert!(gen > 0);
         scan_cancel();
         let v = scan_with_gen(&root, "", gen);
-        assert_eq!(v["cancelled"].as_bool().unwrap(), true);
+        assert!(v["cancelled"].as_bool().unwrap());
         // 作废后再发的新一代不受影响。
         let gen2 = scan_begin();
         let v2 = scan_with_gen(&root, "", gen2);

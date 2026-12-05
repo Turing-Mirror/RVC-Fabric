@@ -547,7 +547,7 @@ pub fn ensure_vbcable_pack(
     if vbcable_pack_ready(root) {
         Ok(())
     } else {
-        Err(crate::i18n::t("s.vbcablePackBroken").into())
+        Err(crate::i18n::t("s.vbcablePackBroken"))
     }
 }
 

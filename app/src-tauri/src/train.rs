@@ -454,7 +454,7 @@ fn probe_loudness(root: &Path, files: &[(PathBuf, f64)]) -> Option<(f64, f64)> {
         if let Some(m) = mean {
             vols.push(m);
             silence_sum += silence;
-            analyzed += dur.min(CAP).max(0.0);
+            analyzed += dur.clamp(0.0, CAP);
         }
     }
     if vols.is_empty() || analyzed <= 0.0 {
@@ -915,7 +915,7 @@ fn last_interrupted(root: &Path) -> Option<Value> {
         let Ok(m) = e.metadata().and_then(|m| m.modified()) else {
             continue;
         };
-        if newest.as_ref().map_or(true, |(t, _)| m > *t) {
+        if newest.as_ref().is_none_or(|(t, _)| m > *t) {
             newest = Some((m, p));
         }
     }
@@ -1114,19 +1114,19 @@ fn suggested_batch() -> u32 {
 pub fn validate_name(name: &str) -> Result<(), String> {
     let n = name.trim();
     if n.is_empty() {
-        return Err(crate::i18n::t("s.0dabaf60ef").into());
+        return Err(crate::i18n::t("s.0dabaf60ef"));
     }
     if n.len() > 60 {
-        return Err(crate::i18n::t("s.950d0895e7").into());
+        return Err(crate::i18n::t("s.950d0895e7"));
     }
     if n.chars().any(|c| "\\/:*?\"<>|".contains(c)) {
-        return Err(crate::i18n::t("s.2633fe7d2f").into());
+        return Err(crate::i18n::t("s.2633fe7d2f"));
     }
     if n == "mute" {
-        return Err(crate::i18n::t("s.2a330f81d4").into());
+        return Err(crate::i18n::t("s.2a330f81d4"));
     }
     if n.starts_with('.') {
-        return Err(crate::i18n::t("s.09d3c05d6b").into());
+        return Err(crate::i18n::t("s.09d3c05d6b"));
     }
     Ok(())
 }
@@ -1134,10 +1134,10 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 pub(crate) fn preflight(root: &Path, req: &TrainReq) -> Result<(), String> {
     validate_name(&req.exp)?;
     if !paths::runtime_ready(root) {
-        return Err(crate::i18n::t("s.dc92f52f68").into());
+        return Err(crate::i18n::t("s.dc92f52f68"));
     }
     if !worker_script(root).is_file() {
-        return Err(crate::i18n::t("s.5164f3e0db").into());
+        return Err(crate::i18n::t("s.5164f3e0db"));
     }
     if !SAMPLE_RATES.contains(&req.sample_rate.as_str()) {
         return Err(crate::i18n::te("s.ab1660b1a1", &(req.sample_rate)));
@@ -1146,7 +1146,7 @@ pub(crate) fn preflight(root: &Path, req: &TrainReq) -> Result<(), String> {
         return Err(crate::i18n::te("s.trainF0Unsupported", &(req.f0_method)));
     }
     if req.f0_method == "rmvpe" && !rmvpe_ready(root) {
-        return Err(crate::i18n::t("s.trainRmvpeMissing").into());
+        return Err(crate::i18n::t("s.trainRmvpeMissing"));
     }
     if !pretrained_ready(root, &req.sample_rate) {
         return Err(crate::i18n::te("s.c7a9f88925", &req.sample_rate));
@@ -1157,15 +1157,15 @@ pub(crate) fn preflight(root: &Path, req: &TrainReq) -> Result<(), String> {
         .join("hubert_base.pt")
         .is_file()
     {
-        return Err(crate::i18n::t("s.c2b2787278").into());
+        return Err(crate::i18n::t("s.c2b2787278"));
     }
     if !mute_ready(root, Some(&req.sample_rate)) {
-        return Err(crate::i18n::t("s.625da2c547").into());
+        return Err(crate::i18n::t("s.625da2c547"));
     }
     // resume 的时候数据集可以不在了 —— 切片已经在实验目录里，原始素材删掉也无妨。
     let have_slices = count_dir(&exp_root(root).join(&req.exp).join("1_16k_wavs")) > 0;
     if !(req.resume && have_slices) && !Path::new(&req.dataset).is_dir() {
-        return Err(crate::i18n::t("s.6c4b38602a").into());
+        return Err(crate::i18n::t("s.6c4b38602a"));
     }
     Ok(())
 }
@@ -1577,7 +1577,7 @@ fn run_inner(
         if cancel_flag().load(Ordering::SeqCst) {
             kill_tree(child.id());
             let _ = child.wait();
-            return Err(crate::i18n::t("s.a5ffdc95ee").into());
+            return Err(crate::i18n::t("s.a5ffdc95ee"));
         }
         let Ok(v) = serde_json::from_str::<Value>(&line) else {
             continue; // 不是协议行（tqdm 之类），忽略
@@ -1599,7 +1599,7 @@ fn run_inner(
         .wait()
         .map_err(|e| crate::i18n::te("s.d21a4981b7", &(e)))?;
     if cancel_flag().load(Ordering::SeqCst) {
-        return Err(crate::i18n::t("s.a5ffdc95ee").into());
+        return Err(crate::i18n::t("s.a5ffdc95ee"));
     }
     if let Some(mut e) = fail {
         e["exit_code"] = json!(st.code());

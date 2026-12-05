@@ -185,7 +185,7 @@ mod tests {
             enabled: true,
             mode: Some("overlay".into()),
         };
-        assert!(validate_bindings(&[one.clone()]).is_ok());
+        assert!(validate_bindings(std::slice::from_ref(&one)).is_ok());
         assert!(validate_bindings(&[one.clone(), one.clone()]).is_err());
         assert!(validate_bindings(&[
             AudioBinding {

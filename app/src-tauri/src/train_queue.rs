@@ -318,7 +318,7 @@ fn dispatch(app: AppHandle, root: PathBuf) {
                     j.state = State::Paused;
                     let failure = crate::diagnostics::command_error("train_queue_save", e);
                     j.error = failure.message;
-                    j.diagnostic = Some(failure.diagnostic);
+                    j.diagnostic = Some(*failure.diagnostic);
                 }
                 q.dispatching = false;
                 publish(&app, q);
@@ -363,7 +363,7 @@ fn dispatch(app: AppHandle, root: PathBuf) {
                             .unwrap()
                         });
                         j.error = failure.message;
-                        j.diagnostic = Some(failure.diagnostic);
+                        j.diagnostic = Some(*failure.diagnostic);
                     } else {
                         j.error = error;
                     }

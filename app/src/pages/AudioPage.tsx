@@ -1,14 +1,14 @@
-import { useErrorNoticeEffect } from "../components/ErrorNote";
+import { useErrorNotice, useErrorNoticeEffect } from "../components/ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { SearchBox, TextInput, usePageLeave } from "trm-ui";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Icon, Popover, SearchBox, TextInput, anchorOf, useLatest, usePageLeave, usePresence, type Anchor } from "trm-ui";
 import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { Btn, PageHead, PagePad } from "../components/ui";
 import { MoreMenuPopup, type PopupAnchor } from "../components/MoreMenu";
 import { Collapse, Leave } from "../components/Presence";
-import { Curtain, FlowList, Roll } from "../components/Motion";
-import { HelpMark } from "../components/Tooltip";
+import { Curtain, FlowList } from "../components/Motion";
+import { HelpMark, Tooltip } from "../components/Tooltip";
 import { Select, Slider, SliderValue, Toggle } from "../components/controls";
 import { askConfirm } from "trm-ui/fabric";
 import { promptAudioTools } from "../lib/downloadModels";
@@ -57,7 +57,7 @@ type AudioVolumeStatus = { volume: number; muted: boolean };
 const EMPTY: Library = { revision: 0, sources: [], assets: [], entries: [] };
 
 type Props = {
-  /** 「语音输出设备」旁的「更改」：去设置页的设备分页改输出设备。 */
+  /** 「输出设备」旁的「更改」：去设置页的设备分页改输出设备。 */
   onOpenDeviceSettings?: () => void;
 };
 
@@ -84,6 +84,11 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
   const [voiceInstances, setVoiceInstances] = useState<VoicePlaybackStatus[]>([]);
   const [volume, setVolume] = useState<AudioVolumeStatus>({ volume: 1, muted: false });
   const [monitor, setMonitor] = useState(true);
+  const [previewVolume, setPreviewVolume] = useState(1);
+  const previewFrom = useRef<{ entryId: string; start: number; end: number | null; shift: number } | null>(null);
+  const [volumePop, setVolumePop] = useState<{ anchor: Anchor; trigger: HTMLElement } | null>(null);
+  const volumePresence = usePresence(Boolean(volumePop));
+  const volumePopShown = useLatest(volumePop);
   const [busy, setBusy] = useState(false);
   const [voicePreparing, setVoicePreparing] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
@@ -92,6 +97,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useErrorNoticeEffect(error, { key: "audio-library", feature: "other" });
+  const { tip } = useErrorNotice();
   // 来源行的「⋯」/右键菜单：绑定的是被点开的那条来源，跟左侧当前筛选无关。
   const [srcMenu, setSrcMenu] = useState<{ anchor: PopupAnchor; align: "left" | "right"; source: Source } | null>(null);
   // 关菜单时把焦点还给打开它的那枚按钮（右键打开的还给同一行的 ⋯）。
@@ -132,6 +138,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
           setOutputName(cfg.sg_output_device);
         }
         if (alive) setMonitor(cfg.audio_music_monitor !== false);
+        if (alive && typeof cfg.audio_preview_volume === "number") setPreviewVolume(cfg.audio_preview_volume);
       })
       .catch(() => {});
     void invoke<AudioVolumeStatus>("audio_voice_volume_get")
@@ -313,6 +320,19 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
         ? "audio.playbackCancelled" : "audio.operationFailed", "other")));
   };
 
+  const changePreviewVolume = (value: number) => {
+    setPreviewVolume(value / 100);
+    void invoke("config_set", { patch: { audio_preview_volume: value / 100 } })
+      .catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "settings")));
+  };
+
+  const toggleLoop = () => {
+    if (!selected) return;
+    void invoke<Library>("audio_library_set_loop", { entryId: selected.id, looped: !selected.looped })
+      .then(acceptLibrary)
+      .catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "other")));
+  };
+
   const changeVolume = (command: string, args?: Record<string, unknown>) => {
     void invoke<AudioVolumeStatus>(command, args).then(setVolume)
       .catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "other")));
@@ -362,15 +382,33 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     setEntryName(entry.name);
     setNumber(entry.number?.toString() ?? "");
     setClipName("");
-    setClipStart(entry.start.toString());
-    setClipEnd(entry.end?.toString() ?? "");
+    setClipStart(String(Number(entry.start.toFixed(2))));
+    setClipEnd(entry.end == null ? "" : String(Number(entry.end.toFixed(2))));
+  };
+
+  const blurOnEnter = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") event.currentTarget.blur();
+  };
+
+  const saveName = () => {
+    if (!selected) return;
+    const name = entryName.trim();
+    if (!name) {
+      setEntryName(selected.name);
+      return;
+    }
+    if (name === selected.name) return;
+    void run(async () => {
+      acceptLibrary(await invoke<Library>("audio_library_rename_entry", { entryId: selected.id, name }));
+    });
   };
 
   const saveNumber = () => {
     if (!selected) return;
     const parsed = number.trim() === "" ? null : Number(number);
+    if (parsed === (selected.number ?? null)) return;
     if (parsed != null && (!Number.isSafeInteger(parsed) || parsed <= 0)) {
-      setError(t("audio.numberInvalid"));
+      tip(t("audio.numberInvalid"));
       return;
     }
     void run(async () => {
@@ -384,7 +422,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!clipName.trim() || !Number.isFinite(start) || start < 0 ||
       (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.clipInvalid"));
+      tip(t("audio.clipInvalid"));
       return;
     }
     void run(async () => {
@@ -404,7 +442,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     const start = Number(clipStart);
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!Number.isFinite(start) || start < 0 || (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.rangeInvalid"));
+      tip(t("audio.rangeInvalid"));
       return;
     }
     void run(async () => {
@@ -417,7 +455,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     const start = Number(clipStart);
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!Number.isFinite(start) || start < 0 || (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.rangeInvalid"));
+      tip(t("audio.rangeInvalid"));
       return;
     }
     setExportBusy(true);
@@ -427,17 +465,43 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     }).finally(() => setExportBusy(false));
   };
 
+  // 试听中换了监听设备：从当前位置在新设备上接着放。
+  const changeDevice = (id: string) => {
+    setDeviceId(id);
+    void (async () => {
+      try {
+        await invoke("config_set", { patch: { audio_preview_device_id: id } });
+        const from = previewFrom.current;
+        const status = await invoke<PreviewStatus>("audio_preview_status");
+        if (!from || (status.state !== "playing" && status.state !== "paused")) return;
+        if (!id) {
+          setPreview(await invoke<PreviewStatus>("audio_preview_stop"));
+          return;
+        }
+        const played = status.played_frames / Math.max(1, status.sample_rate);
+        const start = from.start + played;
+        previewFrom.current = { ...from, start, shift: from.shift + played };
+        let next = await invoke<PreviewStatus>("audio_preview_start", { entryId: from.entryId, deviceId: id, start, end: from.end });
+        if (status.state === "paused") next = await invoke<PreviewStatus>("audio_preview_pause", { paused: true });
+        setPreview(next);
+      } catch (cause) {
+        setError(errorWithTitle(cause, String(cause).includes("audio_preview_device_is_") ? "audio.previewDeviceInvalid" : "audio.operationFailed", "other"));
+      }
+    })();
+  };
+
   const startPreview = () => {
     if (!selected || !deviceId) {
-      setError(t("audio.chooseDevice"));
+      tip(t("audio.chooseDevice"));
       return;
     }
     const start = Number(clipStart);
     const end = clipEnd.trim() ? Number(clipEnd) : null;
     if (!Number.isFinite(start) || start < 0 || (end != null && (!Number.isFinite(end) || end <= start))) {
-      setError(t("audio.rangeInvalid"));
+      tip(t("audio.rangeInvalid"));
       return;
     }
+    previewFrom.current = { entryId: selected.id, start, end, shift: 0 };
     void run(async () => {
       setPreview(await invoke<PreviewStatus>("audio_preview_start", {
         entryId: selected.id,
@@ -448,9 +512,25 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     });
   };
 
+  const previewPlaying = preview?.state === "playing";
+  const previewLabel = t(previewPlaying ? "audio.pause" : preview?.state === "paused" ? "audio.resume" : "audio.preview");
+  const previewActive = preview?.state === "playing" || preview?.state === "paused";
+  const stopPreview = () => {
+    void invoke<PreviewStatus>("audio_preview_stop")
+      .then(setPreview).catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "other")));
+  };
+  const togglePreview = () => {
+    if (previewActive) {
+      void invoke<PreviewStatus>("audio_preview_pause", { paused: previewPlaying })
+        .then(setPreview).catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "other")));
+      return;
+    }
+    startPreview();
+  };
+
   const startVoice = (mode: "replace" | "overlay") => {
     if (!selected || !outputName) {
-      setError(t("audio.chooseVoiceDevice"));
+      tip(t("audio.chooseVoiceDevice"));
       return;
     }
     setVoicePreparing(true);
@@ -462,9 +542,11 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
     }).finally(() => setVoicePreparing(false));
   };
 
-  const progress = preview && preview.length_frames > 0
-    ? Math.min(100, preview.played_frames / preview.length_frames * 100)
-    : 0;
+  // 换设备接着放时，新的一段从中途开始；显示仍按整段计。
+  const previewShift = previewFrom.current?.shift ?? 0;
+  const previewPlayed = preview ? preview.played_frames / Math.max(1, preview.sample_rate) + previewShift : 0;
+  const previewLength = preview ? preview.length_frames / Math.max(1, preview.sample_rate) + previewShift : 0;
+  const progress = previewLength > 0 ? Math.min(100, previewPlayed / previewLength * 100) : 0;
   const unplayable = (asset?: Asset) => !asset || asset.available === false || selectedExcluded ||
     (asset.excluded_source_ids?.length ?? 0) === asset.source_ids.length;
   const sourceCount = (id: string) => library.entries.filter((entry) => assetById.get(entry.asset_id)?.source_ids.includes(id)).length;
@@ -526,12 +608,8 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
               <span className="truncate">{t("audio.showExcluded")}</span>
             </label>
           </div>
-          <div className="flex-none mt-2 flex items-center text-[11.5px] text-[var(--meta)] px-3">
-            <span>{t("audio.entryCount", { count: shown.length })}</span>
-            {shown.length > 0 ? <span className="ml-auto">{t("audio.dblHint")}</span> : null}
-          </div>
           {/* 换来源时底板不动：留下的条目滑到新位置，不属于这个来源的收拢 */}
-          <div className="mt-1.5 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain">
             <div className="bg-[var(--group)] rounded-[var(--r)] p-1.5">
               <FlowList items={shown} keyOf={(entry) => entry.id} render={(entry) => {
                 const asset = assetById.get(entry.asset_id);
@@ -563,9 +641,11 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
               <p className="m-0 max-w-[300px] text-center text-[12.5px] text-[var(--meta)] leading-relaxed">{t("audio.editEmpty")}</p>
             </div>
           )}>
-            {selected && selectedAsset ? <div className="bg-[var(--group)] rounded-[var(--r)] p-4 space-y-4">
+            {selected && selectedAsset ? <div className="max-h-full overflow-y-auto overscroll-contain bg-[var(--group)] rounded-[var(--r)] p-4 space-y-4">
               <div>
-                <div className="text-[15px] font-semibold truncate"><Roll value={selected.name} className="max-w-full" /></div>
+                <TextInput look="bare" aria-label={t("audio.entryName")} value={entryName} onChange={setEntryName}
+                  onBlur={saveName} onKeyDown={blurOnEnter} disabled={busy}
+                  className="block w-full text-[15px] font-semibold" />
                 <div className="mt-1 text-[11.5px] text-[var(--meta)] break-all">{selectedAsset.path}</div>
               </div>
               {selectedAsset.available === false ? <div className="flex items-center gap-2 text-[12.5px] text-[var(--meta)]">
@@ -574,76 +654,101 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
                   <Btn disabled={busy} onClick={() => relink("file", "asset", selectedAsset.id)}>{t("audio.relinkFile")}</Btn> : null}
               </div> : null}
               <div className="flex flex-wrap gap-2">
-                <Btn primary disabled={busy || !outputName || unplayable(selectedAsset)} onClick={() => startVoice("replace")}>{t("audio.playToVoice")}</Btn>
-                <Btn disabled={busy || !outputName || unplayable(selectedAsset)} onClick={() => startVoice("overlay")}>{t("audio.overlayToVoice")}</Btn>
+                <Tooltip text={t("audio.playToVoiceHint")}>
+                  <Btn primary disabled={busy || !outputName || unplayable(selectedAsset)} onClick={() => startVoice("replace")}>{t("audio.playToVoice")}</Btn>
+                </Tooltip>
+                <Tooltip text={t("audio.overlayToVoiceHint")}>
+                  <Btn disabled={busy || !outputName || unplayable(selectedAsset)} onClick={() => startVoice("overlay")}>{t("audio.overlayToVoice")}</Btn>
+                </Tooltip>
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-3 items-end">
-                <label className="text-[12.5px] text-[var(--meta)] min-w-0">{t("audio.entryName")}
-                  <TextInput value={entryName} onChange={setEntryName} className="block mt-1" />
-                </label>
-                <Btn disabled={busy} onClick={() => void run(async () => { acceptLibrary(await invoke<Library>("audio_library_rename_entry", { entryId: selected.id, name: entryName })); })}>{t("audio.saveName")}</Btn>
-                <label className="text-[12.5px] text-[var(--meta)] min-w-0">{t("audio.fixedNumber")}
-                  <TextInput type="number" min="1" step="1" value={number} onChange={setNumber} className="block mt-1" />
-                </label>
-                <Btn disabled={busy} onClick={saveNumber}>{t("audio.saveNumber")}</Btn>
+              <div className="flex items-center gap-3 text-[12.5px] text-[var(--meta)]">{t("audio.localOutput")}
+                <div>
+                  <Select value={deviceId} options={[{ id: "", label: t("audio.deviceUnselected") }, ...devices.map((device) => ({ id: device.id, label: device.name }))]}
+                    onChange={changeDevice} width={200} ariaLabel={t("audio.localOutput")} />
+                </div>
               </div>
-              <Toggle
-                look="compact"
-                checked={selected.looped}
-                disabled={busy}
-                onChange={(looped) => { void run(async () => { acceptLibrary(await invoke<Library>("audio_library_set_loop", { entryId: selected.id, looped })); }); }}
-                label={t("audio.loopByDefault")}
-              />
+              {preview && preview.state !== "idle" ? <div className="text-[12.5px] text-[var(--meta)]">
+                {preview.state === "error" ? <p role="alert" className="m-0">{t("neptune.previewFailed")}</p> : null}
+                {joinClauses([preview.name, t("s.metaPlayback", { v0: previewPlayed.toFixed(1), v1: previewLength.toFixed(1) })])}
+                <div className="h-1.5 mt-2 rounded-full bg-[var(--line)] overflow-hidden"><div className="h-full bg-[var(--accent)]" style={{ width: `${progress}%` }} /></div>
+              </div> : null}
+              <div>
+                <div className="text-[12.5px] text-[var(--meta)]">{t("audio.fixedNumber")}</div>
+                <div className="mt-1 flex items-stretch gap-2">
+                  <TextInput type="number" min="1" step="1" value={number} onChange={setNumber} aria-label={t("audio.fixedNumber")}
+                    onBlur={saveNumber} onKeyDown={blurOnEnter} disabled={busy} className="w-[120px]" />
+                  <Tooltip text={previewLabel} triggerClassName="flex">
+                    <Btn ariaLabel={previewLabel} disabled={busy || unplayable(selectedAsset)} onClick={togglePreview}>
+                      <Icon name={previewPlaying ? "pause" : "play"} size={16} />
+                    </Btn>
+                  </Tooltip>
+                  <Tooltip text={t("audio.stop")} triggerClassName="flex">
+                    <Btn ariaLabel={t("audio.stop")} disabled={!previewActive} onClick={stopPreview}>
+                      <Icon name="square" size={16} />
+                    </Btn>
+                  </Tooltip>
+                  <Tooltip text={t("audio.loopByDefault")} triggerClassName="flex">
+                    <Btn ariaLabel={t("audio.loopByDefault")} on={selected.looped} onClick={toggleLoop}>
+                      <Icon name="cycle" size={16} />
+                    </Btn>
+                  </Tooltip>
+                  <Tooltip text={t("audio.previewVolume")} triggerClassName="flex">
+                    <Btn ariaLabel={t("audio.previewVolume")} on={Boolean(volumePop)}
+                      onClick={(event) => setVolumePop(volumePop ? null : { anchor: anchorOf(event.currentTarget), trigger: event.currentTarget })}>
+                      <Icon name={previewVolume > 0 ? "volume" : "volumeOff"} size={16} />
+                    </Btn>
+                  </Tooltip>
+                  {volumePresence.mounted && volumePopShown ? (
+                    <Popover anchor={volumePopShown.anchor} trigger={volumePopShown.trigger} leaving={!volumePop}
+                      label={t("audio.previewVolume")} onClose={() => setVolumePop(null)}>
+                      <div className="w-[220px] px-3 py-2">
+                        <Slider value={Math.round(previewVolume * 100)} min={0} max={100} step={1}
+                          ariaLabel={t("audio.previewVolume")} onChange={changePreviewVolume} />
+                      </div>
+                    </Popover>
+                  ) : null}
+                </div>
+              </div>
               {waveform.duration > 0 ? <WaveformRange duration={waveform.duration} peaks={waveform.peaks}
                 start={Number.isFinite(Number(clipStart)) ? Number(clipStart) : 0}
                 end={clipEnd.trim() && Number.isFinite(Number(clipEnd)) ? Number(clipEnd) : waveform.duration}
                 disabled={busy} label={t("neptune.waveform")}
                 onRangeChange={(start, end) => {
-                  setClipStart(String(Math.min(start, waveform.duration, Number(start.toFixed(4)))));
-                  setClipEnd(String(Math.min(end, waveform.duration, Number(end.toFixed(4)))));
+                  setClipStart(String(Math.min(start, waveform.duration, Number(start.toFixed(2)))));
+                  setClipEnd(String(Math.min(end, waveform.duration, Number(end.toFixed(2)))));
                 }} /> : null}
               {waveform.duration > 0 ? <p className="text-[12.5px] text-[var(--meta)] m-0">{t("neptune.waveformHint")}</p> : null}
               {waveform.loading ? <p className="text-[12.5px] text-[var(--meta)] m-0">{t("neptune.waveformLoading")}</p> : null}
               {waveform.error ? <p className="text-[12.5px] text-[var(--meta)] m-0">{t("neptune.waveformFailed")}</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[12.5px] text-[var(--meta)]">{t("audio.startSeconds")}
-                  <TextInput type="number" min="0" step="0.001" value={clipStart} onChange={setClipStart} className="block mt-1" />
+                  <TextInput type="number" min="0" step="0.01" value={clipStart} onChange={setClipStart} className="block mt-1" />
                 </label>
                 <label className="text-[12.5px] text-[var(--meta)]">{t("audio.endSeconds")}
-                  <TextInput type="number" min="0" step="0.001" value={clipEnd} onChange={setClipEnd} className="block mt-1" />
+                  <TextInput type="number" min="0" step="0.01" value={clipEnd} onChange={setClipEnd} className="block mt-1" />
                 </label>
               </div>
-              <div className="flex items-end gap-2 flex-wrap">
-                <label className="text-[12.5px] text-[var(--meta)]">{t("audio.localOutput")}
-                  <Select value={deviceId} options={[{ id: "", label: t("audio.deviceUnselected") }, ...devices.map((device) => ({ id: device.id, label: device.name }))]}
-                    onChange={(id) => { setDeviceId(id); void invoke("config_set", { patch: { audio_preview_device_id: id } }).catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "settings"))); }} width={200} />
-                </label>
-                <Btn disabled={busy || !deviceId || unplayable(selectedAsset)} onClick={startPreview}>{t("audio.preview")}</Btn>
-                <Btn disabled={!preview || (preview.state !== "playing" && preview.state !== "paused")} onClick={() => void invoke<PreviewStatus>("audio_preview_pause", { paused: preview?.state !== "paused" }).then(setPreview).catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "other")))}>
-                  {preview?.state === "paused" ? t("audio.resume") : t("audio.pause")}
-                </Btn>
-                <Btn disabled={!preview || (preview.state !== "playing" && preview.state !== "paused")} onClick={() => void invoke<PreviewStatus>("audio_preview_stop").then(setPreview).catch((cause) => setError(errorWithTitle(cause, "audio.operationFailed", "other")))}>{t("audio.stop")}</Btn>
-              </div>
-              {preview && preview.state !== "idle" ? <div className="text-[12.5px] text-[var(--meta)]">
-                {preview.state === "error" ? <p role="alert" className="m-0">{t("neptune.previewFailed")}</p> : null}
-                {joinClauses([preview.name, t("s.metaPlayback", { v0: (preview.played_frames / Math.max(1, preview.sample_rate)).toFixed(1), v1: (preview.length_frames / Math.max(1, preview.sample_rate)).toFixed(1) })])}
-                <div className="h-1.5 mt-2 rounded-full bg-[var(--line)] overflow-hidden"><div className="h-full bg-[var(--accent)]" style={{ width: `${progress}%` }} /></div>
-              </div> : null}
-              <div className="flex items-end gap-2 flex-wrap">
-                <label className="text-[12.5px] text-[var(--meta)] flex-1 min-w-[140px]">{t("audio.clipName")}
-                  <TextInput value={clipName} onChange={setClipName} className="block mt-1" />
-                </label>
-                <Btn disabled={busy} onClick={addClip}>{t("audio.addClip")}</Btn>
-              </div>
-              <div className="flex gap-2 flex-wrap">
-                <Btn disabled={busy} onClick={applyRange}>{t("audio.applyRange")}</Btn>
-                <Btn disabled={busy || selectedAsset.available === false} onClick={exportClip}>{t("audio.exportWav")}</Btn>
-                {exportBusy ? <Btn onClick={() => void invoke("audio_library_export_cancel")}>{t("audio.cancelExport")}</Btn> : null}
-                {sourceId ? (selectedExcluded
+              <Fold label={t("audio.clipSection")}>
+                <div className="flex items-end gap-2 flex-wrap">
+                  <label className="text-[12.5px] text-[var(--meta)] flex-1 min-w-[140px]">{t("audio.clipName")}
+                    <TextInput value={clipName} onChange={setClipName} className="block mt-1" />
+                  </label>
+                  <Btn disabled={busy} onClick={addClip}>{t("audio.addClip")}</Btn>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <Btn disabled={busy} onClick={applyRange}>{t("audio.applyRange")}</Btn>
+                  <Btn disabled={busy || selectedAsset.available === false} onClick={exportClip}>{t("audio.exportWav")}</Btn>
+                  {exportBusy ? <Btn onClick={() => void invoke("audio_library_export_cancel")}>{t("audio.cancelExport")}</Btn> : null}
+                </div>
+              </Fold>
+              <Fold label={t("audio.hotkeySection")}>
+                <AudioHotkeyEditor key={selected.id} entryId={selected.id} entries={library.entries} title="" />
+              </Fold>
+              {sourceId ? <div>
+                {selectedExcluded
                   ? <Btn disabled={busy} onClick={() => void run(async () => { acceptLibrary(await invoke<Library>("audio_library_restore", { sourceId, path: selectedAsset.origin })); })}>{t("audio.restore")}</Btn>
-                  : <Btn disabled={busy} onClick={() => void run(async () => { acceptLibrary(await invoke<Library>("audio_library_exclude", { sourceId, assetId: selectedAsset.id })); })}>{t("audio.exclude")}</Btn>) : null}
-              </div>
-              <AudioHotkeyEditor key={selected.id} entryId={selected.id} entries={library.entries} />
+                  : <Btn disabled={busy} onClick={() => void run(async () => { acceptLibrary(await invoke<Library>("audio_library_exclude", { sourceId, assetId: selectedAsset.id })); })}>{t("audio.exclude")}</Btn>}
+              </div> : null}
             </div> : null}
           </Curtain>
         </aside>
@@ -651,7 +756,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
 
       {/* 底部的语音输出栏：输出设备、总音量，以及正在输出到语音的每一段，每段一行。
           贴着 Dock 放，像是 Dock 往上多出的一层；只在这一页有。 */}
-      <section aria-label={t("audio.voiceOutput")} className="mt-4 flex-none flex flex-col px-2 pt-2.5 pb-3">
+      <section aria-label={t("audio.voiceOutput")} className="mt-1.5 flex-none flex flex-col px-2 pt-1.5 pb-3">
         {voiceInstances.length > 0 ? <div className="max-h-[112px] mb-2 overflow-y-auto overscroll-contain flex flex-col gap-1" aria-label={t("audio.activePlayback")}>
           {voiceInstances.map((instance) => <div key={instance.instance_id}
             className="rise flex items-center gap-2.5 text-[12.5px] text-[var(--meta)]">
@@ -700,7 +805,11 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
                 onChange={(v) => changeVolume("audio_voice_volume_set", { volume: v / 100 })}
               />
             </div>
-            <Btn onClick={() => changeVolume("audio_voice_volume_toggle")}>{t(volume.muted ? "audio.unmute" : "audio.mute")}</Btn>
+            <Tooltip text={t(volume.muted ? "audio.unmute" : "audio.mute")} triggerClassName="flex">
+              <Btn ariaLabel={t(volume.muted ? "audio.unmute" : "audio.mute")} on={volume.muted} onClick={() => changeVolume("audio_voice_volume_toggle")}>
+                <Icon name={volume.muted ? "volumeOff" : "volume"} size={16} />
+              </Btn>
+            </Tooltip>
           </div>
           <Toggle
             look="compact"
@@ -748,6 +857,22 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
 }
 
 /** 左栏的一个来源：名称与条目数；行尾「⋯」/行上右键开来源菜单。选中的底色略深。 */
+/** A section of the edit panel that starts folded. */
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return <div>
+    <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}
+      className="w-full text-left border-0 bg-[var(--surface)] rounded-[var(--rs)] px-3 py-2 cursor-pointer flex justify-between items-center">
+      <span className="text-[13px] text-[var(--ink)]">{label}</span>
+      <span className="text-[12.5px] text-[var(--meta)]">{open ? t("s.5d5815647c") : t("s.b0e24833f7")}</span>
+    </button>
+    <Collapse open={open}>
+      <div className="pt-3 space-y-3">{children}</div>
+    </Collapse>
+  </div>;
+}
+
 function SourceBtn({ on, label, title, count, onClick, menuLabel, menuOpen, onMenu, onContextMenu }: {
   on: boolean;
   label: string;

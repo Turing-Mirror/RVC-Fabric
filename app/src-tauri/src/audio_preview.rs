@@ -40,6 +40,19 @@ fn preview_device_allowed(root: &Path, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+pub fn preview_volume(root: &Path) -> f32 {
+    crate::config::read(root)
+        .get("audio_preview_volume")
+        .and_then(|value| value.as_f64())
+        .map_or(1.0, |value| value.clamp(0.0, 1.0) as f32)
+}
+
+pub fn refresh_volume(root: &Path) -> Result<(), String> {
+    let gain = preview_volume(root);
+    crate::audio_voice::set_monitor_gain(gain);
+    PREVIEW.set_gain(gain)
+}
+
 #[tauri::command]
 pub fn audio_preview_devices() -> Result<Vec<output::OutputDevice>, crate::diagnostics::CommandError>
 {
@@ -62,7 +75,7 @@ pub async fn audio_preview_start(
             preview_device_allowed(&root, &device_id)?;
             let mut source = audio_session::entry(&root, &entry_id)?;
             source.range = ClipRange { start, end };
-            source.gain = 1.0;
+            source.gain = preview_volume(&root);
             PREVIEW.start(&root, request, source, &device_id)
         })
         .await;

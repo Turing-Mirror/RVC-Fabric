@@ -1,6 +1,6 @@
 # LAN Control 后端接口 v1
 
-实现对应 `docs/codex/lan-control-backend.md`。桌面界面和 Android App 需要按本接口接入；本次不修改它们。
+桌面界面和 Android App 按本接口接入。
 
 ## 传输与身份
 

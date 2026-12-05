@@ -18,7 +18,7 @@
 ; 单一程序：原「启动器.exe」已被 Tauri 版内置的首次引导取代，不再安装。
 
 #define MyAppName "RVC Fabric"
-#define MyAppNameCN "RVC Fabric · 图灵镜"
+#define MyAppNameCN "RVC Fabric"
 #define MyAppVersion "1.9.1"
 ; Windows 版本资源只接受纯数字 a.b.c.d
 #define MyAppVerNum "1.9.1.0"

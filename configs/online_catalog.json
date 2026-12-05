@@ -1,17 +1,20 @@
 {
   "schema": 1,
   "app": {
-    "version": "1.9.0",
+    "version": "1.9.1",
     "channel": "stable",
     "gui": {
       "package_type": "full_package",
-      "version": "1.9.0",
+      "version": "1.9.1",
       "kind": "exe",
-      "url": "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.9.0.exe",
-      "sha256": "91f08e09ade189fee81cd1243ac4345f067a9098e4108e1ef9408518a89b12a4",
-      "size_bytes": 25646162,
-      "min_app_version": "1.3.0",
-      "notes": "修复一键配置在设置未保存成功时仍提示完成的问题。\n新手引导中的虚拟声卡输出检测支持新版 VoiceMeeter 与 VB-Cable A+B，并修复持续说话时不出结论、误判无输出的问题。"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRc0RWbTU5UHd6MVdia1RiRC9IYlhxWjcvQ2hBcDFuQU90alZtYVU4NmRFWExPdmY5Yko3VS91OGpObUZDNkNTRkp6ZEhJekl1ZmtGOGRhZWhJNWQzSkYwT2lZaTVaTWdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDgwNjMyCWZpbGU6UlZDLUZhYnJpYy1TZXR1cC0xLjkuMS5leGUKRWRHZG9WdkFMVDllNUhIWkVDdDVqUTRITXRQZUFuS09ZQUEzejUzUU9kUFdzcHZ0UGw1TzZuRjZ5NlpxekhjTUVBUWRQdVk1bE4yeGliSlZpK2VOQXc9PQo=",
+      "signed_manifest": "{\"product\":\"rvc-fabric\",\"version\":\"1.9.1\",\"package_type\":\"full_package\",\"sha256\":\"a1634a2839b1186fc711cc72d0f306437947ab55d06182645b01b0bc54f5e6d1\",\"min_app_version\":\"0.0.0\"}",
+      "manifest_signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRc0RWbTU5UHd6MWRTTVBpZzkrM3AzRVNtbkUzeU05UGg5a3lFTjRMaXg1TnpLSktTQWxQbXlsTndwZ1ZWWUhWNGwyRmFiS3ZBTGh3bUdrbENSMEpCNjEyY08yLzhwb0EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDgwNjMyCWZpbGU6UlZDLUZhYnJpYy1TZXR1cC0xLjkuMS5leGUubWFuaWZlc3QuanNvbgp5L2RnN0FpZ3J0c0h3VzVIK2lGRUQ2dzhuWDhGTkFSblA0cUZQZ2UwVEN0UGVwOTF0RFVITDhKeHRidGlNMnVhWTB2cTBNSTM1SXROT1I5Z2FKd2NBQT09Cg==",
+      "url": "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.9.1.exe",
+      "sha256": "a1634a2839b1186fc711cc72d0f306437947ab55d06182645b01b0bc54f5e6d1",
+      "size_bytes": 26712824,
+      "min_app_version": "0.0.0",
+      "notes": "新增「仅本人声音」：保留靠近麦克风的本人声音，抑制远处的人声和环境混响，延迟约增加 32 毫秒。模型在附加资源中下载。\n音频页改版：试听支持循环播放和音量调节，监听音量与混音音量分开设置，切换设备后播放位置保持不变。\n设置页改用分类筛选，新增搜索和致谢。\n手机配对区域显示每台手机是否在线、由哪台手机控制，并可收回控制。\n安装、音频工具和社区任务的后台下载进度显示在左下角。\n投稿页新增总览。\n报错的位置和形式统一，后台提示支持全部 8 种语言。\n加强模型加载、退出登录和压缩包读取的安全性。\n修复部分分离模型和 HuBERT 在内置运行环境中无法加载的问题。"
     }
   },
   "community": {
@@ -982,13 +985,13 @@
       "size_bytes": 167687918,
       "description": "空崎日奈（日配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Sorasaki Hina (JP)",
@@ -1040,13 +1043,13 @@
       "size_bytes": 168995388,
       "description": "空崎日奈（中配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Sorasaki Hina (ZH)",
@@ -1098,13 +1101,13 @@
       "size_bytes": 144363283,
       "description": "伊落玛丽（日配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Iochi Mari (JP)",
@@ -1156,13 +1159,13 @@
       "size_bytes": 140199848,
       "description": "伊落玛丽（中配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Iochi Mari (ZH)",
@@ -1214,13 +1217,13 @@
       "size_bytes": 199984662,
       "description": "飞鸟马时（日配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Asuma Toki (JP)",
@@ -1272,13 +1275,13 @@
       "size_bytes": 133282614,
       "description": "飞鸟马时（中配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Asuma Toki (ZH)",
@@ -1330,13 +1333,13 @@
       "size_bytes": 242136000,
       "description": "早濑优香（日配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Hayase Yuuka (JP)",
@@ -1388,13 +1391,13 @@
       "size_bytes": 169957208,
       "description": "早濑优香（中配） · 蔚蓝档案 · Kara251 260910 版",
       "description_i18n": {
-        "en-US": "Official RVC Fabric voice pack trained and published by Turing Mirror.",
-        "ja-JP": "Turing Mirrorが学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "Turing Mirror가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
-        "zh-TW": "由圖靈鏡訓練並發布的 RVC Fabric 官方音色包。",
-        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Turing Mirror.",
-        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Turing Mirror.",
-        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный Turing Mirror."
+        "en-US": "Official RVC Fabric voice pack trained and published by TRM.",
+        "ja-JP": "TRM が学習・公開したRVC Fabric公式音声パックです。",
+        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "zh-TW": "由 TRM 訓練並發布的 RVC Fabric 官方音色包。",
+        "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por TRM.",
+        "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par TRM.",
+        "ru-RU": "Официальный голосовой пакет RVC Fabric, обученный и опубликованный TRM."
       },
       "name_i18n": {
         "en-US": "Hayase Yuuka (ZH)",
@@ -1444,15 +1447,15 @@
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Nanami-JP-v1.zip",
       "sha256": "78bf957939774dcc304260efa527bc3811a046cf45b8276966c27ce395590733",
       "size_bytes": 332274747,
-      "description": "七海千秋（日语） · 弹丸论破 · 蔚汀Wittin · 图灵镜整理发布 260912 版",
+      "description": "七海千秋（日语） · 弹丸论破 · 蔚汀Wittin · TRM 整理发布 260912 版",
       "description_i18n": {
-        "en-US": "Japanese RVC Fabric voice pack published by Turing Mirror from a model provided by Wittin.",
-        "ja-JP": "蔚汀Wittinが提供したモデルを、Turing MirrorがRVC Fabric用音声パックとして整理・公開しました。",
-        "ko-KR": "蔚汀Wittin이 제공한 모델을 Turing Mirror가 RVC Fabric용 음색 팩으로 정리해 공개했습니다.",
-        "zh-TW": "由蔚汀Wittin提供模型，圖靈鏡整理並發布為 RVC Fabric 日語音色包。",
-        "es-ES": "Paquete de voz japonés de RVC Fabric publicado por Turing Mirror a partir de un modelo proporcionado por Wittin.",
-        "fr-FR": "Pack de voix japonais RVC Fabric publié par Turing Mirror à partir d’un modèle fourni par Wittin.",
-        "ru-RU": "Японский голосовой пакет RVC Fabric, опубликованный Turing Mirror на основе модели, предоставленной Wittin."
+        "en-US": "Japanese RVC Fabric voice pack published by TRM from a model provided by Wittin.",
+        "ja-JP": "蔚汀Wittinが提供したモデルを、TRM がRVC Fabric用音声パックとして整理・公開しました。",
+        "ko-KR": "蔚汀Wittin이 제공한 모델을 TRM이 RVC Fabric용 음색 팩으로 정리해 공개했습니다.",
+        "zh-TW": "由蔚汀Wittin提供模型，TRM 整理並發布為 RVC Fabric 日語音色包。",
+        "es-ES": "Paquete de voz japonés de RVC Fabric publicado por TRM a partir de un modelo proporcionado por Wittin.",
+        "fr-FR": "Pack de voix japonais RVC Fabric publié par TRM à partir d’un modèle fourni par Wittin.",
+        "ru-RU": "Японский голосовой пакет RVC Fabric, опубликованный TRM на основе модели, предоставленной Wittin."
       },
       "name_i18n": {
         "en-US": "Chiaki Nanami (Japanese)",

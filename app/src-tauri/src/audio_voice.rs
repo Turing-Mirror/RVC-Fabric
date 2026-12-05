@@ -67,9 +67,6 @@ fn update_volume(
         if let Some(bus) = voice.bus.as_mut() {
             bus.set_master_gain(gain)?;
         }
-        voice.with_monitor(|monitor| {
-            let _ = monitor.set_master_gain(gain);
-        });
     }
     Ok(next)
 }
@@ -377,10 +374,43 @@ fn release_mic_monitor(voice: &mut VoiceState) {
     voice.with_monitor(|_| {});
 }
 
-/// Settings for monitoring changed while the voice changer may be running.
+/// The monitor volume scales everything heard locally; the mix volume only
+/// scales what goes to the output device.
+pub fn set_monitor_gain(gain: f32) {
+    VOICE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .with_monitor(|monitor| {
+            let _ = monitor.set_master_gain(gain);
+        });
+}
+
+/// Monitoring settings changed: move the microphone copy and the copies of
+/// playing audio to the local output now in effect.
 pub fn refresh_mic_monitor(root: &Path) {
     let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+    let had_copies = voice.monitor.as_ref().is_some_and(VoiceBus::has_music);
     sync_mic_monitor(&mut voice, root);
+    if !had_copies {
+        return;
+    }
+    let wanted = voice
+        .bus
+        .as_ref()
+        .and_then(|bus| monitor_device(root, bus.device_id()));
+    let current = voice
+        .monitor
+        .as_ref()
+        .filter(|monitor| monitor.has_music())
+        .map(|monitor| monitor.device_id().to_string());
+    if current.is_some() && current == wanted {
+        return;
+    }
+    voice.with_monitor(|monitor| {
+        let _ = monitor.stop_all_music();
+    });
+    drop(voice);
+    attach_monitor_copies(root);
 }
 
 /// An explicit route owns all destinations, including the final music mix.
@@ -798,33 +828,13 @@ fn start_entry_placed(
             },
         )?;
         // Best effort: a missing or failing local device never blocks voice output.
-        let monitor = monitor_device(root, &device_id).and_then(|monitor_id| {
-            let format = {
-                let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
-                match voice.monitor.as_ref() {
-                    Some(bus) if bus.device_id() == monitor_id && !bus.failed() => {
-                        Some(bus.format())
-                    }
-                    _ => None,
-                }
-            }
-            .or_else(|| output::device_format(&monitor_id).ok())?;
-            let offset = (options.offset_seconds * format.sample_rate as f64).floor() as u64;
-            let decoded = decode::decode_clip(
-                &AudioTools::at(root),
-                &source.path,
-                source.range,
-                format,
-                DECODE_BUFFER_SECONDS,
-                ClipOptions {
-                    offset_frames: offset,
-                    looping: Some(looping.clone()),
-                    edge_fade_seconds: EDGE_FADE_SECONDS,
-                },
-            )
-            .ok()?;
-            Some((monitor_id, decoded, offset))
-        });
+        let monitor = prepare_monitor(
+            root,
+            &device_id,
+            &source,
+            options.offset_seconds,
+            looping.clone(),
+        );
         let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
         if voice.request != request {
             return Err("audio_playback_cancelled".into());
@@ -899,7 +909,7 @@ fn start_entry_placed(
                 looping,
                 paused: options.paused,
                 gain: source.gain,
-                master_gain,
+                master_gain: crate::audio_preview::preview_volume(root),
                 placement,
             },
         );
@@ -911,6 +921,89 @@ fn start_entry_placed(
         voice.pending = 0;
     }
     result
+}
+
+/// Decode the local copy of an entry on the monitor device, if monitoring is on.
+fn prepare_monitor(
+    root: &Path,
+    voice_device: &str,
+    source: &audio_session::Source,
+    offset_seconds: f64,
+    looping: Arc<AtomicBool>,
+) -> Option<(String, decode::DecodedStream, u64)> {
+    let monitor_id = monitor_device(root, voice_device)?;
+    let format = {
+        let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+        match voice.monitor.as_ref() {
+            Some(bus) if bus.device_id() == monitor_id && !bus.failed() => Some(bus.format()),
+            _ => None,
+        }
+    }
+    .or_else(|| output::device_format(&monitor_id).ok())?;
+    let offset = (offset_seconds * format.sample_rate as f64).floor() as u64;
+    let decoded = decode::decode_clip(
+        &AudioTools::at(root),
+        &source.path,
+        source.range,
+        format,
+        DECODE_BUFFER_SECONDS,
+        ClipOptions {
+            offset_frames: offset,
+            looping: Some(looping),
+            edge_fade_seconds: EDGE_FADE_SECONDS,
+        },
+    )
+    .ok()?;
+    Some((monitor_id, decoded, offset))
+}
+
+/// Monitoring turned on mid-playback: give each playing entry its local copy
+/// from where it is now.
+fn attach_monitor_copies(root: &Path) {
+    let playing: Vec<_> = {
+        let voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(bus) = voice.bus.as_ref() else {
+            return;
+        };
+        let rate = bus.format().sample_rate.max(1) as f64;
+        bus.music_ids()
+            .into_iter()
+            .filter_map(|id| {
+                let music = bus.music_status(id)?;
+                let (looping, gain) = bus.music_link(id)?;
+                let seconds = music.played as f64 / rate;
+                Some((music, looping, gain, seconds, bus.device_id().to_string()))
+            })
+            .collect()
+    };
+    let master_gain = crate::audio_preview::preview_volume(root);
+    for (music, looping, gain, seconds, device) in playing {
+        let Ok(source) = audio_session::entry(root, &music.entry_id) else {
+            continue;
+        };
+        let prepared = prepare_monitor(root, &device, &source, seconds, looping.clone());
+        let mut voice = VOICE.lock().unwrap_or_else(|e| e.into_inner());
+        let gone = voice.bus.as_ref().and_then(|bus| bus.music_status(music.id)).is_none();
+        let copied = voice.monitor.as_ref().is_some_and(|bus| bus.music_status(music.id).is_some());
+        if gone || copied {
+            continue;
+        }
+        play_monitor(
+            &mut voice,
+            root,
+            prepared,
+            NewMonitor {
+                id: music.id,
+                entry_id: music.entry_id,
+                name: music.name,
+                looping,
+                paused: music.paused,
+                gain,
+                master_gain,
+                placement: MusicPlacement::Overlay,
+            },
+        );
+    }
 }
 
 struct NewMonitor {
@@ -999,6 +1092,9 @@ pub fn set_monitor(root: &Path, enabled: bool) -> Result<bool, String> {
             let _ = monitor.stop_all_music();
         });
         voice.monitor = None;
+    } else {
+        drop(voice);
+        attach_monitor_copies(root);
     }
     Ok(enabled)
 }

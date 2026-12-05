@@ -3,6 +3,7 @@ use crate::format::{ClipRange, FrameRange, PcmFormat};
 use rtrb::{Consumer, RingBuffer};
 use serde::Deserialize;
 use std::{
+    collections::HashMap,
     io::{BufReader, ErrorKind, Read},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -11,8 +12,11 @@ use std::{
         Arc, Mutex,
     },
     thread::{self, JoinHandle},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
+
+type ProbeStamp = (u64, Option<SystemTime>);
+static PROBES: Mutex<Option<HashMap<PathBuf, (ProbeStamp, f64)>>> = Mutex::new(None);
 
 #[derive(Clone, Debug)]
 pub struct AudioTools {
@@ -37,10 +41,34 @@ impl AudioTools {
     pub fn ready(&self) -> bool {
         self.ffmpeg.is_file() && self.ffprobe.is_file()
     }
+    /// Every play needs the duration; ffprobe costs hundreds of milliseconds,
+    /// so the result is kept until the file's size or modified time changes.
     pub fn probe(&self, input: &Path) -> Result<f64, String> {
-        if !input.is_file() {
+        let meta = std::fs::metadata(input).map_err(|_| "audio_file_missing")?;
+        if !meta.is_file() {
             return Err("audio_file_missing".into());
         }
+        let stamp = (meta.len(), meta.modified().ok());
+        let known = PROBES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(HashMap::new)
+            .get(input)
+            .filter(|(known, _)| *known == stamp)
+            .map(|(_, duration)| *duration);
+        if let Some(duration) = known {
+            return Ok(duration);
+        }
+        let duration = self.probe_file(input)?;
+        PROBES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(HashMap::new)
+            .insert(input.to_path_buf(), (stamp, duration));
+        Ok(duration)
+    }
+
+    fn probe_file(&self, input: &Path) -> Result<f64, String> {
         if !self.ready() {
             return Err("audio_tools_missing".into());
         }

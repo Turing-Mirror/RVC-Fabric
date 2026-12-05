@@ -67,12 +67,12 @@ describe("音频库页面", () => {
     expect(lost).toBeDefined();
     act(() => lost!.click());
     const preview = Array.from(mounted.container.querySelectorAll("button"))
-      .find((button) => button.textContent === "试听选区");
+      .find((button) => button.getAttribute("aria-label") === "试听选区");
     expect(preview?.disabled).toBe(true);
     expect(shell.invoke.mock.calls.some(([cmd]) => cmd === "ensure_engine")).toBe(false);
   });
 
-  it("语音音频总音量滑块与静音使用独立的原生控制", async () => {
+  it("混音音量滑块与静音使用独立的原生控制", async () => {
     const original = shell.invoke.getMockImplementation()!;
     shell.invoke.mockImplementation(async (cmd, args) => {
       if (cmd === "audio_voice_volume_get") return { volume: 0.8, muted: false };
@@ -83,7 +83,7 @@ describe("音频库页面", () => {
     const mounted = mount(<I18nProvider><AudioPage /></I18nProvider>);
     mounts.push(mounted);
     await tick();
-    expect(mounted.container.textContent).toContain("音频总音量");
+    expect(mounted.container.textContent).toContain("混音音量");
     expect(mounted.container.textContent).toContain("80");
     const range = mounted.container.querySelector<HTMLInputElement>("input[type=range]")!;
     expect(range).toBeTruthy();
@@ -95,11 +95,11 @@ describe("音频库页面", () => {
     await tick();
     expect(shell.invoke).toHaveBeenCalledWith("audio_voice_volume_set", { volume: 0.6 });
     const button = (label: string) => Array.from(mounted.container.querySelectorAll("button"))
-      .find((item) => item.textContent === label)!;
+      .find((item) => item.getAttribute("aria-label") === label)!;
     act(() => button("静音").click());
     await tick();
     expect(shell.invoke).toHaveBeenCalledWith("audio_voice_volume_toggle", undefined);
-    expect(mounted.container.textContent).toContain("取消静音");
+    expect(button("取消静音")).toBeTruthy();
   });
 
   it("重新定位失联文件时按稳定资产 ID 提交", async () => {
@@ -168,7 +168,7 @@ describe("音频库页面", () => {
       end!.dispatchEvent(new Event("input", { bubbles: true }));
     });
     const preview = Array.from(mounted.container.querySelectorAll("button"))
-      .find((button) => button.textContent === "试听选区");
+      .find((button) => button.getAttribute("aria-label") === "试听选区");
     act(() => preview!.click());
     await tick();
     expect(shell.invoke).toHaveBeenCalledWith("audio_preview_start", {
@@ -233,7 +233,7 @@ describe("音频库页面", () => {
     const mounted = mount(<I18nProvider><AudioPage /></I18nProvider>);
     mounts.push(mounted);
     await tick();
-    const list = mounted.container.querySelector('[aria-label="正在语音输出的音频"]');
+    const list = mounted.container.querySelector('[aria-label="正在输出到语音的音频"]');
     expect(list?.textContent).toContain("第一段");
     expect(list?.textContent).toContain("第二段");
     const buttons = list!.querySelectorAll("button");
@@ -289,6 +289,7 @@ describe("音频库页面", () => {
     shell.invoke.mockImplementation(async (cmd) => {
       if (cmd === "audio_library_pick_replacement") return "E:\\Moved\\A";
       if (cmd === "audio_library_relink_source") return library;
+      if (cmd === "audio_preview_devices") return [];
       if (cmd === "config_get") return { ui_locale: "zh-CN" };
       if (cmd === "audio_library_get") return library;
       if (cmd === "audio_hotkeys_get" || cmd === "audio_hotkeys_status") return [];

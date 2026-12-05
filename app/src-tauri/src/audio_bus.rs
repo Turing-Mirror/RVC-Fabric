@@ -524,6 +524,12 @@ impl VoiceBus {
         })
     }
 
+    /// Loop flag and gain of a playing entry, shared with its local copy.
+    pub fn music_link(&self, id: u64) -> Option<(Arc<LoopFlag>, f32)> {
+        let music = self.music.iter().flatten().find(|music| music.id == id)?;
+        Some((music.looping.clone(), music.base_gain))
+    }
+
     pub fn music_ids(&self) -> Vec<u64> {
         self.music.iter().flatten().map(|music| music.id).collect()
     }

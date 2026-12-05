@@ -233,6 +233,14 @@ impl Player {
         Ok(status_of(session))
     }
 
+    pub fn set_gain(&self, gain: f32) -> Result<(), String> {
+        let guard = self.current.lock().unwrap_or_else(|e| e.into_inner());
+        match guard.as_ref() {
+            Some(session) => session.control.set_gain(gain),
+            None => Ok(()),
+        }
+    }
+
     pub fn stop(&self) -> PlaybackStatus {
         self.request.fetch_add(1, Ordering::AcqRel);
         self.pending.store(0, Ordering::Release);

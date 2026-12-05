@@ -12,7 +12,7 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-trm-app-protocol = { path = "../../../trm-app-protocol", features = ["codegen"] }
+trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "b925a42d60a51b93cf6c1809e699e73cc2ff117a", features = ["codegen"] }
 tauri-build = { version = "2", features = [] }
 
 [[bin]]
@@ -25,7 +25,7 @@ path = "src/bin/catalog-check.rs"
 
 [dependencies]
 fabric-diagnostics = { git = "https://github.com/Turing-Mirror/fabric-diagnostics.git", rev = "606d114cac77f1bcd70abe45ed3a5fd64131f497" }
-trm-app-protocol = { path = "../../../trm-app-protocol", features = ["lan", "lan-tls"] }
+trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "b925a42d60a51b93cf6c1809e699e73cc2ff117a", features = ["lan", "lan-tls"] }
 fabric-audio = { path = "../audio-core" }
 rtrb = "=0.4.0"
 tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }

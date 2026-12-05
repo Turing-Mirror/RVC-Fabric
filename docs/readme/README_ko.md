@@ -109,7 +109,9 @@ cd app && npm test       # 프런트엔드 단위 테스트
 - [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI)는 핵심 알고리즘과 상위 프로젝트로서의 기반을 제공합니다.
 - [ContentVec](https://github.com/auspicious3000/contentvec), [VITS](https://github.com/jaywalnut310/vits), [HiFi-GAN](https://github.com/jik876/hifi-gan), [RMVPE](https://github.com/Dream-High/RMVPE)는 음향 모델과 음높이 추출 기능을 제공합니다.
 - [faiss](https://github.com/facebookresearch/faiss)와 [TorchGate](https://github.com/timsainb/TorchGate)는 특징 검색과 실시간 잡음 제거 기능을 제공합니다.
-- [VoxLock](https://github.com/arbazsiddiqui/voxlock)은 “내 목소리만”에 사용되는 대상 화자 추출 모델을 제공합니다.
+- [FastEnhancer](https://github.com/aask1357/fastenhancer)은 “내 목소리만”에 사용되는 근거리 모델의 네트워크 구조를 제공합니다.
+- 근거리 모델 학습 데이터: 음성은 [AISHELL-3](https://www.openslr.org/93/), [VCTK](https://datashare.ed.ac.uk/handle/10283/3443), [LibriTTS-R](https://www.openslr.org/141/), 잡음은 [MUSAN](https://www.openslr.org/17/)과 [DNS Challenge](https://github.com/microsoft/DNS-Challenge)의 Freesound 부분, 실내 임펄스 응답은 [OpenSLR SLR28](https://www.openslr.org/28/)을 사용합니다.
+- 근거리 모델 평가 데이터: [AISHELL-1](https://www.openslr.org/33/), [THCHS-30](https://www.openslr.org/18/), [FLEURS](https://huggingface.co/datasets/google/fleurs), [JVNV](https://sites.google.com/site/shinnosuketakamichi/research-topics/jvnv_corpus), [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/), [BUT ReverbDB](https://speech.fit.vut.cz/software/but-speech-fit-reverb-database).
 - [FCPE](https://github.com/CNChTu/FCPE), [Parselmouth](https://github.com/YannickJadoul/Parselmouth), [torchcrepe](https://github.com/maxrmorrison/torchcrepe)는 선택 가능한 음높이 알고리즘을 제공합니다.
 - [PyMSS](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI)와 [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui)는 보컬 분리 엔진과 분리 모델을 제공합니다.
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg)는 오디오 처리를 담당합니다.

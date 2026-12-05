@@ -109,7 +109,9 @@ cd app && npm test       # 前端单元测试
 - [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI)：核心算法与上游基础。
 - [ContentVec](https://github.com/auspicious3000/contentvec)、[VITS](https://github.com/jaywalnut310/vits)、[HiFi-GAN](https://github.com/jik876/hifi-gan)、[RMVPE](https://github.com/Dream-High/RMVPE)：声学模型与音高提取。
 - [faiss](https://github.com/facebookresearch/faiss)、[TorchGate](https://github.com/timsainb/TorchGate)：特征检索与实时降噪。
-- [VoxLock](https://github.com/arbazsiddiqui/voxlock)：「仅本人声音」使用的目标说话人提取模型。
+- [FastEnhancer](https://github.com/aask1357/fastenhancer)：「仅本人声音」近场模型的网络结构。
+- 近场模型的训练数据：语音来自 [AISHELL-3](https://www.openslr.org/93/)、[VCTK](https://datashare.ed.ac.uk/handle/10283/3443)、[LibriTTS-R](https://www.openslr.org/141/)；噪声来自 [MUSAN](https://www.openslr.org/17/) 和 [DNS Challenge](https://github.com/microsoft/DNS-Challenge) 的 Freesound 部分；房间冲激响应来自 [OpenSLR SLR28](https://www.openslr.org/28/)。
+- 近场模型的评测数据：[AISHELL-1](https://www.openslr.org/33/)、[THCHS-30](https://www.openslr.org/18/)、[FLEURS](https://huggingface.co/datasets/google/fleurs)、[JVNV](https://sites.google.com/site/shinnosuketakamichi/research-topics/jvnv_corpus)、[AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/)、[BUT ReverbDB](https://speech.fit.vut.cz/software/but-speech-fit-reverb-database)。
 - [FCPE](https://github.com/CNChTu/FCPE)、[Parselmouth](https://github.com/YannickJadoul/Parselmouth)、[torchcrepe](https://github.com/maxrmorrison/torchcrepe)：可选的音高算法。
 - [PyMSS](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI)、[Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui)：人声分离引擎与分离模型。
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg)：音频处理。

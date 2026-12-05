@@ -353,8 +353,7 @@ def _iso_feed(s, isolator=None) -> float:
 
     isolator = s.iso if isolator is None else isolator
     if getattr(s, "_iso_active", None) is not isolator:
-        # Commit a newly warmed voice at the audio block boundary. Neither
-        # old speaker history nor an unfiltered SOLA tail may cross a reload.
+        # Reset rings at the block boundary when switching isolator instances.
         s.iso_res.zero_()
         s.iso_dev.zero_()
         s.iso_gate_hist.fill(0)
@@ -740,14 +739,10 @@ class OfflineStream:
         self._fx_chain = None
         self.iso = None
         if bool(getattr(settings, "voice_iso", False)):
-            from tools.voice_isolation import (
-                BlockFeeder, Isolator, SpeakerGate, load_sample, models_ready, sample_path,
-            )
+            from tools.voice_isolation import BlockFeeder, Isolator, models_ready
 
-            path = sample_path()
-            if models_ready() and path.is_file():
-                sample = load_sample(path, full=True)
-                self.iso = BlockFeeder(Isolator(sample), SpeakerGate(sample))
+            if models_ready():
+                self.iso = BlockFeeder(Isolator())
         if settings.sr_type == "sr_model":
             settings.samplerate = rvc.tgt_sr
         rvc.f0_repair = bool(getattr(settings, "f0_repair", False))

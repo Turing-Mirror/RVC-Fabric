@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { invoke } from "../lib/invoke";
-import { TextInput } from "trm-ui";
+import { Switch, TextInput } from "trm-ui";
 import { Btn } from "./ui";
 import { ErrorDialog } from "./ErrorNote";
-import { Field, RangeBar, Select, SliderValue, Toggle } from "./controls";
+import { Field, RangeBar, Select, SliderValue } from "./controls";
 import { CatalogTransition } from "./CatalogTransition";
 import { SegmentControl } from "./SegmentControl";
 import { t } from "../i18n/t";
@@ -169,19 +169,13 @@ export function CkptAdvanced() {
                   />
                 }
               />
-              <Field
-                label={t("s.ckptIfF0")}
-                tip={t("s.ckptIfF0Hint")}
-                control={
-                  <Toggle
-                    look="inline"
-                    checked={ifF0}
-                    onChange={setIfF0}
-                    label={t("s.ckptIfF0Yes")}
-                  />
-                }
-              />
             </div>
+            <Field
+              label={t("s.ckptIfF0")}
+              tip={t("s.ckptIfF0Hint")}
+              inline
+              control={<Switch checked={ifF0} onChange={setIfF0} label={t("s.ckptIfF0")} />}
+            />
             <div className="flex justify-end">
               <Btn
                 primary
@@ -313,19 +307,13 @@ export function CkptAdvanced() {
                   />
                 }
               />
-              <Field
-                label={t("s.ckptIfF0")}
-                tip={t("s.ckptIfF0Hint")}
-                control={
-                  <Toggle
-                    look="inline"
-                    checked={ifF0}
-                    onChange={setIfF0}
-                    label={t("s.ckptIfF0Yes")}
-                  />
-                }
-              />
             </div>
+            <Field
+              label={t("s.ckptIfF0")}
+              tip={t("s.ckptIfF0Hint")}
+              inline
+              control={<Switch checked={ifF0} onChange={setIfF0} label={t("s.ckptIfF0")} />}
+            />
             <div className="flex justify-end">
               <Btn
                 primary

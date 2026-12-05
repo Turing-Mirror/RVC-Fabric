@@ -1,29 +1,12 @@
-Third-party parameters in the VoxLock model files
+Near-field speech isolation model (nearfield_v5.onnx)
 
-The VoxLock weights (enroll.onnx, chunk_int8.onnx) include a speaker encoder fine-tuned from the WeSpeaker
-ECAPA-TDNN512 model trained on VoxCeleb (https://huggingface.co/Wespeaker/wespeaker-voxceleb-ecapa-tdnn512).
+Architecture
+- FastEnhancer (MIT License): https://github.com/aask1357/fastenhancer
 
-WeSpeaker states that its VoxCeleb pretrained models follow the Creative Commons Attribution 4.0 International
-License (https://creativecommons.org/licenses/by/4.0/). The model page above lists Apache-2.0.
-
-Changes: the encoder was fine-tuned in the REAL-TSE tfmap_context_causal_100 baseline and in VoxLock, and exported
-to ONNX by VoxLock. RVC Fabric uses the files unchanged.
-
-VoxCeleb dataset: https://mm.kaist.ac.kr/datasets/voxceleb/
-
-3D-Speaker CAM++ speaker verification
-
-Attribution: 3D-Speaker project and contributors (ModelScope).
-Project: https://github.com/modelscope/3D-Speaker
-License: Apache License 2.0; the license text is included in LICENSE in this directory.
-Upstream license: https://github.com/modelscope/3D-Speaker/blob/main/LICENSE
-
-Original model: iic/speech_campplus_sv_zh_en_16k-common_advanced
-Model page: https://www.modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced
-ONNX export and distribution: sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx)
-Export script: https://github.com/k2-fsa/sherpa-onnx/blob/master/scripts/3dspeaker/export-onnx.py
-Distributed filename: 3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx
-Local filename: speaker.onnx
-SHA-256: 53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b
-
-Changes: RVC Fabric renames the ONNX file and uses its weights unchanged for speaker verification after VoxLock.
+Training datasets
+- AISHELL-3 (Apache License 2.0): https://www.openslr.org/93/
+- VCTK Corpus 0.92 (CC BY 4.0): https://datashare.ed.ac.uk/handle/10283/3443
+- LibriTTS-R (CC BY 4.0): https://www.openslr.org/141/
+- MUSAN (CC BY 4.0): https://www.openslr.org/17/
+- DNS5 Freesound noise (CC0 1.0): https://github.com/microsoft/DNS-Challenge
+- OpenSLR SLR28 RIR_NOISES (Apache License 2.0): https://www.openslr.org/28/

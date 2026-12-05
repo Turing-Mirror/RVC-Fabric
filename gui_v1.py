@@ -2912,45 +2912,32 @@ if __name__ == "__main__":
                     **_msg(DEV_LIST_FAILED),
                 )
 
-        def _worker_prepare_voice_iso(self, reload=False):
-            """Load/enroll on the worker thread; audio only consumes a ready feeder."""
+        def _worker_prepare_voice_iso(self):
+            """Load the near-field model on the worker thread before audio uses it."""
             error = None
             if not bool(getattr(self.gui_config, "voice_iso", False)):
                 self.iso = None
             else:
-                from tools.voice_isolation import (
-                    BlockFeeder, Isolator, SpeakerGate, load_sample, models_ready, sample_path,
-                )
+                from tools.voice_isolation import BlockFeeder, Isolator, models_ready
 
-                path = sample_path()
                 if not models_ready():
                     self.iso, error = None, "model_missing"
-                elif not path.is_file():
-                    self.iso, error = None, "sample_missing"
-                elif reload or getattr(self, "iso", None) is None:
+                elif getattr(self, "iso", None) is None:
                     try:
-                        sample = load_sample(path, full=True)
+                        ready = BlockFeeder(Isolator())
                     except Exception:
-                        self.iso, error = None, "sample_missing"
+                        self.iso, error = None, "model_missing"
                         traceback.print_exc()
                     else:
-                        try:
-                            ready = BlockFeeder(Isolator(sample), SpeakerGate(sample))
-                        except Exception:
-                            self.iso, error = None, "model_missing"
-                            traceback.print_exc()
-                        else:
-                            # Publish only after enrollment/warm-up has completed.
-                            self.iso = ready
+                        self.iso = ready
             self.voice_iso_error = error
             self._worker_write_status(voice_iso_error=error)
 
         def _worker_apply_hot(self, payload: dict):
             """Apply hot-updatable parameters while stream may be running."""
-            if "voice_iso" in payload or payload.get("voice_iso_reload"):
-                if "voice_iso" in payload:
-                    self.gui_config.voice_iso = bool(payload["voice_iso"])
-                self._worker_prepare_voice_iso(reload=bool(payload.get("voice_iso_reload")))
+            if "voice_iso" in payload:
+                self.gui_config.voice_iso = bool(payload["voice_iso"])
+                self._worker_prepare_voice_iso()
             if "f0_repair" in payload:
                 self.gui_config.f0_repair = bool(payload["f0_repair"])
                 if getattr(self, "rvc", None) is not None:

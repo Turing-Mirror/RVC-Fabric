@@ -109,7 +109,9 @@ cd app && npm test       # フロントエンドのユニットテスト
 - [RVC WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) は、コアアルゴリズムと上流プロジェクトとしての基盤を提供しています。
 - [ContentVec](https://github.com/auspicious3000/contentvec)、[VITS](https://github.com/jaywalnut310/vits)、[HiFi-GAN](https://github.com/jik876/hifi-gan)、[RMVPE](https://github.com/Dream-High/RMVPE) は、音響モデルとピッチ抽出機能を提供しています。
 - [faiss](https://github.com/facebookresearch/faiss) と [TorchGate](https://github.com/timsainb/TorchGate) は、特徴検索とリアルタイムノイズ除去の機能を提供しています。
-- [VoxLock](https://github.com/arbazsiddiqui/voxlock) は、「自分の声のみ」で使用するターゲット話者抽出モデルを提供しています。
+- [FastEnhancer](https://github.com/aask1357/fastenhancer) は、「自分の声のみ」で使用する近接話者モデルのネットワーク構造を提供しています。
+- 近接話者モデルの学習データ：音声は [AISHELL-3](https://www.openslr.org/93/)、[VCTK](https://datashare.ed.ac.uk/handle/10283/3443)、[LibriTTS-R](https://www.openslr.org/141/)、ノイズは [MUSAN](https://www.openslr.org/17/) と [DNS Challenge](https://github.com/microsoft/DNS-Challenge) の Freesound 部分、室内インパルス応答は [OpenSLR SLR28](https://www.openslr.org/28/) を使用しています。
+- 近接話者モデルの評価データ：[AISHELL-1](https://www.openslr.org/33/)、[THCHS-30](https://www.openslr.org/18/)、[FLEURS](https://huggingface.co/datasets/google/fleurs)、[JVNV](https://sites.google.com/site/shinnosuketakamichi/research-topics/jvnv_corpus)、[AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/)、[BUT ReverbDB](https://speech.fit.vut.cz/software/but-speech-fit-reverb-database)。
 - [FCPE](https://github.com/CNChTu/FCPE)、[Parselmouth](https://github.com/YannickJadoul/Parselmouth)、[torchcrepe](https://github.com/maxrmorrison/torchcrepe) は、選択可能なピッチアルゴリズムを提供しています。
 - [PyMSS](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) と [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) は、ボーカル分離エンジンと分離モデルを提供しています。
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg) は、音声処理を担っています。

@@ -91,8 +91,8 @@ def probe(args):
         result["files"].append(row)
 
     # Voice isolation uses ONNX, not pickle. Use the product's CPU session loader.
-    from tools.voice_isolation import MODEL_DIR, _session
-    for name in ("enroll.onnx", "chunk_int8.onnx", "speaker.onnx"):
+    from tools.voice_isolation import MODEL_DIR, MODEL_FILE, _session
+    for name in (MODEL_FILE,):
         path = MODEL_DIR / name
         row = {"category": "voice_isolation_onnx", **fingerprint(path)}
         try:

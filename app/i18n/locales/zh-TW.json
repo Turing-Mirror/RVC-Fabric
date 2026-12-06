@@ -2667,6 +2667,7 @@
     "removeAvatarText": "移除後顯示名稱首字。",
     "avatarSaved": "頭像已更新。",
     "avatarRemoved": "頭像已移除。",
+    "avatarRateLimited": "每 24 小時只能更換一次頭像。",
     "review": "審核",
     "report": "檢舉",
     "claim": "認領作者身分",

@@ -2667,6 +2667,7 @@
     "removeAvatarText": "삭제하면 이름의 첫 글자가 표시됩니다.",
     "avatarSaved": "프로필 사진을 변경했습니다.",
     "avatarRemoved": "프로필 사진을 삭제했습니다.",
+    "avatarRateLimited": "프로필 사진은 24시간마다 한 번만 변경할 수 있습니다.",
     "review": "심사",
     "report": "신고",
     "claim": "작자 확인 신청",

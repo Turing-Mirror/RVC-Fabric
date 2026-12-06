@@ -5,7 +5,8 @@ import { NoticeProvider } from "trm-ui";
 import { I18nProvider } from "../i18n";
 import { ensurePack } from "../i18n/dict";
 import { mount, tick, type Mounted } from "../test/dom";
-import { newDraft, PUBLICATION_PAGE_SIZE, REVIEW_STATES, type ReviewState, type Submission, type SubmissionsOverview } from "../lib/communityPublication";
+import { newDraft, PUBLICATION_PAGE_SIZE, publicationError, REVIEW_STATES, type ReviewState, type Submission, type SubmissionsOverview } from "../lib/communityPublication";
+import { contentFor } from "../lib/diagnostics";
 import { loadSubmissions, setSubmissionsAccount, SUBMISSIONS_CACHE_MAX_AGE_MS, useSubmissionsCache } from "../lib/submissionsCache";
 import { useCommunityAccount } from "./CommunityActions";
 import { CommunitySubmissions } from "./CommunitySubmissions";
@@ -370,4 +371,46 @@ it("uses the existing empty-state pattern when there are no to-do items", async 
   await openPage();
   expect(mounted!.container.textContent).toContain("No submissions need your attention.");
   expect(mounted!.container.querySelectorAll("article")).toHaveLength(0);
+});
+
+it("shows the localized 24-hour avatar limit in the error notice on 429", async () => {
+  const send = invoke.getMockImplementation()!;
+  invoke.mockImplementation((command, args) => {
+    if (command === "community_publication" && args?.request?.action === "avatar") {
+      return Promise.reject({ code: "rate_limited", message: "每 24 小时只能更换一次头像。", details: { retryAfter: 86400 } });
+    }
+    if (command === "community_publication" && args?.request?.action === "remove_avatar") {
+      return Promise.reject({ code: "rate_limited", message: "Too many requests." });
+    }
+    return send(command, args);
+  });
+  let auth!: ReturnType<typeof useCommunityAccount>;
+  function Account() { auth = useCommunityAccount(); return null; }
+  mounted = mount(<I18nProvider><Account /></I18nProvider>);
+  await tick();
+
+  let saved = true;
+  await act(async () => { saved = await auth.changeAvatar("data:image/jpeg;base64,/9j/4A=="); });
+  expect(saved).toBe(false);
+  const notice = mounted.container.querySelector(".notice-card:not(.notice-out)");
+  expect(notice?.textContent).toContain("You can change your avatar once every 24 hours.");
+  expect(notice?.textContent).not.toContain("每 24 小时只能更换一次头像。");
+  expect(notice?.textContent).not.toContain("Submission is not complete");
+
+  let removed = true;
+  await act(async () => { removed = await auth.changeAvatar(null); });
+  expect(removed).toBe(false);
+  const updated = mounted.container.querySelector(".notice-card:not(.notice-out)");
+  expect(updated?.textContent).toContain("Too many requests. Try again later.");
+  expect(updated?.textContent).not.toContain("You can change your avatar once every 24 hours.");
+  expect(updated?.textContent).not.toContain("Submission is not complete");
+
+  expect(contentFor(publicationError({ code: "rate_limited" }, "avatar"), "store").title)
+    .toBe("You can change your avatar once every 24 hours.");
+  expect(contentFor(publicationError({ code: "rate_limited" }, "list"), "store").title)
+    .toBe("Too many requests. Try again later.");
+  expect(contentFor(publicationError({ code: "rate_limited" }, "submit"), "store").title)
+    .toBe("Too many requests. Try again later.");
+  expect(contentFor(publicationError({ code: "rate_limited" }, "resolve"), "store").title)
+    .toBe("The source is busy. Try again later.");
 });

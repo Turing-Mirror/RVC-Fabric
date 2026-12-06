@@ -1,4 +1,4 @@
-import { diagnosticOf, errorWithTitle } from "./diagnostics";
+import { errorWithTitle } from "./diagnostics";
 import { invoke } from "./invoke";
 import { t } from "../i18n/t";
 
@@ -365,8 +365,8 @@ export async function prepareSubmission(draft: Draft, account: string, send = pu
   return { account, key: crypto.randomUUID(), body };
 }
 
-export function publicationError(error: unknown, action: "resolve" | "submit" | "list") {
-  const text = (key: string) => diagnosticOf(error) ? errorWithTitle(error, key, "store") : t(key);
+export function publicationError(error: unknown, action: "resolve" | "submit" | "list" | "avatar") {
+  const text = (key: string) => errorWithTitle(error ?? t(key), key, "store");
   const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
   if (code === "unauthorized" || (code === "auth_required" && action !== "resolve")) return text("publication.signInRequired");
   if (action === "submit" && ["read_source", "conflict", "not_found"].includes(String(code))) return text("publication.readAgain");
@@ -375,7 +375,13 @@ export function publicationError(error: unknown, action: "resolve" | "submit" | 
   if (code === "unchanged_package") return text("publication.unchangedPackage");
   if (code === "unchanged_version") return text("publication.unchangedVersion");
   if (code === "hash_mismatch") return text("publication.hashMismatch");
-  if (code === "rate_limited") return text(action === "resolve" ? "publication.rateLimited" : "publication.retryQueued");
+  if (code === "rate_limited") {
+    return text(
+      action === "resolve" ? "publication.rateLimited"
+        : action === "avatar" ? "community.avatarRateLimited"
+        : "publication.rateLimitRetry",
+    );
+  }
   if (code === "pending_submissions_limit") return text("publication.pendingLimit");
   if (code === "upload_bytes_limit" || code === "unattached_uploads_limit") return text("publication.storageLimit");
   if (code === "too_large") return text("publication.tooLarge");

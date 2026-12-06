@@ -796,9 +796,13 @@ fn fetch_cover_bytes(client: &reqwest::blocking::Client, url: &str) -> Result<Ve
     Ok(bytes.to_vec())
 }
 
-/// 发布附件 404 时再试 git-raw（ch-banner 进仓、covers 标签可能漏传）。
+/// CNB 上的第三方封面：发布附件 404 时再试 git-raw（covers 标签可能漏传）。
+/// 其他地址（社区封面）只试它自己。
 fn cover_download_candidates(url: &str) -> Vec<String> {
     let mut out = vec![url.to_string()];
+    if !url.starts_with("https://cnb.cool/") {
+        return out;
+    }
     if let Some(name) = banner_file_name(url) {
         let raw = format!("{CNB_RAW_MAIN}/ch-banner/{name}");
         if raw != url {
@@ -2674,5 +2678,7 @@ mod tests {
             c.iter().any(|u| u.ends_with("/ch-banner/tp-yuuka.jpg")),
             "{c:?}"
         );
+        let community = "https://api.turingmirror.com/v1/community/assets/a/cover?v=1";
+        assert_eq!(cover_download_candidates(community), vec![community]);
     }
 }

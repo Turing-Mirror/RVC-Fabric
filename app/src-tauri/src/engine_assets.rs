@@ -62,7 +62,13 @@ fn catalog_size_for(root: &Path, cache_name: &str) -> u64 {
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_else(|| json!({}));
-    for section in ["engine_core", "audio_tools", "vbcable", "extras"] {
+    for section in [
+        "engine_core",
+        "audio_tools",
+        "vbcable",
+        "vcredist",
+        "extras",
+    ] {
         let Some(v) = data.get(section) else { continue };
         // 段本身就是条目（engine_core / vbcable 在清单里是单对象）。
         if v.get("name").and_then(|x| x.as_str()) == Some(cache_name) {

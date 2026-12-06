@@ -38,32 +38,9 @@ fn store_progress_payload(id: &str, phase: &str, done: u64, total: u64, message:
 }
 
 /// Expand a catalog URL to the download list. HF links become the domestic
-/// mirror chain. Official CNB packs get the same attachment path on every
-/// known repo base (official first, catalog mirrors after), so a hanging
-/// cnb.cool endpoint can fail over without waiting for an app release.
-///
-/// **不给音色包挂 `/-/lfs/<sha>` 兜底。** 那条按 sha 寻址的路只对 git-lfs
-/// 时代的老制品有效（engine-core / vbcable，见 `engine_assets::lfs_urls` 的
-/// 实测记录）；音色包全是 Release 附件，永远不进那个命名空间。挂上去的
-/// 结果是每次失败都多一轮必 404 的尝试，而且它的「404 拒绝」会盖掉主源的
-/// 真实错误 —— 26.8.26/1 的 Kei 明明是首字节超时，用户看到的却是
-/// 「服务器拒绝提供该文件，清单中的地址可能已过期」。
+/// mirror chain; other links are used as written.
 fn voice_download_urls(root: &Path, url: &str) -> Vec<String> {
-    let mut urls = crate::hf::download_urls_with(url, &crate::mirrors::hf_endpoints(root));
-    if let Some(suffix) = url.strip_prefix(crate::engine_assets::CNB_REPO) {
-        // 同一个附件路径搬到每个镜像基址上。官方仓库自己不用重排 —— 它
-        // 已经是 urls[0]；只追加清单里配置的备份基址。
-        for base in crate::mirrors::lfs_bases(root) {
-            if base == crate::engine_assets::CNB_REPO {
-                continue;
-            }
-            let mirrored = format!("{base}{suffix}");
-            if !urls.iter().any(|u| u == &mirrored) {
-                urls.push(mirrored);
-            }
-        }
-    }
-    urls
+    crate::hf::download_urls_with(url, &crate::mirrors::hf_endpoints(root))
 }
 
 /// .index 没有 sha（清单里常常缺），所以只做镜像展开。
@@ -2519,36 +2496,6 @@ mod tests {
         assert!(list.iter().all(|u| !u.contains("/-/lfs/")), "{list:?}");
         // sha 参数已不再参与 URL 扩展 —— 留这个断言提醒别把它加回来。
         assert!(!list.iter().any(|u| u.contains(&sha[..8])), "{list:?}");
-    }
-
-    /// 清单里配了仓库镜像时，CNB 音色包的同一个附件路径要搬到每个镜像基址
-    /// 上 —— cnb.cool 首字节经常超时（26.8.26/1），没有备用源用户只能手动
-    /// 点十几次重试。
-    #[test]
-    fn cnb_pack_is_mirrored_across_catalog_bases() {
-        let url = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voices/Kei-v1.zip";
-        let root = crate::testutil::scratch("store-mirror");
-        let _ = std::fs::remove_dir_all(&root);
-        let ud = crate::paths::user_data(&root);
-        let _ = std::fs::create_dir_all(&ud);
-        let mirror = "https://mirror.example.com/Turing-Mirror/RVC-Fabric-Releases";
-        let cat = json!({
-            "download_mirrors": { "lfs": [mirror] },
-            "voices": [],
-        });
-        std::fs::write(
-            crate::store::cache_catalog_path(&root),
-            serde_json::to_string(&cat).unwrap(),
-        )
-        .unwrap();
-        let list = voice_download_urls(&root, url);
-        assert_eq!(list[0], url);
-        assert!(
-            list.iter()
-                .any(|u| u == &format!("{mirror}/-/releases/download/voices/Kei-v1.zip")),
-            "{list:?}"
-        );
-        assert!(list.iter().all(|u| !u.contains("/-/lfs/")), "{list:?}");
     }
 
     #[test]

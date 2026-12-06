@@ -57,20 +57,16 @@ except ImportError:  # pragma: no cover
     )
     raise SystemExit(2)
 
-CNB_HOST = "https://cnb.cool"
-CNB_ORG_REPO = "Turing-Mirror/RVC-Fabric-Releases"
-CNB_REPO_URL = f"{CNB_HOST}/{CNB_ORG_REPO}"
-RAW = f"{CNB_REPO_URL}/-/git/raw/main"
-LFS = f"{CNB_REPO_URL}/-/lfs"
-# 封面所在的 Release tag。见 cnb_cover_url() 里为什么不能用 git raw。
+# 第三方音色的封面仍在 CNB 的 covers 附件里。见 cnb_cover_url()。
+CNB_REPO_URL = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"
 COVER_TAG = "covers"
+# 官方音色的封面取社区里对应条目的封面。
+COMMUNITY_API = "https://api.turingmirror.com/v1/community"
+COMMUNITY_PRODUCT = "com.turingmirror.rvcfabric"
 # 一份清单最多认这么多个下载源；跟客户端 `mirrors.rs::MAX_ENDPOINTS` 对齐。
 MAX_MIRRORS = 8
 
-MANIFEST_URLS = [
-    f"{RAW}/index.json",
-    f"{RAW}/catalog/online_catalog.snippet.json",
-]
+MANIFEST_URLS = ["https://www.turingmirror.com/releases/rvc-fabric/index.json"]
 
 VALID_VARIANTS = ("nvidia", "amd", "nvidia50")
 VALID_CHANNELS = ("release", "lfs")
@@ -273,14 +269,6 @@ def local_artifact_hash(path: Path, *, refresh_sidecar: bool = True) -> str:
     return digest
 
 
-def cnb_lfs_url(sha256: str) -> str:
-    oid = "".join(c for c in (sha256 or "").strip().lower() if c in "0123456789abcdef")
-    return f"{LFS}/{oid}" if len(oid) == 64 else ""
-
-
-def cnb_raw_url(rel_path: str) -> str:
-    return f"{RAW}/{(rel_path or '').replace(chr(92), '/').lstrip('/')}"
-
 
 
 def _attach_i18n_fields(src: dict, dst: dict, fields: list[str]) -> None:
@@ -358,6 +346,39 @@ def load_mirrors(paths: "Paths") -> dict:
         return {}
     files = json.loads(f.read_text(encoding="utf-8")).get("files") or {}
     return {str(k).lower(): str(v) for k, v in files.items()}
+
+
+def community_covers(rep: "Report") -> dict:
+    """fabricModelId → cover address of the matching Community entry."""
+    import urllib.parse
+    import urllib.request
+
+    covers: dict[str, str] = {}
+    cursor = ""
+    seen: set[str] = set()
+    while True:
+        query = {"productId": COMMUNITY_PRODUCT, "limit": "100"}
+        if cursor:
+            query["cursor"] = cursor
+        req = urllib.request.Request(
+            f"{COMMUNITY_API}/assets?{urllib.parse.urlencode(query)}",
+            headers={"User-Agent": "Turing-Mirror/RVC-Fabric build_catalog"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                page = json.loads(r.read().decode("utf-8"))
+        except Exception as e:
+            rep.warn(f"读取社区封面失败，官方音色暂用原封面: {e}")
+            return covers
+        for asset in page.get("items") or []:
+            model = str((asset.get("metadata") or {}).get("fabricModelId") or "")
+            upload = str(asset.get("coverUploadId") or "")
+            if model and upload and asset.get("id"):
+                covers.setdefault(model, f"{COMMUNITY_API}/assets/{asset['id']}/cover?v={upload}")
+        cursor = str(page.get("nextCursor") or "")
+        if not cursor or cursor in seen:
+            return covers
+        seen.add(cursor)
 
 
 def mirror_first(mirrors: dict, sha: str, urls: list) -> list:
@@ -520,44 +541,24 @@ def _resolve_artifact(
     if not sha:
         rep.error(f"{who}: 缺 sha256（无本地制品也无锁定值）")
 
-    # URL 推导（允许 YAML 显式 url/urls 覆盖）
+    # 下载地址来自 catalog/modelscope.json；YAML 可显式写 url/urls 覆盖。
     if entry.get("urls"):
         urls = [str(u) for u in entry["urls"] if u]
     elif entry.get("url"):
         urls = [str(entry["url"])]
-    elif channel == "lfs":
-        urls = [cnb_lfs_url(sha)] if sha else []
     else:
-        urls = (
-            [f"{CNB_REPO_URL}/-/releases/download/{release_tag}/{name}"] if name else []
-        )
+        urls = []
 
-    # 边车（.sha256）是 65 字节纯文本，本来就该留在 git 里 —— 制品搬去 Release
-    # 不代表边车也搬了。所以按「仓库里有没有这个文件」来选，不按 channel 猜：
-    # 猜错的代价是清单里挂着一条 404，而且没人会发现，因为边车只是二次校验。
-    if entry.get("sha256_urls"):
-        sha_urls = [str(u) for u in entry["sha256_urls"] if u]
-    elif rel_file and (paths.cnb / (rel_file + ".sha256")).is_file():
-        sha_urls = [cnb_raw_url(rel_file + ".sha256")]
-    elif channel == "release" and name:
-        sha_urls = [f"{CNB_REPO_URL}/-/releases/download/{release_tag}/{name}.sha256"]
-    elif channel == "lfs" and rel_file:
-        sha_urls = [cnb_raw_url(rel_file + ".sha256")]
-    else:
-        sha_urls = []
-
-    # channel/URL 一致性（客户端 cnb_sources 会按此过滤，不一致=用户下不到）
-    for u in urls:
-        if channel == "lfs" and "/-/releases/download/" in u:
-            rep.error(f"{who}: channel=lfs 但 URL 是 Release 形态: {u}")
-        if channel == "release" and "/-/lfs/" in u:
-            rep.error(f"{who}: channel=release 但 URL 是 LFS 形态: {u}")
+    sha_urls = [str(u) for u in entry.get("sha256_urls") or [] if u]
+    urls = mirror_first(load_mirrors(paths), sha, urls)
+    if sha and not urls:
+        rep.error(f"{who}: catalog/modelscope.json 里没有这个文件的地址: {sha[:12]}…")
 
     return {
         "name": name,
         "sha256": sha,
         "size_bytes": int(size) if size is not None else 0,
-        "urls": mirror_first(load_mirrors(paths), sha, urls),
+        "urls": urls,
         "sha256_urls": sha_urls,
         "file": rel_file,
     }
@@ -591,6 +592,15 @@ def load_sources(paths: Paths, rep: Report) -> dict:
         except Exception as e:
             rep.error(f"catalog-src/{fname}: 解析失败: {e}")
             out[key] = {}
+
+    # 按需下载的依赖包：有源文件才进清单。
+    for key, fname in (("vcredist", "vcredist.yaml"), ("audio_tools", "audio-tools.yaml")):
+        p = src / fname
+        if p.is_file():
+            try:
+                out[key] = _load_yaml(p)
+            except Exception as e:
+                rep.error(f"catalog-src/{fname}: 解析失败: {e}")
 
     # plaza.yaml 是可选源：不存在/为空 = {}，plaza.json 仍会生成（自动派生条目）
     out["plaza"] = {}
@@ -702,7 +712,9 @@ def load_sources(paths: Paths, rep: Report) -> dict:
 # ------------------------------------------------------------------ compile
 
 
-def _compile_voice(v: dict, paths: Paths, rep: Report) -> Optional[dict]:
+def _compile_voice(
+    v: dict, paths: Paths, rep: Report, covers: Optional[dict] = None
+) -> Optional[dict]:
     vid = str(v.get("id") or "").strip()
     who = f"voices/{vid or '?'}"
     if not vid:
@@ -798,8 +810,10 @@ def _compile_voice(v: dict, paths: Paths, rep: Report) -> Optional[dict]:
         "version": str(v.get("version") or "1"),
         "package_type": str(v.get("package_type") or "voice_pack"),
         "cover": cover,
-        "cover_url": cnb_cover_url(cover),
+        "cover_url": (covers or {}).get(vid) or cnb_cover_url(cover),
     }
+    if covers is not None and vid not in covers:
+        rep.warn(f"{who}: 社区里没有对应条目的封面，暂用原封面")
     if explicit_pth:
         item["pth_url"] = explicit_pth
         if v.get("index_url"):
@@ -1183,9 +1197,11 @@ def _compile_extras(entries: list, rep: Report, mirrors: dict) -> dict:
             # Release 附件按平铺 base name 寻址（上传时就是按 base name 传的）；
             # 清单里的嵌套相对路径只决定客户端本地摆哪，与客户端同规则。
             base = name.rsplit("/", 1)[-1]
-            urls = mirror_first(
-                mirrors, sha, [cnb_lfs_url(sha)] if channel == "lfs" else [cnb_release_url(tag, base)]
-            )
+            urls = mirror_first(mirrors, sha, [])
+            if not urls:
+                rep.error(f"{who}/{name}: catalog/modelscope.json 里没有这个文件的地址")
+                ok = False
+                continue
             row = {
                 "name": name,
                 "sha256": sha,
@@ -1335,8 +1351,6 @@ def _compile_gui(app: dict, paths: Paths, rep: Report) -> dict:
         # packages.gui_patch.size_bytes 写死成 0 —— 界面增量包在清单里一直是
         # 「0 字节」，客户端既显示不出大小，也没法用体积做完整性兜底。
         size = size or int(art.get("size_bytes") or 0)
-    if not url and sha:
-        url = cnb_lfs_url(sha)
     if gui["package_type"] == "full_package" and gui["kind"] == "exe":
         url = setup_url(gui["version"])
     for name in ("signature", "signed_manifest", "manifest_signature"):
@@ -1352,7 +1366,9 @@ def _compile_gui(app: dict, paths: Paths, rep: Report) -> dict:
     return gui
 
 
-def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
+def compile_catalog(
+    src: dict, paths: Paths, rep: Report, covers: Optional[dict] = None
+) -> Optional[dict]:
     """源字典 → {index, snippet, bundled} 产物 dict（广场/日志走独立管线）。"""
     if rep.errors:
         return None
@@ -1391,6 +1407,11 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
     vbcable = _compile_blob(
         src.get("vbcable") or {}, paths, rep, who="vbcable", extract_root="VBCABLE"
     )
+    dependencies = {
+        key: _compile_blob(src[key], paths, rep, who=key, extract_root=root)
+        for key, root in (("vcredist", "VCREDIST"), ("audio_tools", "."))
+        if src.get(key)
+    }
     # 兼容线上现状：顶层 vbcable 曾带标量 url
     vbcable_top = dict(vbcable)
     if vbcable_top.get("urls"):
@@ -1442,7 +1463,7 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
     voices: list[dict] = []
     seen_ids: set[str] = set()
     for v in src.get("voices") or []:
-        item = _compile_voice(v, paths, rep)
+        item = _compile_voice(v, paths, rep, covers)
         if not item:
             continue
         if item["id"] in seen_ids:
@@ -1468,9 +1489,14 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
     )
 
     setup_src = src.get("setup") or {}
-    setup_blob = _compile_blob(setup_src, paths, rep, who="setup", extract_root=".")
+    setup_blob = _compile_blob(
+        {**setup_src, "url": setup_url(str(setup_src.get("version") or app["version"]))},
+        paths,
+        rep,
+        who="setup",
+        extract_root=".",
+    )
     setup_blob["urls"] = [setup_url(str(setup_src.get("version") or app["version"]))]
-    setup_blob["sha256_urls"] = []
     packages = {
         "setup": [
             _package_row(
@@ -1514,10 +1540,6 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
         "product": str(meta.get("product") or "RVC Fabric"),
         "updated": "",  # 幂等：仅内容变化时由 build 刷新
         "released": "",
-        "cnb_repo": CNB_REPO_URL,
-        "cnb_git": f"{CNB_REPO_URL}.git",
-        "raw_base": RAW,
-        "lfs_base": LFS,
         "ch_banner_dir": "ch-banner",
         "note": note,
         "packages": packages,
@@ -1531,14 +1553,12 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
         "download_mirrors": download_mirrors,
         "engine_core": engine_core,
         "vbcable": vbcable_top,
+        **dependencies,
         "extras": extras,
     }
     snippet = {
         "schema": 1,
         "note": "兼容清单；主索引请用根目录 index.json（本文件为生成物，勿手改）",
-        "cnb_repo": CNB_REPO_URL,
-        "raw_base": RAW,
-        "lfs_base": LFS,
         "manifest_urls": index["manifest_urls"],
         "app": app,
         "community": community,
@@ -1548,22 +1568,22 @@ def compile_catalog(src: dict, paths: Paths, rep: Report) -> Optional[dict]:
         "runtimes": runtimes,
         "engine_core": engine_core,
         "vbcable": vbcable_top,
+        **dependencies,
         "extras": extras,
     }
     bundled = {
         "schema": 1,
         "app": app,
         "community": community,
-        "cnb_repo": CNB_REPO_URL,
         "runtime_release_tag": runtime_release_tag,
         "engine_core": engine_core,
         "vbcable": vbcable_top,
+        **dependencies,
         "manifest_urls": index["manifest_urls"],
         "runtimes": runtimes,
         "voices": voices,
         "thirdparty_voices": thirdparty_voices,
-        # 附加资源（训练底模 / 分离模型）也进内置兜底：离线或 CNB 抽风时
-        # extra_list 仍能列出「该下什么」，下载 URL 仍指向 CNB Release。
+        # 附加资源也进内置兜底：官网清单拿不到时，仍能列出并下载。
         "extras": extras,
         # 镜像列表也进兜底：清单还没拉下来的那一次下载（首次运行下 engine-core）
         # 正是最需要备份源的时候。
@@ -1600,7 +1620,7 @@ auto_release_news: true
 #   id            全局唯一；用户按 id 永久关闭，想重新曝光就换新 id
 #   type          news | notice | banner | ad | sponsor（ad/sponsor 强制可关闭 + 「广告」角标）
 #   title / body  标题 / 正文
-#   image         CNB 仓内相对路径（本地必须存在）或 cnb.cool https 直链；外部图床禁止
+#   image         官网 releases/rvc-fabric/ 下的相对路径，如 images/a.webp；外部图床禁止
 #   url           点击跳转链接，仅 http(s)
 #   action_label  按钮文案（如「查看详情」）
 #   date          YYMMDD；start / end 为投放窗口（含当天）
@@ -1706,11 +1726,7 @@ def _compile_plaza_item(
     image = str(raw.get("image") or "").strip().replace("\\", "/")
     if image:
         if image.lower().startswith(("http://", "https://")):
-            host = (urlparse(image).hostname or "").lower()
-            if not (host == "cnb.cool" or host.endswith(".cnb.cool")):
-                rep.error(f"{who}: image 只允许 cnb.cool 域名（客户端会丢弃）: {image}")
-        elif not (paths.cnb / image).is_file():
-            rep.error(f"{who}: image 文件不存在于 CNB 仓: {image}")
+            rep.error(f"{who}: image 只能写官网上的相对路径（客户端会丢弃外链）: {image}")
 
     url = str(raw.get("url") or "").strip()
     if url and not url.lower().startswith(("http://", "https://")):
@@ -2374,7 +2390,7 @@ def cmd_init(paths: Paths, *, force: bool = False) -> int:
 def _compile_all(paths: Paths) -> tuple[Optional[dict], Report]:
     rep = Report()
     src = load_sources(paths, rep)
-    outputs = compile_catalog(src, paths, rep) if not rep.errors else None
+    outputs = compile_catalog(src, paths, rep, community_covers(rep)) if not rep.errors else None
     if outputs:
         _roundtrip_check(outputs, src, rep)
         n_err = len(rep.errors)
@@ -2419,7 +2435,7 @@ def probe_urls(outputs: dict, rep: Report, *, include_external: bool = False) ->
     urls: set[str] = set()
     _collect_urls(outputs, urls)
     targets = sorted(
-        u for u in urls if include_external or "cnb.cool" in u
+        u for u in urls if include_external or "modelscope.cn" in u
     )
     if not targets:
         return

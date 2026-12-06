@@ -22,6 +22,8 @@ export type EngineStatus = {
   samplerate?: number;
   pid?: number;
   worker_alive?: boolean;
+  /** False while the shared engine resources are not downloaded. */
+  engine_core_ready?: boolean;
   product_root?: string;
   hostapis?: string[];
   input_devices?: string[];
@@ -385,6 +387,7 @@ export function statusTitle(st: EngineStatus): string {
   if (s === "starting" || isLoadPhase(st)) return tStatic("dock.starting");
   if (s === "stopping") return tStatic("dock.stopping");
   if (s === "error") return tStatic("dock.engineError");
+  if (st.engine_core_ready === false) return tStatic("dock.engineCoreMissing");
   if (st.worker_alive) return tStatic("dock.engineReady");
   return tStatic("dock.engineDown");
 }

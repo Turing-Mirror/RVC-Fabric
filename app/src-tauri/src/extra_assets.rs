@@ -1,4 +1,4 @@
-//! 按需下载的附加资源：分离模型、训练底模。
+//! 按需下载的附加资源：分离模型、训练底模、实时处理模型。
 //!
 //! 和 `engine_assets.rs` 的区别是**规格不写死在客户端里**。engine-core 和
 //! VB-Cable 各只有一个版本，sha256 硬编码在二进制里没问题；但分离模型和训练
@@ -12,7 +12,7 @@
 //!     "label": "人声分离模型",
 //!     "dest": "assets/pymss",
 //!     "files": [{"name": "...ckpt", "sha256": "...", "size_bytes": 1,
-//!                "channel": "release", "release_tag": "pymss"}]
+//!                "urls": ["https://..."]}]
 //!   }
 //! }
 //! ```
@@ -29,8 +29,6 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 
 use crate::{catalog, download};
-
-const CNB_REPO: &str = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases";
 
 /// key、文件占用和取消标志一起登记/释放，重试不能拿到上一轮的标志。
 static RESERVATIONS: Mutex<Option<Reservations>> = Mutex::new(None);
@@ -245,13 +243,15 @@ impl ExtraSpec {
 /// 老清单没写 group 时按 key 兜底，避免下载列表又堆成一坨无意义名字。
 fn infer_group(key: &str, raw: &str) -> String {
     let g = raw.trim().to_ascii_lowercase();
-    if g == "train" || g == "separate" || g == "other" {
+    if ["train", "separate", "realtime", "other"].contains(&g.as_str()) {
         return g;
     }
     if key.starts_with("pretrained") {
         "train".into()
     } else if key.starts_with("pymss") || key.starts_with("uvr") {
         "separate".into()
+    } else if key.starts_with("voice-isolation") {
+        "realtime".into()
     } else {
         "other".into()
     }
@@ -261,7 +261,8 @@ fn group_rank(g: &str) -> u8 {
     match g {
         "train" => 0,
         "separate" => 1,
-        _ => 2,
+        "realtime" => 2,
+        _ => 3,
     }
 }
 
@@ -332,14 +333,6 @@ fn localized_map(blob: &Value, key: &str) -> HashMap<String, String> {
         .unwrap_or_default()
 }
 
-fn release_url(tag: &str, name: &str) -> String {
-    format!("{CNB_REPO}/-/releases/download/{tag}/{name}")
-}
-
-fn lfs_url(sha: &str) -> String {
-    format!("{CNB_REPO}/-/lfs/{sha}")
-}
-
 /// 把清单里的一条 `extras` 解析成规格。任何一个文件不合法就整条丢掉 ——
 /// 下一半的模型不如没有。
 pub fn parse_spec(key: &str, blob: &Value) -> Option<ExtraSpec> {
@@ -372,11 +365,6 @@ pub fn parse_spec(key: &str, blob: &Value) -> Option<ExtraSpec> {
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     let order = blob.get("order").and_then(|v| v.as_i64()).unwrap_or(100) as i32;
-    let default_tag = blob
-        .get("release_tag")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
 
     let arr = blob.get("files")?.as_array()?;
     let mut files = Vec::new();
@@ -387,18 +375,7 @@ pub fn parse_spec(key: &str, blob: &Value) -> Option<ExtraSpec> {
             return None; // 没有可校验的哈希就不下：几百 MB 下错了没人看得出来
         }
         let size = f.get("size_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
-        let channel = f
-            .get("channel")
-            .and_then(|v| v.as_str())
-            .unwrap_or("release")
-            .to_ascii_lowercase();
-        let tag = f
-            .get("release_tag")
-            .and_then(|v| v.as_str())
-            .unwrap_or(&default_tag)
-            .to_string();
-
-        let mut urls: Vec<String> = f
+        let urls: Vec<String> = f
             .get("urls")
             .and_then(|v| v.as_array())
             .map(|a| {
@@ -411,14 +388,7 @@ pub fn parse_spec(key: &str, blob: &Value) -> Option<ExtraSpec> {
             })
             .unwrap_or_default();
         if urls.is_empty() {
-            let base = name.rsplit('/').next().unwrap_or(&name);
-            urls.push(if channel == "lfs" {
-                lfs_url(&sha)
-            } else if tag.trim().is_empty() {
-                return None;
-            } else {
-                release_url(&tag, base)
-            });
+            return None; // 清单没给下载地址就不列出来，免得点了下载才失败
         }
         files.push(ExtraFile {
             name,
@@ -478,8 +448,7 @@ fn extras_nonempty(data: &Value) -> bool {
 
 /// 优先线上，拿不到或 extras 为空时用内置清单顶上。
 ///
-/// 下载 URL 仍指向 CNB，所以「能列清单」≠「能下下来」；但至少用户能看清
-/// 训练 / 分离分别该下什么，而不是对着空列表发呆。
+/// 内置清单可能过旧，但至少用户能看清每类该下什么，而不是对着空列表发呆。
 fn catalog_for_extras(root: &Path, prefer_remote: bool) -> (Value, bool) {
     if prefer_remote {
         match catalog::fetch_remote_catalog_cached(12) {
@@ -702,7 +671,7 @@ fn download_inner(
 ) -> Result<Value, String> {
     let cancel = &guard.cancel;
     check_cancel(cancel)?;
-    // 下载也允许内置清单：规格里已经带了 sha256 和 CNB URL，不依赖 index 在线。
+    // 下载也允许内置清单：规格里已经带了 sha256 和下载地址，不依赖 index 在线。
     let (data, _) = catalog_for_extras(root, true);
     check_cancel(cancel)?;
     // 用户主动点下载时再硬拉一次线上，避免内置过旧；失败就用刚才那份。
@@ -833,71 +802,42 @@ mod tests {
         std::iter::repeat_n(c, 64).collect()
     }
 
+    fn file(name: &str, sha: String) -> Value {
+        json!({"name": name, "sha256": sha, "urls": [format!("https://example.com/{name}")]})
+    }
+
     #[test]
     fn a_file_without_a_usable_hash_is_dropped_whole() {
         // 六百 MB 下错了没人看得出来，所以宁可不给下也不给一条没法校验的。
         let blob = json!({
             "dest": "assets/pymss",
-            "files": [
-                {"name": "a.ckpt", "sha256": sha('a'), "release_tag": "pymss"},
-                {"name": "b.yaml", "release_tag": "pymss"}
-            ]
+            "files": [file("a.ckpt", sha('a')), file("b.yaml", String::new())]
         });
         assert!(parse_spec("pymss", &blob).is_none());
     }
 
     #[test]
-    fn urls_default_to_the_release_attachment() {
-        // 语言是进程级全局状态，cargo 默认多线程跑测试。不钉住的话，
-        // 断言里两次取文案可能落在不同语言上（实测到过法语 vs 韩语）。
-        let _g = crate::i18n::testing::pin("zh-CN");
+    fn urls_come_from_the_catalog() {
         let blob = json!({
-            "label": &crate::i18n::t("s.f6bccbff47"),
             "dest": "assets/pymss",
-            "release_tag": "pymss",
-            "files": [{"name": "a.ckpt", "sha256": sha('a'), "size_bytes": 10}]
+            "files": [{"name": "legacy_vr/vr_hp2/7_HP2-UVR.pth", "sha256": sha('a'), "size_bytes": 10,
+                       "urls": ["https://example.com/a.pth", "https://example.org/a.pth"]}]
         });
         let s = parse_spec("pymss", &blob).expect("spec");
         assert_eq!(s.total_bytes(), 10);
-        assert_eq!(
-            s.files[0].urls,
-            vec![format!("{CNB_REPO}/-/releases/download/pymss/a.ckpt")]
-        );
-    }
-
-    #[test]
-    fn nested_names_use_the_flat_base_name_in_urls() {
-        // 附件在 CNB 上是平铺的（上传时就是按 base name 传的），目录只决定本地摆哪。
-        let blob = json!({
-            "dest": "assets/pymss",
-            "release_tag": "pymss",
-            "files": [{"name": "legacy_vr/vr_hp2/7_HP2-UVR.pth", "sha256": sha('a')}]
-        });
-        let s = parse_spec("pymss", &blob).expect("spec");
         assert_eq!(s.files[0].base_name(), "7_HP2-UVR.pth");
         assert_eq!(
             s.files[0].urls,
-            vec![format!(
-                "{CNB_REPO}/-/releases/download/pymss/7_HP2-UVR.pth"
-            )]
+            vec!["https://example.com/a.pth", "https://example.org/a.pth"]
         );
     }
 
     #[test]
-    fn lfs_channel_addresses_by_hash() {
+    fn a_file_without_download_urls_is_rejected() {
+        // 清单没给地址就不再自己拼一个，拼出来的地址可能根本不存在。
         let blob = json!({
             "dest": "assets/pymss",
-            "files": [{"name": "a.ckpt", "sha256": sha('b'), "channel": "lfs"}]
-        });
-        let s = parse_spec("pymss", &blob).expect("spec");
-        assert!(s.files[0].urls[0].contains("/-/lfs/"));
-    }
-
-    #[test]
-    fn release_channel_without_a_tag_is_rejected() {
-        // 没 tag 拼不出地址；退一个默认值只会让用户下到别的东西。
-        let blob = json!({
-            "dest": "assets/pymss",
+            "release_tag": "pymss",
             "files": [{"name": "a.ckpt", "sha256": sha('c')}]
         });
         assert!(parse_spec("pymss", &blob).is_none());
@@ -907,13 +847,40 @@ mod tests {
     fn non_https_urls_are_ignored() {
         let blob = json!({
             "dest": "assets/pymss",
-            "release_tag": "pymss",
             "files": [{"name": "a.ckpt", "sha256": sha('d'),
-                       "urls": ["http://evil.example/a.ckpt"]}]
+                       "urls": ["http://evil.example/a.ckpt", "https://example.com/a.ckpt"]}]
         });
         let s = parse_spec("pymss", &blob).expect("spec");
-        assert_eq!(s.files[0].urls.len(), 1);
-        assert!(s.files[0].urls[0].starts_with("https://cnb.cool/"));
+        assert_eq!(s.files[0].urls, vec!["https://example.com/a.ckpt"]);
+    }
+
+    #[test]
+    fn realtime_models_keep_their_own_group() {
+        // 「仅本人声音」的模型标的是 realtime；归到 other 时实时页会是空的。
+        let data = json!({"extras": {
+            "voice-isolation": {"dest": "assets/voice_isolation", "group": "realtime",
+                                "files": [file("nearfield_v5.onnx", sha('e'))]},
+            "voice-isolation-next": {"dest": "assets/voice_isolation",
+                                     "files": [file("next.onnx", sha('f'))]},
+            "pretrained-v2-40k": {"dest": "assets/pretrained_v2", "files": [file("G40k.pth", sha('a'))]},
+            "pymss-vocal": {"dest": "assets/pymss", "files": [file("v.ckpt", sha('b'))]},
+            "misc": {"dest": "assets/misc", "files": [file("m.bin", sha('c'))]}
+        }});
+        let groups: Vec<(String, String)> = extras_from(&data)
+            .into_iter()
+            .map(|s| (s.key, s.group))
+            .collect();
+        assert_eq!(
+            groups,
+            [
+                ("pretrained-v2-40k", "train"),
+                ("pymss-vocal", "separate"),
+                ("voice-isolation", "realtime"),
+                ("voice-isolation-next", "realtime"),
+                ("misc", "other"),
+            ]
+            .map(|(k, g)| (k.to_string(), g.to_string()))
+        );
     }
 
     #[test]
@@ -933,11 +900,11 @@ mod tests {
         let catalog = json!({"extras": {
             "pymss-a": {
                 "dest": "assets/pymss", "release_tag": "pymss", "group": "separate",
-                "files": [{"name": "vocal/v1/a.ckpt", "sha256": sha('a'), "size_bytes": 4}]
+                "files": [{"name": "vocal/v1/a.ckpt", "sha256": sha('a'), "size_bytes": 4, "urls": ["https://example.com/file"]}]
             },
             "pymss-b": {
                 "dest": "assets/pymss", "release_tag": "pymss", "group": "separate",
-                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6}]
+                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6, "urls": ["https://example.com/file"]}]
             }
         }});
         (root, catalog)
@@ -971,11 +938,11 @@ mod tests {
         let cat = json!({"extras": {
             "pymss-a": {
                 "dest": "assets/pymss", "release_tag": "pymss", "group": "separate",
-                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6}]
+                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6, "urls": ["https://example.com/file"]}]
             },
             "pymss-b": {
                 "dest": "assets/pymss", "release_tag": "pymss", "group": "separate",
-                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6}]
+                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6, "urls": ["https://example.com/file"]}]
             }
         }});
         let specs = extras_from(&cat);
@@ -1024,11 +991,11 @@ mod tests {
         let cat = json!({"extras": {
             "pymss-b": {
                 "dest": "assets/pymss", "release_tag": "pymss", "group": "separate",
-                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6}]
+                "files": [{"name": "b.ckpt", "sha256": sha('b'), "size_bytes": 6, "urls": ["https://example.com/file"]}]
             },
             "pretrained-40k": {
                 "dest": "assets/pretrained_v2", "release_tag": "pretrained", "group": "train",
-                "files": [{"name": "G40k.pth", "sha256": sha('c'), "size_bytes": 3}]
+                "files": [{"name": "G40k.pth", "sha256": sha('c'), "size_bytes": 3, "urls": ["https://example.com/file"]}]
             }
         }});
         let specs = extras_from(&cat);
@@ -1124,7 +1091,7 @@ mod tests {
             key,
             &json!({
                 "dest": dest, "release_tag": "test",
-                "files": [{"name": name, "sha256": sha('a')}],
+                "files": [{"name": name, "sha256": sha('a'), "urls": ["https://example.com/file"]}],
             }),
         )
         .unwrap()

@@ -739,7 +739,7 @@ export default function App() {
         const f = e.payload?.filter;
         openDownloadModels(
           e.payload?.reason || "",
-          f === "train" || f === "separate" ? f : "all",
+          f === "train" || f === "separate" || f === "realtime" ? f : "all",
         );
       },
     ).then((f) => {

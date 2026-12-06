@@ -23,7 +23,6 @@
     "sharepoint_full": "",
     "note": "推荐：下载 Setup 薄包 → 启动器补全 Runtime。音色见 CNB LFS；Runtime 见 CNB Release（标签 RVC-runtime）。"
   },
-  "cnb_repo": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases",
   "runtime_release_tag": "RVC-runtime",
   "engine_core": {
     "name": "engine-core-260722.zip",
@@ -32,12 +31,9 @@
     "size_bytes": 753796337,
     "sha256": "ecb3231c7d26ad553e902ac24d40daf3d3fbe5786a7d8e78af8038fc389cab47",
     "urls": [
-      "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/engine-core/engine-core-260722.zip",
-      "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/engine-core/engine-core-260722.zip"
+      "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/engine-core/engine-core-260722.zip"
     ],
-    "sha256_urls": [
-      "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/assets/core/engine-core-260722.zip.sha256"
-    ],
+    "sha256_urls": [],
     "extract_root": ".",
     "notes": "hubert + rmvpe.pt/onnx + ffmpeg + ffprobe；全显卡共用；Setup 薄包不含。"
   },
@@ -48,19 +44,41 @@
     "size_bytes": 1299644,
     "sha256": "0518435a76264856e4e2733ac22143ff16595c763cbf58106ed04d6895c6ddf5",
     "urls": [
-      "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/vbcable/vbcable-setup.zip",
-      "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/vbcable/vbcable-setup.zip"
+      "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/vbcable/vbcable-setup.zip"
     ],
     "url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/vbcable/vbcable-setup.zip",
-    "sha256_urls": [
-      "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/vbcable/vbcable-setup.zip.sha256"
-    ],
+    "sha256_urls": [],
     "extract_root": "VBCABLE",
     "notes": "After Runtime; not in Setup payload."
   },
+  "vcredist": {
+    "name": "vcredist-x64.zip",
+    "version": "14.44",
+    "channel": "release",
+    "size_bytes": 25382564,
+    "sha256": "8070a3607eef0f8e24de95eef079426456ea7d30bfd25d722c23f77b1c3c6d60",
+    "urls": [
+      "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/636f6284029fb1a51546d924f68a0857b68fbd98/fabric/vcredist/vcredist-x64.zip"
+    ],
+    "sha256_urls": [],
+    "extract_root": "VCREDIST",
+    "notes": "Microsoft official package, unmodified. Offered before VB-Cable when the machine lacks the runtime."
+  },
+  "audio_tools": {
+    "name": "audio-tools-261017.zip",
+    "version": "261017",
+    "channel": "release",
+    "size_bytes": 70906118,
+    "sha256": "cb64b8af7d50c8198cdf8a0adb023ab12e36fddbfd9d5d4b3fbe8ae007bfb1dc",
+    "urls": [
+      "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/4c1f034a2ac2e988b2f6ecaf029fe4477aa28ec2/fabric/audio-tools/audio-tools-261017.zip"
+    ],
+    "sha256_urls": [],
+    "extract_root": ".",
+    "notes": "ffmpeg and ffprobe, downloaded when engine resources are not installed."
+  },
   "manifest_urls": [
-    "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/index.json",
-    "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/catalog/online_catalog.snippet.json"
+    "https://www.turingmirror.com/releases/rvc-fabric/index.json"
   ],
   "runtimes": {
     "nvidia": {
@@ -78,12 +96,9 @@
           "size_bytes": 6077133824,
           "sha256": "d76ac4e8140490bda1abac8df2718bfec95f8a696c8a5ba730a5e7e901421d9b",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/19fad1f49c58719c3a15f78f277e9755f5732c17/fabric/runtime/runtime-nvidia-2026.07.21.tar",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/RVC-runtime/runtime-nvidia-2026.07.21.tar"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/19fad1f49c58719c3a15f78f277e9755f5732c17/fabric/runtime/runtime-nvidia-2026.07.21.tar"
           ],
-          "sha256_urls": [
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/RVC-runtime/runtime-nvidia-2026.07.21.tar.sha256"
-          ]
+          "sha256_urls": []
         }
       ]
     },
@@ -102,12 +117,9 @@
           "size_bytes": 1801268224,
           "sha256": "5d5e4437c70ac1cf368232829381170d5a88f457eed20d14d35b1ef155dd0274",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/19fad1f49c58719c3a15f78f277e9755f5732c17/fabric/runtime/runtime-amd-2026.07.21.tar",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/RVC-runtime/runtime-amd-2026.07.21.tar"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/19fad1f49c58719c3a15f78f277e9755f5732c17/fabric/runtime/runtime-amd-2026.07.21.tar"
           ],
-          "sha256_urls": [
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/runtime/amd/runtime-amd-2026.07.21.tar.sha256"
-          ]
+          "sha256_urls": []
         }
       ]
     },
@@ -126,12 +138,9 @@
           "size_bytes": 6698774016,
           "sha256": "a828e13e23589447f25b16b9314b6d730a1a7701e973613bc97d80a026102489",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/9a0685e5c794f2a183561dddacfd94f23cf0eef7/fabric/runtime/runtime-nvidia50-2026.07.21.tar",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/RVC-runtime/runtime-nvidia50-2026.07.21.tar"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/9a0685e5c794f2a183561dddacfd94f23cf0eef7/fabric/runtime/runtime-nvidia50-2026.07.21.tar"
           ],
-          "sha256_urls": [
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/RVC-runtime/runtime-nvidia50-2026.07.21.tar.sha256"
-          ]
+          "sha256_urls": []
         }
       ]
     }
@@ -146,7 +155,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/guanguan.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/guanguan.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/dc7617c9-eb21-4c8e-9290-4ebb93153478/cover?v=1c90943f-990f-4dee-9394-a28b2a3d5e78",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/guanguan-v2.zip",
       "sha256": "dfb9a54afe78a95b32f1742090bd55541c28a205f3f958884247e4a454e2aeb3",
       "size_bytes": 51006395,
@@ -203,7 +212,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/keruan.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/keruan.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/c634c744-22ae-41db-8daf-9139f90bc87b/cover?v=410c4fdb-1d71-4b3a-9e94-1dcbadb0debe",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/keruan-v2.zip",
       "sha256": "c7cf492fcf0f39d62dbbab6fae6524a68368e8df7568e289cf6336d717432cc6",
       "size_bytes": 51012498,
@@ -260,7 +269,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/kiki.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/kiki.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ed5ad754-9b87-4964-839c-2581bf3ad7be/cover?v=8f3189ff-af41-4a2e-aef0-63fe0b5d16d4",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/kiki-v2.zip",
       "sha256": "1b6e11604e16dba50398b514dae8729d274d430edac2f08874d587c5bb6bd926",
       "size_bytes": 51021019,
@@ -317,7 +326,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/youzhanv2-xi.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/youzhanv2-xi.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/e256aa53-d1b6-4d07-839c-55cf01c279a1/cover?v=5799c0dd-f769-4179-bf94-fff23d59c4ce",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/youzhanv2-xi-v2.zip",
       "sha256": "6ff5a598f728c116c8c4001b81ed32cc81f46754f6833970920aea0f445b91e1",
       "size_bytes": 53357394,
@@ -374,7 +383,7 @@
       "version": "1",
       "package_type": "voice_pack",
       "cover": "ch-banner/Anon.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Anon.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/bb8742e7-51af-4c6d-bd27-83c41b01a067/cover?v=a7c6bee1-c566-48da-90b7-e81e62fad3bb",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Anon-v1.zip",
       "sha256": "35916208f204b4c48f5e3e27df11976d2b9175bec93afe90ae5ce2b4ec649458",
       "size_bytes": 82531532,
@@ -432,7 +441,7 @@
       "version": "1",
       "package_type": "voice_pack",
       "cover": "ch-banner/Rana.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Rana.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/96fd41d9-1a14-4b86-8ff5-075e2df66039/cover?v=6eee051a-9c75-4b1d-a6cd-e3c52e25e75f",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Rana-v1.zip",
       "sha256": "6891050421a66bb526b5fceae6dec2521191b37cfb4b0d358a80a315c52b88c1",
       "size_bytes": 129503551,
@@ -490,7 +499,7 @@
       "version": "1",
       "package_type": "voice_pack",
       "cover": "ch-banner/Soyo.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Soyo.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/3d93e224-4042-49db-a41f-950ac63bf422/cover?v=040d6066-a2de-40af-9e57-6aa26750bd3d",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Soyo-v1.zip",
       "sha256": "8c8e78f7ee4255bffa9b8b00e651fb42bc143cf2460e5b12a787f723eae9e2fd",
       "size_bytes": 207948470,
@@ -548,7 +557,7 @@
       "version": "1",
       "package_type": "voice_pack",
       "cover": "ch-banner/Taki.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Taki.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/49831d96-62d2-4369-9f76-f4489c6f65ed/cover?v=12327360-3a14-43ea-96c9-6e660782f86e",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Taki-v1.zip",
       "sha256": "9c53e8964737d534e558bf7339d393ccd9f82b35ec5d0d37c6d74b6e1374d96b",
       "size_bytes": 333192756,
@@ -606,7 +615,7 @@
       "version": "1",
       "package_type": "voice_pack",
       "cover": "ch-banner/Tomori.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Tomori.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/e5017015-91c3-489f-96bb-98134e3bd2be/cover?v=2569f247-8d15-4864-8498-40d8761ab9f8",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Tomori-v1.zip",
       "sha256": "c64a9446328ed8c2d57056d07d6b6ac909e04c9717efcfb02280cbcd90969112",
       "size_bytes": 430166654,
@@ -664,7 +673,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Kei.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Kei.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-82ce6e78429268062611391f436f8f7b/cover?v=b8c43e24-5bf5-419b-9543-26cbe3112fe5",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Kei-v2.zip",
       "sha256": "01c2cd9261b0f87f19e709891bce04775f7e83ad5ee7c17f5769739a1ff1cc4c",
       "size_bytes": 113461951,
@@ -709,7 +718,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Hoshino-JP.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Hoshino-JP.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-38852422c21a3dbf5b7eb6e505a8c605/cover?v=0d56307c-c9b8-480e-a141-008f12745cfe",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Hoshino-JP-v2.zip",
       "sha256": "0e8172244eed30ed060572ba4205e0617e05dcd88d0fb9a9d2b36d656f2a49a0",
       "size_bytes": 208437667,
@@ -754,7 +763,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Hoshino-ZH.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Hoshino-ZH.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-c30a8844958a0a6b9a31170523b700b7/cover?v=0d56307c-c9b8-480e-a141-008f12745cfe",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Hoshino-ZH-v2.zip",
       "sha256": "6cc61b889ef16fcaf32a31a208257471be3eac1a34fd7162769717a40ca11c88",
       "size_bytes": 178234504,
@@ -799,7 +808,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Serika-JP.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Serika-JP.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-228eebe1ea8f5e55d08f30027969df36/cover?v=8fc3ccc1-56fc-4376-8a30-8e77b21a057d",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Serika-JP-v2.zip",
       "sha256": "225804a92cfda8f41d7a6b946445ed5199a56b7ed660cbe76e08c22a0e67759b",
       "size_bytes": 217069942,
@@ -844,7 +853,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Serika-ZH.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Serika-ZH.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-ce8086a8085083f6d0a7812bc23fb75e/cover?v=8fc3ccc1-56fc-4376-8a30-8e77b21a057d",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Serika-ZH-v2.zip",
       "sha256": "18ad5b81b341f9526bae1e26b871d4373ecaf10e7b588fc5154054273ef1f3c9",
       "size_bytes": 155249760,
@@ -889,7 +898,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Alice-JP.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Alice-JP.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-8bd985970c8b980bd8b4f8f7d55b69a4/cover?v=aaa09130-9b98-4330-b411-e71d67a62a10",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Alice-JP-v2.zip",
       "sha256": "cce46b79c3d6b7b28dab16801f46c80321b60e9ee5b3f775885ead1665467b8e",
       "size_bytes": 184688294,
@@ -934,7 +943,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/Alice-ZH.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/Alice-ZH.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-142086ca7bf0bc073fe5c7b59e03fa02/cover?v=aaa09130-9b98-4330-b411-e71d67a62a10",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Alice-ZH-v2.zip",
       "sha256": "059b0f7d64b72829f6ab22add3488fca772506a3808460c7b1db9c3d6f667a5b",
       "size_bytes": 120882353,
@@ -979,7 +988,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-hina-ba.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-hina-ba.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-2171595f2fd3c03c48e64bfcc34fd019/cover?v=105dd74a-8a27-4421-91df-b808e0889adb",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Hina-JP-v2.zip",
       "sha256": "68bb029a2b9db350a5d4fa3f7aa7d2c2fa5215bdef52bab862f49a1649853364",
       "size_bytes": 167687918,
@@ -1037,7 +1046,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-hina-ba.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-hina-ba.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-3a37f84c37c52347710a560775590b82/cover?v=105dd74a-8a27-4421-91df-b808e0889adb",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Hina-ZH-v2.zip",
       "sha256": "8fafbd6bbeed83fde352db38da7fede61ebcc5c24e7b685848dcca1365a99066",
       "size_bytes": 168995388,
@@ -1095,7 +1104,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-mari.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-mari.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-886382484553976945cfee3e481e81c8/cover?v=43019c50-2120-41bf-adc5-0d2a7ecc1d88",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Mari-JP-v2.zip",
       "sha256": "6060cf7462926d802fd95de3137d48e755aa8dc9a568f5db51875d4699391060",
       "size_bytes": 144363283,
@@ -1153,7 +1162,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-mari.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-mari.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-b3952077afc6447c82f450ee7af88632/cover?v=43019c50-2120-41bf-adc5-0d2a7ecc1d88",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Mari-ZH-v2.zip",
       "sha256": "95c8ab87e3999aaaec7c8740896e910760f76b0dcc9bc9051c92c1825ea38a4e",
       "size_bytes": 140199848,
@@ -1211,7 +1220,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-toki.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-toki.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-a2f79d75b532dd785d3fb010dca49f3e/cover?v=0c1a5cf3-6efa-4eeb-a7e5-0c6adaa31b86",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Toki-JP-v2.zip",
       "sha256": "c2560b3699195be95c38ed84f709b30655ab27cf3f8b942579ccffb09cab79c4",
       "size_bytes": 199984662,
@@ -1269,7 +1278,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-toki.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-toki.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-6bd3c70830ede331301c5070ccd77fe8/cover?v=0c1a5cf3-6efa-4eeb-a7e5-0c6adaa31b86",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Toki-ZH-v2.zip",
       "sha256": "59d94b9934b1a7cbf6cc6c036ab6eb24e5be8515f9c35a2dd44fbcfb34c095d5",
       "size_bytes": 133282614,
@@ -1327,7 +1336,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-yuuka.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-yuuka.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-bef9f371f1d10370beee56e8a03966b4/cover?v=397aa89e-636e-4ee9-915c-d70a0f778fa0",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Yuuka-JP-v2.zip",
       "sha256": "45e159f546b549cf932e3a5efad03af29dc6cc4bd4117d442485c0f23e8696c9",
       "size_bytes": 242136000,
@@ -1385,7 +1394,7 @@
       "version": "2",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-yuuka.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-yuuka.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/ms-a-3e1b0d9a0efd99a5c83737da31168e5f/cover?v=397aa89e-636e-4ee9-915c-d70a0f778fa0",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/voices/Yuuka-ZH-v2.zip",
       "sha256": "e1ee94859ad358dae5d99f2da58ab34dde75f0d469a0625ffc546dd92c130eb2",
       "size_bytes": 169957208,
@@ -1443,7 +1452,7 @@
       "version": "1",
       "package_type": "voice_pack",
       "cover": "ch-banner/tp-danganronpa-nanami.jpg",
-      "cover_url": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/covers/tp-danganronpa-nanami.jpg",
+      "cover_url": "https://api.turingmirror.com/v1/community/assets/f063c3e4-0e9a-42f9-b44b-0bdaf25dee4c/cover?v=c6bffa5b-ee36-4d52-976b-6a553dfede8c",
       "pack_url": "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/bd6eb6155af4eabbe100e3fbd4ace25c9d936b81/reposts/Nanami-JP-v1.zip",
       "sha256": "78bf957939774dcc304260efa527bc3811a046cf45b8276966c27ce395590733",
       "size_bytes": 332274747,
@@ -16269,8 +16278,7 @@
           "size_bytes": 73811639,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/G32k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/G32k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/G32k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16280,8 +16288,7 @@
           "size_bytes": 142875703,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/D32k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/D32k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/D32k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16291,8 +16298,7 @@
           "size_bytes": 73950049,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/f0G32k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/f0G32k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/f0G32k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16302,8 +16308,7 @@
           "size_bytes": 142875703,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/f0D32k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/f0D32k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-32k/f0D32k.pth"
           ],
           "release_tag": "pretrained-v2"
         }
@@ -16326,8 +16331,7 @@
           "size_bytes": 72959671,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/G40k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/G40k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/G40k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16337,8 +16341,7 @@
           "size_bytes": 142875703,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/D40k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/D40k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/D40k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16348,8 +16351,7 @@
           "size_bytes": 73106273,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/f0G40k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/f0G40k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/f0G40k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16359,8 +16361,7 @@
           "size_bytes": 142875703,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/f0D40k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/f0D40k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-40k/f0D40k.pth"
           ],
           "release_tag": "pretrained-v2"
         }
@@ -16383,8 +16384,7 @@
           "size_bytes": 75318967,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/G48k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/G48k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/G48k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16394,8 +16394,7 @@
           "size_bytes": 142875703,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/D48k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/D48k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/D48k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16405,8 +16404,7 @@
           "size_bytes": 75465569,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/f0G48k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/f0G48k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/f0G48k.pth"
           ],
           "release_tag": "pretrained-v2"
         },
@@ -16416,8 +16414,7 @@
           "size_bytes": 142875703,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/f0D48k.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pretrained-v2/f0D48k.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pretrained-v2-48k/f0D48k.pth"
           ],
           "release_tag": "pretrained-v2"
         }
@@ -16440,8 +16437,7 @@
           "size_bytes": 223650277,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-bve/UVR-BVE-4B_SN-44100-1.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-BVE-4B_SN-44100-1.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-bve/UVR-BVE-4B_SN-44100-1.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16464,8 +16460,7 @@
           "size_bytes": 127139365,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-deecho/UVR-De-Echo-Normal.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-De-Echo-Normal.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-deecho/UVR-De-Echo-Normal.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16475,8 +16470,7 @@
           "size_bytes": 127139365,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-deecho/UVR-De-Echo-Aggressive.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-De-Echo-Aggressive.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-deecho/UVR-De-Echo-Aggressive.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16486,8 +16480,7 @@
           "size_bytes": 223650277,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-deecho/UVR-DeEcho-DeReverb.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-DeEcho-DeReverb.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-deecho/UVR-DeEcho-DeReverb.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16510,8 +16503,7 @@
           "size_bytes": 127139365,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-denoise/UVR-DeNoise.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-DeNoise.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-denoise/UVR-DeNoise.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16521,8 +16513,7 @@
           "size_bytes": 17922277,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-denoise/UVR-DeNoise-Lite.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-DeNoise-Lite.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-denoise/UVR-DeNoise-Lite.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16545,8 +16536,7 @@
           "size_bytes": 58928133,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-dereverb/UVR-DeReverb-aufr33-jarredou_4band_v4_ms_fullband.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/UVR-DeReverb-aufr33-jarredou_4band_v4_ms_fullband.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-dereverb/UVR-DeReverb-aufr33-jarredou_4band_v4_ms_fullband.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16569,8 +16559,7 @@
           "size_bytes": 59320122,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-harmonic/Harmonic_Noise_Separation_yxlllc.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/Harmonic_Noise_Separation_yxlllc.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-harmonic/Harmonic_Noise_Separation_yxlllc.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16593,8 +16582,7 @@
           "size_bytes": 550120123,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-hp2/7_HP2-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/7_HP2-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-hp2/7_HP2-UVR.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16604,8 +16592,7 @@
           "size_bytes": 550131079,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-hp2/8_HP2-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/8_HP2-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-hp2/8_HP2-UVR.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16615,8 +16602,7 @@
           "size_bytes": 550131079,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-hp2/9_HP2-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/9_HP2-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-hp2/9_HP2-UVR.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16639,8 +16625,7 @@
           "size_bytes": 126792647,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-inst/1_HP-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/1_HP-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-inst/1_HP-UVR.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16650,8 +16635,7 @@
           "size_bytes": 126782699,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-inst/2_HP-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/2_HP-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-inst/2_HP-UVR.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16674,8 +16658,7 @@
           "size_bytes": 126782699,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-karaoke/5_HP-Karaoke-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/5_HP-Karaoke-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-karaoke/5_HP-Karaoke-UVR.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16685,8 +16668,7 @@
           "size_bytes": 126782699,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-karaoke/6_HP-Karaoke-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/6_HP-Karaoke-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-karaoke/6_HP-Karaoke-UVR.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16709,8 +16691,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_MAIN_v4.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/MGM_MAIN_v4.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_MAIN_v4.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16720,8 +16701,7 @@
           "size_bytes": 31861529,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_HIGHEND_v4.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/MGM_HIGHEND_v4.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_HIGHEND_v4.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16731,8 +16711,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_LOWEND_A_v4.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/MGM_LOWEND_A_v4.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_LOWEND_A_v4.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16742,8 +16721,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_LOWEND_B_v4.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/MGM_LOWEND_B_v4.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-mgm/MGM_LOWEND_B_v4.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16766,8 +16744,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/10_SP-UVR-2B-32000-1.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/10_SP-UVR-2B-32000-1.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/10_SP-UVR-2B-32000-1.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16777,8 +16754,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/11_SP-UVR-2B-32000-2.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/11_SP-UVR-2B-32000-2.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/11_SP-UVR-2B-32000-2.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16788,8 +16764,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/12_SP-UVR-3B-44100.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/12_SP-UVR-3B-44100.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/12_SP-UVR-3B-44100.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16799,8 +16774,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/13_SP-UVR-4B-44100-1.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/13_SP-UVR-4B-44100-1.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/13_SP-UVR-4B-44100-1.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16810,8 +16784,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/14_SP-UVR-4B-44100-2.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/14_SP-UVR-4B-44100-2.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/14_SP-UVR-4B-44100-2.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16821,8 +16794,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/15_SP-UVR-MID-44100-1.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/15_SP-UVR-MID-44100-1.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/15_SP-UVR-MID-44100-1.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16832,8 +16804,7 @@
           "size_bytes": 31938951,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/16_SP-UVR-MID-44100-2.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/16_SP-UVR-MID-44100-2.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-sp/16_SP-UVR-MID-44100-2.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16856,8 +16827,7 @@
           "size_bytes": 126792647,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-vocal/3_HP-Vocal-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/3_HP-Vocal-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-vocal/3_HP-Vocal-UVR.pth"
           ],
           "release_tag": "pymss"
         },
@@ -16867,8 +16837,7 @@
           "size_bytes": 126792647,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-vocal/4_HP-Vocal-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/4_HP-Vocal-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-vocal/4_HP-Vocal-UVR.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16891,8 +16860,7 @@
           "size_bytes": 223661285,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-wind/17_HP-Wind_Inst-UVR.pth",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/pymss/17_HP-Wind_Inst-UVR.pth"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/ebdaa2fb6e4ea357e5bd27bee9078cf45b20887e/fabric/extras/pymss-wind/17_HP-Wind_Inst-UVR.pth"
           ],
           "release_tag": "pymss"
         }
@@ -16915,8 +16883,7 @@
           "size_bytes": 5693672,
           "channel": "release",
           "urls": [
-            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/25dbe73a1aa69eb025a8e4a340601277ce172666/fabric/extras/voice-isolation/nearfield_v5.onnx",
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/releases/download/voice-isolation/nearfield_v5.onnx"
+            "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/25dbe73a1aa69eb025a8e4a340601277ce172666/fabric/extras/voice-isolation/nearfield_v5.onnx"
           ],
           "release_tag": "voice-isolation"
         }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useI18n as useUiI18n, Btn, Collapse, Field, Group, SearchBox, Select, TextInput, usePaneOn } from "trm-ui";
+import { useI18n as useUiI18n, Btn, Collapse, Field, Group, SearchBox, Select, TextInput, languageName, usePaneOn } from "trm-ui";
 import { useI18n } from "../i18n";
 import { NamesEditor } from "./NamesEditor";
 import { categoryTerm, publication, type Category, type CategoryChoice, type CategorySelection } from "../lib/communityPublication";
@@ -115,7 +115,7 @@ function CategoryField({ label, choice, initial, list, onChange, disabled }: {
             <Field label={t("publication.categoryTranslation")} control={<Select full
               value={translation} ariaLabel={t("publication.categoryTranslation")} disabled={disabled}
               options={[{ id: "", label: t("publication.language") }, ...locales.filter((id) => id !== proposed.locale).map((id) =>
-                ({ id, label: new Intl.DisplayNames([id], { type: "language" }).of(id) || id }))]}
+                ({ id, label: languageName(id) }))]}
               onChange={setTranslation} />} />
             {translation && <TextInput value={proposed.translations?.[translation] ?? ""} disabled={disabled} maxLength={100}
               aria-label={t("publication.categoryTranslation")} onChange={(label) => {

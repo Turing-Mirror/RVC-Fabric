@@ -12,8 +12,8 @@
 //! 改一行 JSON 几分钟内所有客户端换源。
 //!
 //! **清单是外部输入。** 它决定客户端去哪里下 .pth（一个 pickle），所以这里的
-//! 校验不是形式主义：只收 https、只收裸主机名（HF 端点）或 https+路径（LFS
-//! 基址），拒绝 userinfo、查询串、非 ASCII。写死的 sha256 校验仍然是最后一道
+//! 校验不是形式主义：只收 https、只收裸主机名（HF 端点），拒绝 userinfo、
+//! 查询串、非 ASCII。写死的 sha256 校验仍然是最后一道
 //! 闸，但别让一条被改过的清单先把流量引到任意地方去。
 
 use std::path::Path;
@@ -48,30 +48,6 @@ pub fn is_valid_endpoint(s: &str) -> bool {
         return false;
     }
     valid_host_port(host)
-}
-
-/// LFS 基址：`https://host/path`，路径部分允许，但同样不许查询串和 userinfo。
-pub fn is_valid_base(s: &str) -> bool {
-    let s = s.trim().trim_end_matches('/');
-    if s.is_empty() || s.len() > MAX_LEN || !s.is_ascii() {
-        return false;
-    }
-    let Some(rest) = s.strip_prefix("https://") else {
-        return false;
-    };
-    if rest.contains('@') || rest.contains('?') || rest.contains('#') {
-        return false;
-    }
-    let (host, path) = match rest.split_once('/') {
-        Some((h, p)) => (h, p),
-        None => (rest, ""),
-    };
-    if !valid_host_port(host) {
-        return false;
-    }
-    // 路径里不许有 `..`，免得一条清单把基址写成 `https://host/a/../..`
-    // 再靠拼接跑到别的仓库去。
-    !path.split('/').any(|seg| seg == "..")
 }
 
 fn valid_host_port(host: &str) -> bool {
@@ -158,21 +134,9 @@ pub fn hf_endpoints(root: &Path) -> Vec<String> {
     out
 }
 
-/// CNB LFS 的基址列表。默认只有官方仓库一个 —— engine-core / VB-Cable 这些
-/// 自家制品全走它，清单里加一条就能多一个备份源，不用发版。
-pub fn lfs_bases(root: &Path) -> Vec<String> {
-    let cat = catalog_mirrors(root);
-    let mut out: Vec<String> = Vec::with_capacity(4);
-    push_unique(&mut out, crate::engine_assets::CNB_REPO.to_string());
-    for m in list_from(&cat, "lfs", is_valid_base) {
-        push_unique(&mut out, m);
-    }
-    out
-}
-
 /// 从一条下载成功的 URL 里取出「源」，记进配置，下次排第二（仅次于用户自选）。
 ///
-/// 只记 HF 那几个可互换的镜像：CNB 直链、LFS 基址不是「端点」，记了也没有
+/// 只记 HF 那几个可互换的镜像：其他直链不是「端点」，记了也没有
 /// 换源的余地。写失败不管 —— 这只是个提速的记忆，不是正确性的一部分。
 pub fn note_success(root: &Path, url: &str) {
     let Some(origin) = origin_of(url) else {
@@ -249,17 +213,6 @@ mod tests {
     }
 
     #[test]
-    fn base_validation_allows_a_path_but_not_traversal() {
-        assert!(is_valid_base(
-            "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"
-        ));
-        assert!(is_valid_base("https://cnb.cool/a/b/"));
-        assert!(!is_valid_base("https://cnb.cool/a/../../b"));
-        assert!(!is_valid_base("http://cnb.cool/a"));
-        assert!(!is_valid_base("https://cnb.cool/a?x=1"));
-    }
-
-    #[test]
     fn catalog_mirrors_come_before_the_compiled_defaults() {
         let root = &scratch("order");
         write_catalog(
@@ -279,15 +232,12 @@ mod tests {
         write_catalog(
             root,
             json!({"download_mirrors": {
-                "hf": ["http://evil.cn", "https://evil.cn/steal?x=", "https://ok.mirror.cn"],
-                "lfs": ["https://evil.cn/../../x"]
+                "hf": ["http://evil.cn", "https://evil.cn/steal?x=", "https://ok.mirror.cn"]
             }}),
         );
         let hf = hf_endpoints(root);
         assert!(!hf.iter().any(|u| u.contains("evil")), "{hf:?}");
         assert!(hf.iter().any(|u| u == "https://ok.mirror.cn"));
-        let lfs = lfs_bases(root);
-        assert_eq!(lfs, vec![crate::engine_assets::CNB_REPO.to_string()]);
     }
 
     #[test]

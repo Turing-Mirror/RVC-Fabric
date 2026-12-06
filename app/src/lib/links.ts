@@ -32,12 +32,6 @@ export function repoLinks(): LinkEntry[] {
       desc: "Turing-Mirror/RVC-Fabric",
       url: "https://github.com/Turing-Mirror/RVC-Fabric",
     },
-    {
-      title: t("s.71031cc3ad"),
-      short: "CNB",
-      desc: "Turing-Mirror/RVC-Fabric-Releases",
-      url: "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases",
-    },
   ];
 }
 

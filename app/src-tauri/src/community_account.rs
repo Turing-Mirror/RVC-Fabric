@@ -46,9 +46,23 @@ struct Saved {
     issuer: String,
     refresh: String,
     profile: Value,
+    /// The client the refresh token was issued to. Sign-ins saved before
+    /// products had their own client have none and belong to the shared one.
+    #[serde(default)]
+    client_id: String,
+}
+impl Saved {
+    fn client(&self) -> &str {
+        if self.client_id.is_empty() {
+            LEGACY_CLIENT_ID
+        } else {
+            &self.client_id
+        }
+    }
 }
 const ACCOUNT_URL: &str = "https://account.turingmirror.com";
-const DESKTOP_CLIENT_ID: &str = "tm-desktop-v1";
+const PRODUCT_CLIENT_ID: &str = "tm-rvc-fabric";
+const LEGACY_CLIENT_ID: &str = "tm-desktop-v1";
 const KEYRING_SERVICE: &str = "TuringMirror.RVCFabric.Account";
 
 pub(crate) fn account_base() -> ApiResult<reqwest::Url> {
@@ -70,25 +84,24 @@ fn client_id(issuer: &str) -> String {
             return id;
         }
     }
-    DESKTOP_CLIENT_ID.into()
+    PRODUCT_CLIENT_ID.into()
 }
 
-fn entry(issuer: &str) -> ApiResult<keyring::Entry> {
-    keyring::Entry::new(
-        KEYRING_SERVICE,
-        &format!("{}|{}", issuer, client_id(issuer)),
-    )
-    .map_err(|_| {
+fn entry_for(issuer: &str, client: &str) -> ApiResult<keyring::Entry> {
+    keyring::Entry::new(KEYRING_SERVICE, &format!("{issuer}|{client}")).map_err(|_| {
         ApiError::new(
             "credential_store_unavailable",
             "Could not open the system credential store.",
         )
     })
 }
-fn load(issuer: &str) -> ApiResult<Option<Saved>> {
-    match entry(issuer)?.get_password() {
-        Ok(value) => serde_json::from_str(&value)
-            .map(Some)
+fn read_saved(issuer: &str, client: &str) -> ApiResult<Option<Saved>> {
+    match entry_for(issuer, client)?.get_password() {
+        Ok(value) => serde_json::from_str::<Saved>(&value)
+            .map(|mut saved| {
+                saved.client_id = client.into();
+                Some(saved)
+            })
             .map_err(|_| ApiError::new("session_invalid", "Sign in to TRM Account again.")),
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(_) => Err(ApiError::new(
@@ -97,8 +110,30 @@ fn load(issuer: &str) -> ApiResult<Option<Saved>> {
         )),
     }
 }
+/// A sign-in saved under the shared client keeps working until the user signs in again.
+fn load(issuer: &str) -> ApiResult<Option<Saved>> {
+    let client = client_id(issuer);
+    match read_saved(issuer, &client)? {
+        Some(saved) => Ok(Some(saved)),
+        None if client != LEGACY_CLIENT_ID => read_saved(issuer, LEGACY_CLIENT_ID),
+        None => Ok(None),
+    }
+}
+fn forget(issuer: &str, client: &str) -> ApiResult<()> {
+    match entry_for(issuer, client)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err(ApiError::new(
+            "credential_store_unavailable",
+            "Could not remove the saved sign-in.",
+        )),
+    }
+}
+fn forget_all(issuer: &str) -> ApiResult<()> {
+    forget(issuer, &client_id(issuer))?;
+    forget(issuer, LEGACY_CLIENT_ID)
+}
 fn save(saved: &Saved) -> ApiResult<()> {
-    entry(&saved.issuer)?
+    entry_for(&saved.issuer, saved.client())?
         .set_password(&serde_json::to_string(saved).map_err(ApiError::invalid)?)
         .map_err(|_| {
             ApiError::new(
@@ -343,11 +378,16 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         if CANCEL.load(Ordering::Acquire) {
             return Err(ApiError::canceled());
         }
+        let client = client_id(&issuer);
         save(&Saved {
-            issuer,
+            issuer: issuer.clone(),
             refresh,
             profile: profile.clone(),
+            client_id: client.clone(),
         })?;
+        if client != LEGACY_CLIENT_ID {
+            let _ = forget(&issuer, LEGACY_CLIENT_ID);
+        }
         *cached = Some(Session::new(profile.clone(), &token));
     }
     let html = "<!doctype html><meta charset=utf-8><title>TRM Account</title>\
@@ -438,7 +478,7 @@ async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiRes
         Err(_) => return Ok(json!({"profile":saved.profile,"offline":true})),
     };
     let client =
-        CoreClient::from_provider_metadata(metadata, ClientId::new(client_id(&issuer)), None);
+        CoreClient::from_provider_metadata(metadata, ClientId::new(saved.client().into()), None);
     let token = match client
         .exchange_refresh_token(&RefreshToken::new(saved.refresh.clone()))
         .map_err(|_| ApiError::new("account_unavailable", "Could not refresh your sign-in."))?
@@ -449,7 +489,7 @@ async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiRes
         Err(openidconnect::RequestTokenError::ServerResponse(error))
             if error.error() == &openidconnect::core::CoreErrorResponseType::InvalidGrant =>
         {
-            let _ = entry(&issuer)?.delete_credential();
+            let _ = forget(&issuer, saved.client());
             *cached = None;
             return Ok(json!({"profile":null}));
         }
@@ -563,7 +603,7 @@ fn revoke_timeout() -> std::time::Duration {
     std::time::Duration::from_secs(seconds)
 }
 
-async fn revoke_refresh(issuer: &str, refresh: &str) -> Result<(), String> {
+async fn revoke_refresh(issuer: &str, saved: &Saved) -> Result<(), String> {
     let base = reqwest::Url::parse(issuer).map_err(|_| "invalid account address".to_string())?;
     let endpoint = crate::community_catalog::endpoint(&base, &["oauth2", "revoke"]);
     let response = http()
@@ -571,9 +611,9 @@ async fn revoke_refresh(issuer: &str, refresh: &str) -> Result<(), String> {
         .post(endpoint)
         .timeout(revoke_timeout())
         .form(&[
-            ("token", refresh),
+            ("token", saved.refresh.as_str()),
             ("token_type_hint", "refresh_token"),
-            ("client_id", DESKTOP_CLIENT_ID),
+            ("client_id", saved.client()),
         ])
         .send()
         .await
@@ -593,7 +633,7 @@ async fn sign_out_saved(
 ) -> ApiResult {
     if let Some(saved) = saved {
         if !saved.refresh.is_empty() {
-            if let Err(reason) = revoke_refresh(issuer, &saved.refresh).await {
+            if let Err(reason) = revoke_refresh(issuer, &saved).await {
                 // Never log request/response bodies, tokens or credential-store values.
                 crate::logging::shell_log!(
                     "Account token revocation failed ({reason}); completing local sign-out"
@@ -621,16 +661,7 @@ pub async fn community_account_sign_out() -> Result<Value, Value> {
                 None
             }
         };
-        sign_out_saved(&issuer, saved, &mut cached, || {
-            match entry(&issuer)?.delete_credential() {
-                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-                Err(_) => Err(ApiError::new(
-                    "credential_store_unavailable",
-                    "Could not remove the saved sign-in.",
-                )),
-            }
-        })
-        .await
+        sign_out_saved(&issuer, saved, &mut cached, || forget_all(&issuer)).await
     }
     .await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_sign_out", error))
@@ -679,6 +710,7 @@ mod sign_out_tests {
             issuer: issuer.into(),
             refresh: "fixture+refresh&token=1".into(),
             profile: json!({"id":"fixture"}),
+            client_id: String::new(),
         }
     }
     fn session() -> Option<Session> {
@@ -750,6 +782,38 @@ mod sign_out_tests {
         assert!(removed.load(Ordering::Acquire));
         assert!(cached.is_none());
         assert_eq!(result["signedIn"], false);
+        server.abort();
+    }
+
+    #[test]
+    fn new_sign_ins_use_the_product_client() {
+        assert_eq!(
+            client_id(&format!("{ACCOUNT_URL}/api/auth")),
+            "tm-rvc-fabric"
+        );
+        let mut legacy = saved(ACCOUNT_URL);
+        assert_eq!(legacy.client(), "tm-desktop-v1");
+        legacy.client_id = PRODUCT_CLIENT_ID.into();
+        assert_eq!(legacy.client(), "tm-rvc-fabric");
+        let stored: Saved =
+            serde_json::from_value(json!({"issuer":"x","refresh":"r","profile":{}})).unwrap();
+        assert_eq!(stored.client(), "tm-desktop-v1");
+    }
+
+    #[tokio::test]
+    async fn sign_out_revokes_with_the_client_that_issued_the_token() {
+        let removed = Arc::new(AtomicBool::new(false));
+        let (issuer, mut received, server) = server(reqwest::StatusCode::OK, removed.clone()).await;
+        let mut current = saved(&issuer);
+        current.client_id = PRODUCT_CLIENT_ID.into();
+        sign_out_saved(&issuer, Some(current), &mut session(), || Ok(()))
+            .await
+            .unwrap();
+        let fields = received.try_recv().unwrap();
+        assert_eq!(
+            fields.get("client_id").map(String::as_str),
+            Some("tm-rvc-fabric")
+        );
         server.abort();
     }
 

@@ -74,6 +74,7 @@ function mb(n: number) {
 function inferGroup(key: string): string {
   if (key.startsWith("pretrained")) return "train";
   if (key.startsWith("pymss") || key.startsWith("uvr")) return "separate";
+  if (key.startsWith("voice-isolation")) return "realtime";
   return "other";
 }
 
@@ -242,7 +243,9 @@ export function ExtrasPanel({
       ? t("s.122abe360d")
       : category === "train"
         ? t("s.2b9ddc0b69")
-        : t("s.7e9782377b");
+        : category === "realtime"
+          ? t("extras.realtimeEmpty")
+          : t("s.7e9782377b");
 
   const coreMissing = engineReady === false;
   const anyBusy = downloading.length > 0 || !!removeKey || coreBusy;

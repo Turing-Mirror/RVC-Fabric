@@ -268,6 +268,7 @@
     "start": "Iniciar cambio de voz",
     "stop": "Detener cambio de voz",
     "engineReady": "Motor listo",
+    "engineCoreMissing": "Recursos del motor sin descargar",
     "engineIdle": "En espera",
     "converting": "Convirtiendo",
     "switching": "Cambiando",
@@ -1045,7 +1046,6 @@
     "6fe5607f45": "No se pudo iniciar el servicio de síntesis de voz del sistema: {e}.",
     "70b208202c": "Elegir",
     "70f6a74f68": "El archivo contiene una ruta vacía",
-    "71031cc3ad": "Versiones y descargas de CNB",
     "71265fc4cb": "Recientes",
     "713173a2d7": "El archivo de modelo dentro del paquete de voz es demasiado pequeño y puede estar dañado.",
     "713782084c": "Índice de búsqueda (.index)",
@@ -1383,7 +1383,6 @@
     "f4df9977ea": "Descargar e instalar",
     "f5b3cef9e1": "Activa la compresión dinámica cuando el audio supera este nivel en decibelios; cuanto menor sea el umbral, mayor será la compresión.",
     "f6453bbaae": "No lo uses para suplantar a nadie, defraudar, difundir rumores o cualquier uso que vulnere los derechos de otros;\n",
-    "f6bccbff47": "Modelo de separación de voz",
     "f7271a7905": "La conversión de voz finalizó sin generar un archivo de salida. Exporte un paquete de diagnóstico para ver los registros.",
     "f75c86ad46": "Recordar la elección (se cambia en Ajustes → General)",
     "f7acefd2d4": "Ver",
@@ -2542,7 +2541,8 @@
     },
     "downloadSize": "Tamaño de descarga: {size}",
     "catRealtime": "Tiempo real",
-    "realtimeBlurb": "Modelos para funciones opcionales de cambio de voz en tiempo real. Descárguelos según los necesite."
+    "realtimeBlurb": "Modelos para funciones opcionales de cambio de voz en tiempo real. Descárguelos según los necesite.",
+    "realtimeEmpty": "No hay modelos de procesamiento en tiempo real disponibles por ahora."
   },
   "onboarding": {
     "languageTitle": "Elegir idioma",

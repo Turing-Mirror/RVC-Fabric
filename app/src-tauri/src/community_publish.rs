@@ -141,8 +141,11 @@ fn json_body(request: RequestBuilder, body: &Value) -> RequestBuilder {
         .body(body.to_string())
 }
 
+/// The Community accepts covers up to this size; the crop dialog encodes below it.
+const MAX_UPLOAD_COVER_BYTES: usize = 1024 * 1024;
+
 fn cover_body(request: RequestBuilder, bytes: &[u8]) -> ApiResult<RequestBuilder> {
-    if bytes.len() > 2 * 1024 * 1024 || !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+    if bytes.len() > MAX_UPLOAD_COVER_BYTES || !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
         return Err(ApiError::new("invalid_cover", "Choose a JPEG cover."));
     }
     let boundary = format!("Fabric{:x}", Sha256::digest(bytes));

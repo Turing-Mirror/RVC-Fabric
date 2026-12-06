@@ -1526,6 +1526,10 @@ fn engine_status(
     let result: Result<_, String> = (|| {
         let root = root_clone(&state)?;
         let mut status = worker::status_for_ui(&root);
+        if let Some(object) = status.as_object_mut() {
+            let ready = crate::engine_assets::engine_core_ready(&root);
+            object.insert("engine_core_ready".into(), json!(ready));
+        }
         if audio_voice::microphone_failed() {
             if let Some(object) = status.as_object_mut() {
                 object.insert("mic_bridge_error".into(), json!(true));

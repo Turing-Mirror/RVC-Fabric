@@ -36,6 +36,12 @@ def _load_build_catalog():
 
 
 bc = _load_build_catalog()
+COVERS = {
+    "kiki": "https://api.turingmirror.com/v1/community/assets/kiki/cover?v=1",
+    "tomori": "https://api.turingmirror.com/v1/community/assets/tomori/cover?v=1",
+}
+# 测试不触网：社区封面用固定映射代替。
+bc.community_covers = lambda rep: dict(COVERS)
 
 
 def _sha(data: bytes) -> str:
@@ -55,21 +61,31 @@ def _y(path: Path, data: dict) -> None:
     )
 
 
+MIRROR = "https://modelscope.cn/models/test/resolve/r"
+
+
 def make_fixture(tmp: Path) -> "bc.Paths":
     """迷你 CNB 仓：制品 + catalog-src；返回 Paths（bundled 也指向 tmp）。"""
     cnb = tmp / "cnb"
     paths = bc.Paths(cnb=cnb, bundled=tmp / "online_catalog.json")
 
-    _w(cnb / "voices" / "kiki" / "kiki-v2.zip", b"KIKI" * 600)
-    _w(cnb / "voices" / "tomori" / "tomori-v1.zip", b"TOMORI" * 700)
+    mirrors = {}
+    for rel, data in (
+        ("voices/kiki/kiki-v2.zip", b"KIKI" * 600),
+        ("voices/tomori/tomori-v1.zip", b"TOMORI" * 700),
+        ("assets/core/engine-core-1.zip", b"CORE" * 900),
+        ("vbcable/vbcable-setup.zip", b"VB" * 500),
+        ("setup/RVC_Fabric_Setup.exe", b"MZSETUP" * 300),
+        ("runtime/nvidia/runtime-nvidia-1.tar", b"NV" * 1000),
+        ("runtime/amd/runtime-amd-1.tar", b"AMD" * 1000),
+        ("runtime/nvidia50/runtime-nvidia50-1.tar", b"NV50" * 1000),
+    ):
+        mirrors[_w(cnb / rel, data)] = f"{MIRROR}/{rel}"
+    mirrors["a" * 64] = f"{MIRROR}/extras/a.ckpt"
     _w(cnb / "ch-banner" / "kiki.jpg", b"\xff\xd8JPG" * 40)
     _w(cnb / "ch-banner" / "tomori.jpg", b"\xff\xd8JPG" * 41)
-    _w(cnb / "assets" / "core" / "engine-core-1.zip", b"CORE" * 900)
-    _w(cnb / "vbcable" / "vbcable-setup.zip", b"VB" * 500)
-    _w(cnb / "setup" / "RVC_Fabric_Setup.exe", b"MZSETUP" * 300)
-    _w(cnb / "runtime" / "nvidia" / "runtime-nvidia-1.tar", b"NV" * 1000)
-    _w(cnb / "runtime" / "amd" / "runtime-amd-1.tar", b"AMD" * 1000)
-    _w(cnb / "runtime" / "nvidia50" / "runtime-nvidia50-1.tar", b"NV50" * 1000)
+    (cnb / "catalog").mkdir(parents=True, exist_ok=True)
+    (cnb / "catalog" / "modelscope.json").write_text(json.dumps({"files": mirrors}), encoding="utf-8")
 
     src = paths.src
     _y(src / "meta.yaml", {"product": "RVC Fabric", "note": "n", "runtime_release_tag": "RVC-runtime"})
@@ -130,6 +146,14 @@ def make_fixture(tmp: Path) -> "bc.Paths":
     return paths
 
 
+def add_mirror(paths: "bc.Paths", sha: str) -> str:
+    path = paths.cnb / "catalog" / "modelscope.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["files"][sha] = f"{MIRROR}/pinned/{sha[:8]}"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return data["files"][sha]
+
+
 class ModelScopeRuntimeTests(unittest.TestCase):
     def test_default_release_directory_matches_the_current_checkout_name(self):
         with tempfile.TemporaryDirectory() as td:
@@ -143,39 +167,32 @@ class ModelScopeRuntimeTests(unittest.TestCase):
                 (current / ".git").rmdir()
                 self.assertEqual(bc.default_cnb_dir(), legacy)
 
-    def test_mapping_puts_mirrors_first_and_preserves_checksums(self):
+    def test_every_file_downloads_from_modelscope(self):
         with tempfile.TemporaryDirectory() as td:
             paths = make_fixture(Path(td))
             rep = bc.Report()
             src = bc.load_sources(paths, rep)
-            before = bc.compile_catalog(src, paths, rep)
-            mirrors = {}
-            for section in ("engine_core", "vbcable"):
-                sha = before["index"][section]["sha256"]
-                mirrors[sha] = f"https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/{sha}"
-            for variant in ("nvidia", "amd"):
-                sha = before["index"]["runtimes"][variant]["parts"][0]["sha256"]
-                mirrors[sha] = f"https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/{variant}"
-            path = paths.cnb / "catalog" / "modelscope.json"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"repo": "Kara251/kara-rvc-model", "files": mirrors}), encoding="utf-8")
-            after = bc.compile_catalog(src, paths, rep)
+            out = bc.compile_catalog(src, paths, rep)
             self.assertEqual(rep.errors, [])
-            for output in ("index", "snippet", "bundled"):
-                for variant in ("nvidia", "amd"):
-                    old = before[output]["runtimes"][variant]["parts"][0]
-                    new = after[output]["runtimes"][variant]["parts"][0]
-                    self.assertEqual(new["urls"], [mirrors[old["sha256"]], *old["urls"]])
-                    self.assertEqual(new["sha256"], old["sha256"])
-                    self.assertEqual(new["size_bytes"], old["size_bytes"])
-                self.assertEqual(after[output]["runtimes"]["nvidia50"], before[output]["runtimes"]["nvidia50"])
-            for section in ("engine_core", "vbcable"):
-                old, new = before["index"][section], after["index"][section]
-                self.assertEqual(new["urls"], [mirrors[old["sha256"]], *old["urls"]])
-                self.assertEqual(new["sha256"], old["sha256"])
-            # Files without a mirror keep their URLs.
-            for section in ("app", "voices", "extras"):
-                self.assertEqual(after["index"][section], before["index"][section])
+            index = out["index"]
+            self.assertEqual(index["engine_core"]["urls"], [f"{MIRROR}/assets/core/engine-core-1.zip"])
+            self.assertEqual(index["vbcable"]["urls"], [f"{MIRROR}/vbcable/vbcable-setup.zip"])
+            for variant in ("nvidia", "amd", "nvidia50"):
+                part = index["runtimes"][variant]["parts"][0]
+                self.assertEqual(part["urls"], [f"{MIRROR}/runtime/{variant}/runtime-{variant}-1.tar"])
+            self.assertNotIn("cnb.cool", json.dumps({k: index[k] for k in ("engine_core", "vbcable", "runtimes", "extras")}))
+
+    def test_a_file_without_a_modelscope_copy_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            paths = make_fixture(Path(td))
+            path = paths.cnb / "catalog" / "modelscope.json"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            core = _sha(b"CORE" * 900)
+            del data["files"][core]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            rep = bc.Report()
+            bc.compile_catalog(bc.load_sources(paths, rep), paths, rep)
+            self.assertTrue(any("engine-core" in e and "modelscope" in e for e in rep.errors), rep.errors)
 
     def test_extras_put_mirrors_first(self):
         mirror = "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/commit/a.pth"
@@ -187,10 +204,14 @@ class ModelScopeRuntimeTests(unittest.TestCase):
                 {"name": "b.pth", "sha256": "b" * 64, "size_bytes": 1},
             ],
         }], rep, {"a" * 64: mirror})
-        self.assertEqual(rep.errors, [])
-        a, b = out["pretrained"]["files"]
-        self.assertEqual(a["urls"], [mirror, bc.cnb_release_url("pretrained", "a.pth")])
-        self.assertEqual(b["urls"], [bc.cnb_release_url("pretrained", "b.pth")])
+        self.assertNotIn("pretrained", out)
+        self.assertEqual(len(rep.errors), 1)
+        self.assertIn("b.pth", rep.errors[0])
+        out = bc._compile_extras([{
+            "key": "pretrained", "dest": "assets/pretrained", "release_tag": "pretrained",
+            "files": [{"name": "a.pth", "sha256": "a" * 64, "size_bytes": 1}],
+        }], bc.Report(), {"a" * 64: mirror})
+        self.assertEqual(out["pretrained"]["files"][0]["urls"], [mirror])
 
     def test_every_part_is_mapped_without_duplicate_urls(self):
         with tempfile.TemporaryDirectory() as td:
@@ -242,13 +263,9 @@ class BuildOutputsTests(unittest.TestCase):
             voices = {v["id"]: v for v in index["voices"]}
             self.assertEqual(voices["kiki"]["sha256"], want)
             self.assertEqual(voices["kiki"]["size_bytes"], kiki_zip.stat().st_size)
-            self.assertEqual(voices["kiki"]["pack_url"], f"{bc.LFS}/{want}")
-            # 封面走 Release 附件而不是 git raw：CNB 的 git-raw 不给 Content-Type
-            # 却给 nosniff，浏览器直接不渲染 <img>。
-            self.assertEqual(
-                voices["kiki"]["cover_url"],
-                f"{bc.CNB_REPO_URL}/-/releases/download/{bc.COVER_TAG}/kiki.jpg",
-            )
+            self.assertEqual(voices["kiki"]["pack_url"], f"{MIRROR}/voices/kiki/kiki-v2.zip")
+            # 官方音色的封面取社区里对应条目的封面。
+            self.assertEqual(voices["kiki"]["cover_url"], COVERS["kiki"])
             # series 透传三份产物
             self.assertEqual(voices["kiki"]["series"], "RVC原版")
             self.assertEqual(
@@ -258,15 +275,12 @@ class BuildOutputsTests(unittest.TestCase):
             # 边车已生成
             self.assertTrue((paths.cnb / "voices" / "kiki" / "kiki-v2.zip.sha256").is_file())
 
-            # release 通道 URL 含 release_tag；lfs 通道 URL 是 LFS 形态
-            nv = index["runtimes"]["nvidia"]["parts"][0]
-            self.assertIn("/-/releases/download/RVC-runtime/", nv["urls"][0])
+            # 运行环境从 ModelScope 下载
             amd = index["runtimes"]["amd"]["parts"][0]
-            self.assertIn("/-/lfs/", amd["urls"][0])
-            self.assertIn("runtime/amd/", amd["sha256_urls"][0])
+            self.assertEqual(amd["urls"], [f"{MIRROR}/runtime/amd/runtime-amd-1.tar"])
 
-            # gui：url 由锁定 sha256 推导
-            self.assertEqual(index["app"]["gui"]["url"], f"{bc.LFS}/{'a' * 64}")
+            # gui：没有写地址就没有增量包地址
+            self.assertEqual(index["app"]["gui"]["url"], "")
 
             # 无 changelog.yaml 时仍写出空 changelog.json
             cl = json.loads(paths.changelog_out.read_text(encoding="utf-8"))
@@ -421,6 +435,7 @@ class PinnedValueTests(unittest.TestCase):
                  "file": "voices/kiki/kiki-v2.zip", "cover": "ch-banner/kiki.jpg",
                  "sha256": pinned, "size_bytes": 999},
             )
+            add_mirror(paths, pinned)
             outputs, rep = bc._compile_all(paths)
             self.assertIsNotNone(outputs)
             voices = {v["id"]: v for v in outputs["index"]["voices"]}
@@ -437,6 +452,7 @@ class PinnedValueTests(unittest.TestCase):
                  "file": "voices/gone/gone-v1.zip", "cover": "ch-banner/kiki.jpg",
                  "sha256": "c" * 64, "size_bytes": 1},
             )
+            add_mirror(paths, "c" * 64)
             outputs, rep = bc._compile_all(paths)
             self.assertIsNotNone(outputs)
             self.assertFalse(rep.errors)
@@ -448,22 +464,6 @@ class CheckFailureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             paths = make_fixture(Path(td))
             _y(paths.src / "voices" / "bad.yaml", {"id": "bad", "date": "260724"})
-            self.assertEqual(bc.cmd_check(paths), 1)
-
-    def test_channel_url_mismatch_fails(self):
-        with tempfile.TemporaryDirectory() as td:
-            paths = make_fixture(Path(td))
-            _y(
-                paths.src / "runtimes" / "amd.yaml",
-                {
-                    "variant": "amd", "label": "AMD", "version": "1",
-                    "released": "260721", "channel": "lfs",
-                    "parts": [{
-                        "file": "runtime/amd/runtime-amd-1.tar",
-                        "urls": ["https://cnb.cool/x/-/releases/download/T/runtime-amd-1.tar"],
-                    }],
-                },
-            )
             self.assertEqual(bc.cmd_check(paths), 1)
 
     def test_installer_entries_use_versioned_cloudflare_urls(self):
@@ -597,10 +597,7 @@ class ExtrasTests(unittest.TestCase):
             e = index["extras"]["pymss_vocals"]
             self.assertEqual(e["dest"], "assets/pymss")
             self.assertEqual(e["size_bytes"], 639254584)
-            self.assertEqual(
-                e["files"][0]["urls"],
-                [f"{bc.CNB_REPO_URL}/-/releases/download/pymss/a.ckpt"],
-            )
+            self.assertEqual(e["files"][0]["urls"], [f"{MIRROR}/extras/a.ckpt"])
 
     def test_a_dest_outside_the_install_fails(self):
         # 清单是客户端从网上拉的。放行绝对路径或 .. 等于交出任意写文件的能力。
@@ -624,17 +621,6 @@ class ExtrasTests(unittest.TestCase):
             entry = dict(self.GOOD)
             entry.pop("release_tag")
             self.assertEqual(self._check_with(Path(td), entry), 1)
-
-    def test_lfs_channel_addresses_by_hash(self):
-        with tempfile.TemporaryDirectory() as td:
-            paths = make_fixture(Path(td))
-            entry = dict(self.GOOD, channel="lfs")
-            entry.pop("release_tag")
-            _y(paths.src / "extras" / "pymss_vocals.yaml", entry)
-            self.assertEqual(bc.cmd_build(paths), 0)
-            index = json.loads(paths.index_out.read_text(encoding="utf-8"))
-            url = index["extras"]["pymss_vocals"]["files"][0]["urls"][0]
-            self.assertIn("/-/lfs/", url)
 
     def test_no_extras_dir_is_fine(self):
         # 老仓没有这个目录，不能因此判失败。

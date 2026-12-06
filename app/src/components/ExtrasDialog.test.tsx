@@ -42,3 +42,25 @@ it("opens the real-time category when the catalog has real-time models", async (
     expect(host.textContent).toContain("仅本人声音");
   } finally { await act(async () => root.unmount()); }
 });
+it("places an ungrouped voice isolation model under real-time", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  bridge.invoke.mockResolvedValue({ available: true, items: [
+    { key: "voice-isolation", label: "Isolation model", size_bytes: 1048576, files: ["nearfield_v5.onnx"], installed: false },
+  ] });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(NoticeProvider, null, createElement(ExtrasPanel, { filter: "realtime" }))));
+    expect(host.textContent).toContain("仅本人声音");
+  } finally { await act(async () => root.unmount()); }
+});
+it("explains an empty real-time category", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  bridge.invoke.mockResolvedValue({ available: true, items: [] });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(NoticeProvider, null, createElement(ExtrasPanel, { filter: "realtime" }))));
+    expect(host.textContent).toContain("暂时没有可下载的实时处理模型。");
+  } finally { await act(async () => root.unmount()); }
+});

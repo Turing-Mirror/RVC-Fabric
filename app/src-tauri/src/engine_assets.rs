@@ -10,8 +10,8 @@
 //! * **VB-Cable** — the virtual cable. Without it nothing the user says reaches
 //!   the game, which is the whole point of the product.
 //!
-//! File URLs come from the catalog by SHA-256. Built-in CNB addresses remain
-//! fallbacks; every archive is verified against its expected content hash.
+//! File URLs come from the catalog by SHA-256, with the bundled catalog as the
+//! offline copy; every archive is verified against its expected content hash.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -21,8 +21,6 @@ use serde_json::{json, Value};
 
 use crate::extra_assets::{check_cancel, DownloadGuard};
 use crate::{download, extract, paths};
-
-pub(crate) const CNB_REPO: &str = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases";
 
 /// 同一时刻只允许一个引擎资源包在下载。
 ///
@@ -246,50 +244,23 @@ fn has_driver_files(dir: &Path) -> bool {
 // Shared download + extract
 // ---------------------------------------------------------------------------
 
-/// engine-core / VB-Cable 的旧 CNB 备用地址。
-///
-/// 以前只有官方仓库一条 —— CNB 一挂，谁都装不上，而这是首次运行的必经之路。
-/// 现在基址列表从清单来（`mirrors::lfs_bases`），官方仓库永远排第一，要加备份
-/// 源改一行 JSON 就行，不用发新版本。
-///
-/// **这条路只对老制品有效。** 实测 engine-core 和 vbcable 按 sha 能取到
-/// （206），而 setup 和新传的 vcredist 都是 404 —— 前两个是仓库当年还在用
-/// git-lfs 时留下的对象，后来 LFS 清掉了，但对象永远留在历史里。之后用
-/// Release 附件传上去的东西，**不会**进这个命名空间。
-///
-/// 所以每个包都必须另外挂一条按标签直连的地址（`release_urls`）。只写这一条
-/// 的话，新加的包会在用户机器上报「下载失败」，而我们本地什么都测不出来。
-fn lfs_urls(root: &Path, sha: &str) -> Vec<String> {
-    crate::mirrors::lfs_bases(root)
-        .into_iter()
-        .map(|base| format!("{base}/-/lfs/{sha}"))
-        .collect()
+/// 按 sha256 在线上清单里找下载地址；线上清单拿不到时用安装目录里的内置清单。
+fn catalog_urls_for_pack(root: &Path, sha: &str) -> Vec<String> {
+    let remote = crate::catalog::fetch_remote_catalog_cached(12).ok();
+    let urls = crate::catalog::file_download_urls(remote.as_ref(), sha, Vec::new());
+    if !urls.is_empty() {
+        return urls;
+    }
+    let bundled = std::fs::read(root.join("configs").join("online_catalog.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    crate::catalog::file_download_urls(bundled.as_ref(), sha, Vec::new())
 }
 
-/// 按 Release 标签直连的下载地址，作为 `/-/lfs/<sha>` 的备用源。
-///
-/// 按 sha 寻址那条路要等 CNB 侧建索引，刚传上去的制品会 404 一段时间（实测
-/// 新传的包直连 206、按 sha 404）。只挂一条源等于把「能不能装」押在一个我们
-/// 控制不了的后台任务上。
-///
-/// 两条路指向同一个文件，而下载完照样按 sha 校验，多一条源不会放松任何检查。
-pub fn release_urls(root: &Path, tag: &str, file: &str) -> Vec<String> {
-    crate::mirrors::lfs_bases(root)
-        .into_iter()
-        .map(|base| format!("{base}/-/releases/download/{tag}/{file}"))
-        .collect()
-}
-
-fn catalog_urls_for_pack(sha: &str, fallback: Vec<String>) -> Vec<String> {
-    let data = crate::catalog::fetch_remote_catalog_cached(12).ok();
-    crate::catalog::file_download_urls(data.as_ref(), sha, fallback)
-}
-
-/// Prefer catalog file URLs, then retain SHA-addressed and caller-supplied fallbacks.
+/// Download a pack listed in the catalog, then extract it.
 pub fn fetch_pack_with_fallback(
     cache_name: &str,
     sha: &str,
-    extra: Vec<String>,
     dest_root: &Path,
     root: &Path,
     cancel: Arc<AtomicBool>,
@@ -300,9 +271,7 @@ pub fn fetch_pack_with_fallback(
     let archive = cache.join(cache_name);
     let cached_ok = archive.is_file() && download::verify_sha256(&archive, sha).is_ok();
     if !cached_ok {
-        let mut urls = lfs_urls(root, sha);
-        urls.extend(extra);
-        let urls = catalog_urls_for_pack(sha, urls);
+        let urls = catalog_urls_for_pack(root, sha);
         download::download_request(
             download::DownloadRequest {
                 urls,
@@ -321,17 +290,6 @@ pub fn fetch_pack_with_fallback(
     extract::extract_zip(&archive, dest_root).map_err(|e| crate::i18n::te("s.0707e8af4e", &(e)))?;
     let _ = std::fs::remove_file(&archive);
     Ok(())
-}
-
-/// 制品的 Release 标签。按 sha 寻址那条路只对**老制品**有效（见 `lfs_urls`
-/// 上面那段），所以每个包都要能按标签直连兜底。
-fn release_ref(cache_name: &str) -> Option<(&'static str, &'static str)> {
-    match cache_name {
-        ENGINE_CORE_NAME => Some(("engine-core", ENGINE_CORE_NAME)),
-        VBCABLE_NAME => Some(("vbcable", VBCABLE_NAME)),
-        AUDIO_TOOLS_NAME => Some(("audio-tools", AUDIO_TOOLS_NAME)),
-        _ => None,
-    }
 }
 
 fn fetch_and_extract(
@@ -353,15 +311,7 @@ fn fetch_and_extract(
     if !cached_ok {
         // Passing progress through is what keeps the first-run gate honest:
         // without it the bar sits still while the NIC is busy for minutes.
-        let mut urls = if cache_name == AUDIO_TOOLS_NAME {
-            Vec::new()
-        } else {
-            lfs_urls(root, sha)
-        };
-        if let Some((tag, file)) = release_ref(cache_name) {
-            urls.extend(release_urls(root, tag, file));
-        }
-        let urls = catalog_urls_for_pack(sha, urls);
+        let urls = catalog_urls_for_pack(root, sha);
         download::download_request(
             download::DownloadRequest {
                 urls,
@@ -884,15 +834,23 @@ mod tests {
     }
 
     #[test]
-    fn lfs_url_is_sha_addressed() {
-        let root = crate::testutil::scratch("lfs-url");
+    fn pack_urls_fall_back_to_the_bundled_catalog() {
+        let root = crate::testutil::scratch("pack-urls");
         let _ = std::fs::remove_dir_all(&root);
-        let u = lfs_urls(&root, ENGINE_CORE_SHA);
-        // 没有清单时就只有官方仓库那一条
-        assert_eq!(u.len(), 1);
-        assert!(u[0].starts_with(CNB_REPO));
-        assert!(u[0].ends_with(ENGINE_CORE_SHA));
-        assert!(u[0].contains("/-/lfs/"));
+        std::fs::create_dir_all(root.join("configs")).unwrap();
+        let sha = "f".repeat(64);
+        std::fs::write(
+            root.join("configs").join("online_catalog.json"),
+            json!({"vcredist": {"sha256": sha, "urls": ["https://example.com/vcredist.zip"]}})
+                .to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            catalog_urls_for_pack(&root, &sha),
+            vec!["https://example.com/vcredist.zip"]
+        );
+        assert!(catalog_urls_for_pack(&root, &"e".repeat(64)).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -908,61 +866,14 @@ mod tests {
     }
 
     #[test]
-    fn a_release_tag_url_is_built_for_every_mirror() {
-        // 按 sha 寻址要等 CNB 建索引，新传的包会 404 一阵子。备用源必须跟着
-        // 镜像一起铺开，只有官方仓一条的话 CNB 一挂就全断。
-        let root = crate::testutil::scratch("rel-url");
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("configs")).unwrap();
-        std::fs::write(
-            root.join("configs").join("online_catalog.json"),
-            r#"{"download_mirrors":{"lfs":["https://backup.example.cn/Turing-Mirror/Rel"]}}"#,
-        )
-        .unwrap();
-        let u = release_urls(&root, "vcredist", "vcredist-x64.zip");
-        assert_eq!(u.len(), 2, "{u:?}");
-        assert!(u[0].starts_with(CNB_REPO), "官方仓库必须还是第一个");
-        assert!(
-            u[0].ends_with("/-/releases/download/vcredist/vcredist-x64.zip"),
-            "{}",
-            u[0]
-        );
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn lfs_urls_pick_up_catalog_mirrors() {
-        // engine-core 是首次运行的必经之路，以前只有一个源，CNB 一挂谁都装不上。
-        let root = crate::testutil::scratch("lfs-mirror");
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("configs")).unwrap();
-        std::fs::write(
-            root.join("configs").join("online_catalog.json"),
-            r#"{"download_mirrors":{"lfs":["https://backup.example.cn/Turing-Mirror/Rel"]}}"#,
-        )
-        .unwrap();
-        let u = lfs_urls(&root, ENGINE_CORE_SHA);
-        assert_eq!(u.len(), 2, "{u:?}");
-        assert!(u[0].starts_with(CNB_REPO), "官方仓库必须还是第一个");
-        assert!(u[1].starts_with("https://backup.example.cn/"));
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
     #[ignore = "Read-only live catalog check; ModelScope publication is controlled separately"]
     fn live_dependency_catalog_urls() {
         let data = crate::catalog::fetch_remote_catalog_cached(20).expect("Read live index.json");
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut failures = Vec::new();
         println!("CATALOG_CHECK_AT {}", chrono::Utc::now().to_rfc3339());
-        for (key, name, sha) in [
-            ("engine_core", ENGINE_CORE_NAME, ENGINE_CORE_SHA),
-            ("vbcable", VBCABLE_NAME, VBCABLE_SHA),
-        ] {
-            let (tag, file) = release_ref(name).unwrap();
-            let mut fallback = lfs_urls(&root, sha);
-            fallback.extend(release_urls(&root, tag, file));
-            let urls = catalog_urls_for_pack(sha, fallback);
+        for (key, sha) in [("engine_core", ENGINE_CORE_SHA), ("vbcable", VBCABLE_SHA)] {
+            let urls = catalog_urls_for_pack(&root, sha);
             let raw_first = data[key]["urls"][0].as_str().unwrap_or_default();
             let first = urls.first().map(String::as_str).unwrap_or_default();
             let pass = first == raw_first.trim()

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Btn, Select, TextInput } from "trm-ui";
+import { Btn, Select, TextInput, languageName } from "trm-ui";
 import { useI18n } from "../i18n";
 import { categoryTerm, NAME_LOCALES, type NameEntry } from "../lib/communityPublication";
 export { namesFromMetadata, namesToMetadata, type NameEntry } from "../lib/communityPublication";
@@ -7,7 +7,6 @@ export { namesFromMetadata, namesToMetadata, type NameEntry } from "../lib/commu
 const MAX_PER_LOCALE = 9;
 
 
-const languageName = (id: string, display: string) => new Intl.DisplayNames([display], { type: "language" }).of(id) || id;
 
 /**
  * A list of names. Different translations of one name coexist (阿罗娜, 阿洛娜, 彩奈).

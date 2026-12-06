@@ -268,6 +268,7 @@
     "start": "Start",
     "stop": "Stop",
     "engineReady": "Engine ready",
+    "engineCoreMissing": "Engine resources not downloaded",
     "engineIdle": "Standby",
     "converting": "Converting",
     "switching": "Switching",
@@ -1045,7 +1046,6 @@
     "6fe5607f45": "Unable to start system speech synthesis service: {e}.",
     "70b208202c": "Select",
     "70f6a74f68": "Archive contains an empty path",
-    "71031cc3ad": "CNB releases and downloads",
     "71265fc4cb": "Recent",
     "713173a2d7": "The model file inside the voice package is too small and may be corrupted.",
     "713782084c": "Retrieval index (.index)",
@@ -1383,7 +1383,6 @@
     "f4df9977ea": "Download & install",
     "f5b3cef9e1": "Triggers dynamic compression when audio exceeds this decibel level. Lower thresholds apply more compression.",
     "f6453bbaae": "Don't use it to impersonate others, defraud, spread rumors, or otherwise infringe on anyone's rights;\n",
-    "f6bccbff47": "Vocal separation model",
     "f7271a7905": "Voice conversion finished without producing an output file. Export a diagnostic package to inspect logs.",
     "f75c86ad46": "Remember choice (change it under Settings → General)",
     "f7acefd2d4": "View",
@@ -2542,7 +2541,8 @@
     },
     "downloadSize": "Download size: {size}",
     "catRealtime": "Real-time",
-    "realtimeBlurb": "Models for optional real-time voice changing features. Download them as needed."
+    "realtimeBlurb": "Models for optional real-time voice changing features. Download them as needed.",
+    "realtimeEmpty": "No real-time processing models available right now."
   },
   "onboarding": {
     "languageTitle": "Choose language",

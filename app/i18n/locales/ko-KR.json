@@ -3033,7 +3033,8 @@
       "rate_limited": "요청 제한됨"
     },
     "revokeBadgeText": "취소하면 계정 {id}에 인증 표시가 더 이상 나타나지 않습니다.",
-    "removeAvatarText": "삭제하면 계정 {id}의 아바타가 더 이상 표시되지 않습니다.",
-    "cleanupText": "정리하면 배치 {id}의 테스트 데이터가 삭제되며 되돌릴 수 없습니다."
+    "removeAvatarText": "삭제하면 계정 {id}의 프로필 사진이 더 이상 표시되지 않습니다.",
+    "cleanupText": "정리하면 배치 {id}의 테스트 데이터가 삭제되며 되돌릴 수 없습니다.",
+    "batchPartial": "{done}개는 완료되었고 {failed}개는 완료되지 않았습니다. 완료되지 않은 게시물을 하나씩 열어 이유를 확인해 주세요."
   }
 }

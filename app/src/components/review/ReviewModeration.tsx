@@ -8,7 +8,7 @@ import { Btn } from "../ui";
 import { t as translate } from "../../i18n/t";
 import { REPORT_REASONS } from "../CommunityReportDialog";
 import { Pager } from "../Pager";
-import { useCommunityError, useReviewPage } from "./useReviewPage";
+import { useCommunityError, useItemState, useReviewPage } from "./useReviewPage";
 
 type Kind = "reports" | "claims";
 const STATES: Record<Kind, readonly string[]> = { reports: ["open", "resolved", "dismissed"], claims: ["pending", "approved", "claimRejected"] };
@@ -33,10 +33,10 @@ export function ReviewModeration({ kind, onOpenModel }: { kind: Kind; onOpenMode
   const { shown, items } = list;
   const current = items.find((item) => item.id === selected);
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-  const done = () => { setSelected(null); list.refresh(); };
+  const done = (id: string) => { setSelected((value) => (value === id ? null : value)); list.refresh(); };
 
   return <div className="h-[min(720px,calc(100dvh-210px))] min-h-[420px]">
-    <Workbench selected={selected} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
+    <Workbench selected={current ? current.id : null} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
       empty={<Empty icon="check" title={t("review.choose")} />}
       listHead={<>
         <div className="trm-workbench-heading">
@@ -48,25 +48,26 @@ export function ReviewModeration({ kind, onOpenModel }: { kind: Kind; onOpenMode
             options={states.map((id) => ({ id, label: t(`review.state.${id}`) }))} />
         </div>
       </>}
-      pager={(shown?.data.totalPages ?? 1) > 1 ? <Pager className="" page={shown?.page ?? 1} pages={shown?.data.totalPages ?? 1} onChange={list.setPage} /> : undefined}
+      pager={(shown?.data.totalPages ?? 1) > 1 ? <Pager className="" page={shown?.page ?? 1} pages={shown?.data.totalPages ?? 1}
+        onChange={(next) => { setSelected(null); list.setPage(next); }} /> : undefined}
       list={<QueueList scope={shown?.filter ?? state} page={shown?.page ?? 1} order={states} className="trm-workbench-rows" items={items} keyOf={(item) => item.id}
         render={(item) => <WorkbenchItem selected={selected === item.id} onClick={() => setSelected(item.id)}
           title={kind === "reports" ? reasonLabel((item as Report).reason) : (item as Claim).upstreamUrl}
           meta={date(item.createdAt)} preview={"assetTitle" in item ? item.assetTitle : item.assetId} />}
         empty={shown ? <Empty icon="check" title={t("review.empty")} /> : null} />}
       detail={current ? kind === "reports"
-        ? <ReportDetail key={current.id} item={current as Report} onOpenModel={onOpenModel} onDone={done} />
-        : <ClaimDetail key={current.id} item={current as Claim} onOpenModel={onOpenModel} onDone={done} /> : null} />
+        ? <ReportDetail item={current as Report} onOpenModel={onOpenModel} onDone={done} />
+        : <ClaimDetail item={current as Claim} onOpenModel={onOpenModel} onDone={done} /> : null} />
   </div>;
 }
 
-function ReportDetail({ item, onOpenModel, onDone }: { item: Report; onOpenModel: (id: string, title: string) => void; onDone: () => void }) {
+function ReportDetail({ item, onOpenModel, onDone }: { item: Report; onOpenModel: (id: string, title: string) => void; onDone: (id: string) => void }) {
   const { t } = useI18n();
   const { tip } = useNotify();
   const fail = useCommunityError();
-  const [resolution, setResolution] = useState("");
-  const [withdraw, setWithdraw] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [resolution, setResolution] = useItemState(item.id, "");
+  const [withdraw, setWithdraw] = useItemState(item.id, false);
+  const [busy, setBusy] = useItemState(item.id, false);
   const open = item.state === "open";
 
   async function decide(state: "resolved" | "dismissed") {
@@ -74,7 +75,7 @@ function ReportDetail({ item, onOpenModel, onDone }: { item: Report; onOpenModel
     try {
       await admin("POST", ["reports", item.id, "review"], { body: { state, resolution: resolution.trim(), withdrawAsset: state === "resolved" && withdraw } });
       tip(t("review.saved"));
-      onDone();
+      onDone(item.id);
     } catch (error) {
       fail(error);
     } finally {
@@ -100,12 +101,12 @@ function ReportDetail({ item, onOpenModel, onDone }: { item: Report; onOpenModel
   </WorkbenchDetail>;
 }
 
-function ClaimDetail({ item, onOpenModel, onDone }: { item: Claim; onOpenModel: (id: string, title: string) => void; onDone: () => void }) {
+function ClaimDetail({ item, onOpenModel, onDone }: { item: Claim; onOpenModel: (id: string, title: string) => void; onDone: (id: string) => void }) {
   const { t } = useI18n();
   const { tip } = useNotify();
   const fail = useCommunityError();
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useItemState(item.id, "");
+  const [busy, setBusy] = useItemState(item.id, false);
   const pending = item.state === "pending";
 
   async function decide(action: "approve" | "reject") {
@@ -113,7 +114,7 @@ function ClaimDetail({ item, onOpenModel, onDone }: { item: Claim; onOpenModel: 
     try {
       await admin("POST", ["claims", item.id, "review"], { body: { action, reason: reason.trim() } });
       tip(t("review.saved"));
-      onDone();
+      onDone(item.id);
     } catch (error) {
       fail(error);
     } finally {

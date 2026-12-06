@@ -34,8 +34,8 @@ export function useCommunityAccount() {
 
   // The reviewer role and avatar belong to the signed-in account; they reset when it changes.
   // A failed read stays silent and is tried again when the plaza refreshes.
+  useEffect(() => setPermissions(undefined), [signedIn, authorId]);
   useEffect(() => {
-    setPermissions(undefined);
     if (!signedIn) return;
     let active = true;
     void publication<Permissions>({ action: "permissions" })

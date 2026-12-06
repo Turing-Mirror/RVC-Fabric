@@ -3032,8 +3032,9 @@
       "auth_required": "Requiere iniciar sesión",
       "rate_limited": "Solicitudes limitadas"
     },
-    "revokeBadgeText": "Tras revocarla, la cuenta {id} dejará de mostrar la marca de verificación.",
+    "revokeBadgeText": "Tras revocarlo, la cuenta {id} dejará de mostrar el distintivo.",
     "removeAvatarText": "Tras eliminarlo, el avatar de la cuenta {id} dejará de mostrarse.",
-    "cleanupText": "La limpieza elimina los datos de prueba del lote {id}. Esta acción no se puede deshacer."
+    "cleanupText": "La limpieza elimina los datos de prueba del lote {id}. Esta acción no se puede deshacer.",
+    "batchPartial": "{done} completadas y {failed} sin completar. Abre cada publicación pendiente para ver el motivo."
   }
 }

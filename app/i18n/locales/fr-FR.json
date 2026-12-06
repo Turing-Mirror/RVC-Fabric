@@ -3034,6 +3034,7 @@
     },
     "revokeBadgeText": "Après la révocation, le compte {id} n’affiche plus la marque de vérification.",
     "removeAvatarText": "Après la suppression, l’avatar du compte {id} n’est plus affiché.",
-    "cleanupText": "Le nettoyage supprime les données de test du lot {id}. Cette action est irréversible."
+    "cleanupText": "Le nettoyage supprime les données de test du lot {id}. Cette action est irréversible.",
+    "batchPartial": "{done} terminées et {failed} non terminées. Ouvrez chaque publication restante pour en voir la raison."
   }
 }

@@ -6,9 +6,16 @@ import { admin, type Paged } from "../../lib/communityReview";
 /** Community requests that fail show in the app's error notice, never as a short tip. */
 export function useCommunityError() {
   const { report } = useErrorNotice();
-  return useCallback((error: unknown) => {
-    report({ key: "community-review", text: publicationError(error, "list"), feature: "store" });
+  return useCallback((error: unknown, text?: string) => {
+    report({ key: "community-review", text: text ?? publicationError(error, "list"), feature: "store" });
   }, [report]);
+}
+
+/** A draft kept per list item, so switching items in a Workbench neither carries nor drops it. */
+export function useItemState<T>(id: string, initial: T) {
+  const [values, setValues] = useState<Record<string, T>>({});
+  const set = useCallback((value: T) => setValues((all) => ({ ...all, [id]: value })), [id]);
+  return [id in values ? values[id] : initial, set] as const;
 }
 
 /**

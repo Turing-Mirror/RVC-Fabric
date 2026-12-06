@@ -69,9 +69,9 @@ pub fn encode(
     if (gain - 1.0).abs() < f32::EPSILON {
         result.extend_from_slice(pcm);
     } else {
-        for s in pcm.chunks_exact(2) {
+        for s in pcm.as_chunks::<2>().0 {
             result.extend_from_slice(
-                &((i16::from_le_bytes([s[0], s[1]]) as f32 * gain).clamp(-32768.0, 32767.0) as i16)
+                &((i16::from_le_bytes(*s) as f32 * gain).clamp(-32768.0, 32767.0) as i16)
                     .to_le_bytes(),
             );
         }

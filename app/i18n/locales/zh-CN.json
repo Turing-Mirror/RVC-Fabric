@@ -2690,7 +2690,8 @@
       "content": "违规内容",
       "broken": "文件无法使用",
       "other": "其他"
-    }
+    },
+    "claimUrlInvalid": "请填写以 https:// 开头的链接。"
   },
   "publication": {
     "overview": "总览",
@@ -2976,7 +2977,8 @@
       "open": "待处理",
       "resolved": "已处理",
       "dismissed": "已驳回",
-      "approved": "已通过"
+      "approved": "已通过",
+      "claimRejected": "已驳回"
     },
     "operation": {
       "create": "新投稿",
@@ -3004,7 +3006,7 @@
     "failed": "未完成",
     "saved": "已保存。",
     "openAsset": "查看音色",
-    "resolve": "已处理",
+    "resolve": "标记为已处理",
     "dismiss": "驳回",
     "withdrawAsset": "同时下架此音色",
     "approveClaim": "通过",
@@ -3020,8 +3022,18 @@
     "avatarRemoved": "头像已移除。",
     "batchId": "验收批次编号",
     "preview": "查看内容",
-    "inventory": "包含 {assets} 个资源、{submissions} 条投稿、{uploads} 个上传文件。",
+    "inventory": "包含 {assets} 个音色、{submissions} 条投稿、{uploads} 个上传文件、{reports} 条举报和 {claims} 条认领。",
     "cleanup": "清理此批次",
-    "cleaned": "已清理。"
+    "cleaned": "已清理。",
+    "rejectClaim": "驳回",
+    "sourceState": {
+      "source_changed": "来源已变更",
+      "unavailable": "无法下载",
+      "auth_required": "需要登录",
+      "rate_limited": "请求受限"
+    },
+    "revokeBadgeText": "撤销后，账号 {id} 将不再显示认证标记。",
+    "removeAvatarText": "移除后，账号 {id} 的头像将不再显示。",
+    "cleanupText": "清理后，批次 {id} 中的测试数据将被删除，且无法恢复。"
   }
 }

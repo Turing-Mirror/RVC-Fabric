@@ -148,6 +148,7 @@ function PlazaPageImpl(props: PlazaProps) {
       <Pane id="catalog">
         <Catalog
           {...props}
+          onReload={() => { props.onReload?.(); auth.refreshPermissions(); }}
           actions={<CommunityActions auth={auth} onPublish={() => openEditor()} onSubmissions={() => setPage("submissions")}
             onReview={() => setPage("review")}
             onAuthor={() => { if (ownAuthorId) openAuthor(ownAuthorId); }} />}
@@ -189,6 +190,7 @@ function PlazaPageImpl(props: PlazaProps) {
       <Pane id="author">
         {author && <PagePad width="wide">
           <CommunityAuthorModels key={author} author={author} own={author === ownAuthorId} ownName={ownAuthorName}
+            ownAvatar={author === ownAuthorId && auth.permissions ? auth.permissions.avatarUrl ?? null : undefined}
             onBack={() => setPage(authorReturn)}
             onView={(item) => {
               if (authorReturn === "model" && model?.id === item.id) setPage("model");

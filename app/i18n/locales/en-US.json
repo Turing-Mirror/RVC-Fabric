@@ -2684,7 +2684,8 @@
       "content": "Prohibited content",
       "broken": "Files do not work",
       "other": "Other"
-    }
+    },
+    "claimUrlInvalid": "Enter a link that starts with https://."
   },
   "publication": {
     "overview": "Overview",
@@ -2976,7 +2977,8 @@
       "open": "Open",
       "resolved": "Resolved",
       "dismissed": "Dismissed",
-      "approved": "Approved"
+      "approved": "Approved",
+      "claimRejected": "Rejected"
     },
     "operation": {
       "create": "New",
@@ -3020,8 +3022,18 @@
     "avatarRemoved": "Avatar removed.",
     "batchId": "Acceptance batch ID",
     "preview": "Show contents",
-    "inventory": "Contains {assets} assets, {submissions} submissions and {uploads} uploaded files.",
+    "inventory": "Contains {assets} voices, {submissions} submissions, {uploads} uploaded files, {reports} reports and {claims} claims.",
     "cleanup": "Clean up this batch",
-    "cleaned": "Cleaned up."
+    "cleaned": "Cleaned up.",
+    "rejectClaim": "Reject",
+    "sourceState": {
+      "source_changed": "Source changed",
+      "unavailable": "Cannot download",
+      "auth_required": "Sign-in required",
+      "rate_limited": "Rate limited"
+    },
+    "revokeBadgeText": "After revoking, account {id} no longer shows the verification mark.",
+    "removeAvatarText": "After removal, the avatar of account {id} is no longer shown.",
+    "cleanupText": "Cleaning up deletes the test data in batch {id}. This cannot be undone."
   }
 }

@@ -1040,12 +1040,12 @@ function VoiceCard({
       <div className="grid items-start gap-6 sm:grid-cols-[minmax(220px,320px)_minmax(0,1fr)]">
         <div>{cover}</div>
         <div className="min-w-0 space-y-3 pt-1">
-          {author && <div className="flex items-center gap-2">
-            {v.community_author_id && <Avatar name={author} src={authorAvatar} size={24} />}
-            {onAuthor
-              ? <Btn text onClick={onAuthor}>{author}</Btn>
-              : <p className="m-0 text-[15px] font-semibold">{author}</p>}
-          </div>}
+          {author && (() => {
+            const avatar = v.community_author_id ? <Avatar name={author} src={authorAvatar} size={24} /> : null;
+            return onAuthor
+              ? <Btn text onClick={onAuthor}><span className="flex items-center gap-2">{avatar}{author}</span></Btn>
+              : <div className="flex items-center gap-2">{avatar}<p className="m-0 text-[15px] font-semibold">{author}</p></div>;
+          })()}
           {meta && <p className="m-0 break-words text-[13px] text-[var(--help)]">{meta}</p>}
           {otherNames.length ? <p className="m-0 break-words text-[13px] text-[var(--help)]">{t("store.otherNames", { v0: formatLocalizedList(otherNames, loc) })}</p> : null}
           {v.description && <p className="m-0 whitespace-pre-wrap break-words text-[15px]">{v.description}</p>}

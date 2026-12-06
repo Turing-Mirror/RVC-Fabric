@@ -2667,6 +2667,7 @@
     "removeAvatarText": "The first letter of your name will be shown instead.",
     "avatarSaved": "Avatar updated.",
     "avatarRemoved": "Avatar removed.",
+    "avatarRateLimited": "You can change your avatar once every 24 hours.",
     "review": "Review",
     "report": "Report",
     "claim": "Claim authorship",

@@ -2667,6 +2667,7 @@
     "removeAvatarText": "削除すると名前の頭文字が表示されます。",
     "avatarSaved": "アイコンを更新しました。",
     "avatarRemoved": "アイコンを削除しました。",
+    "avatarRateLimited": "アイコンは 24 時間ごとに 1 回まで変更できます。",
     "review": "審査",
     "report": "通報",
     "claim": "作者として申請",

@@ -2667,6 +2667,7 @@
     "removeAvatarText": "L’initiale de votre nom s’affichera à la place.",
     "avatarSaved": "Avatar mis à jour.",
     "avatarRemoved": "Avatar supprimé.",
+    "avatarRateLimited": "Vous pouvez changer d’avatar une fois toutes les 24 heures.",
     "review": "Modération",
     "report": "Signaler",
     "claim": "Revendiquer la paternité",

@@ -12,16 +12,18 @@ export function ReviewSources({ onOpenModel }: { onOpenModel: (id: string, title
   const { t, locale } = useI18n();
   const fail = useCommunityError();
   const [items, setItems] = useState<SourceCheck[]>();
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let current = true;
     void admin<{ items: SourceCheck[] }>("GET", ["source-checks"])
       .then((value) => { if (current) setItems(value.items); })
       .catch((error) => { if (current) fail(error); });
     return () => { current = false; };
-  }, [fail]);
-  if (!items) return null;
-  if (!items.length) return <p className="py-6 text-[13px] text-[var(--help)]">{t("review.empty")}</p>;
-  return <Group>
+  }, [reload, fail]);
+  const refresh = <div className="mb-2 flex justify-end"><Btn text onClick={() => setReload((n) => n + 1)}>{t("s.38108eaa1d")}</Btn></div>;
+  if (!items) return refresh;
+  if (!items.length) return <>{refresh}<p className="py-6 text-[13px] text-[var(--help)]">{t("review.empty")}</p></>;
+  return <>{refresh}<Group>
     <div className="divide-y divide-[var(--hairline)]">
       {items.map((item) => <div key={item.sourceId} className="flex flex-wrap items-center gap-3 py-3 text-[13px]">
         <strong className="min-w-0 flex-1 truncate">{item.title}</strong>
@@ -32,7 +34,7 @@ export function ReviewSources({ onOpenModel }: { onOpenModel: (id: string, title
         <Btn text onClick={() => onOpenModel(item.assetId, item.title)}>{t("review.openAsset")}</Btn>
       </div>)}
     </div>
-  </Group>;
+  </Group></>;
 }
 
 type BadgeKind = Badge["kind"];
@@ -93,6 +95,7 @@ export function ReviewAccounts() {
         }), "review.saved")}>{t("review.grantBadge")}</Btn>
       </div>
     </Group>
+    <div className="flex justify-end"><Btn text onClick={() => setReload((n) => n + 1)}>{t("s.38108eaa1d")}</Btn></div>
     {badges && <Group>
       <div className="divide-y divide-[var(--hairline)]">
         {badges.map((badge) => <div key={badge.userId} className="flex flex-wrap items-center gap-3 py-3 text-[13px]">

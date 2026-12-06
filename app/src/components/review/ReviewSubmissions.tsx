@@ -10,7 +10,7 @@ import { openExternal } from "../../lib/plaza";
 import { useSubmissionCover } from "../../hooks/useSubmissionCover";
 import { Btn } from "../ui";
 import { Pager } from "../Pager";
-import { useCommunityError, useReviewPage } from "./useReviewPage";
+import { useCommunityError, useItemState, useReviewPage } from "./useReviewPage";
 
 const STATES = ["pending", "published", "rejected"] as const;
 type State = (typeof STATES)[number];
@@ -28,16 +28,16 @@ export function ReviewSubmissions({ family }: { family: string }) {
   const { shown, items } = list;
   const current = items.find((item) => item.id === selected);
   const title = (item: ReviewSubmission) => item.asset.metadata?.nameI18n?.[locale] || item.asset.title || t("publication.untitled");
-  const done = () => { setSelected(null); list.refresh(); };
+  const done = (id: string) => { setSelected((value) => (value === id ? null : value)); list.refresh(); };
 
   return <div className="h-[min(720px,calc(100dvh-210px))] min-h-[420px]">
-    <Workbench selected={selected} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
+    <Workbench selected={current ? current.id : null} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
       empty={<Empty icon="check" title={t("review.choose")} />}
       listHead={<>
         <div className="trm-workbench-heading">
           <h3><Roll value={t(`review.state.${state}`)} /></h3>
           <span className="flex items-center gap-1">
-            {state === "pending" && items.length > 0 && <Btn text onClick={() => { setBatch((n) => n + 1); setBatchOpen(true); }}>{t("review.batch")}</Btn>}
+            {shown?.filter === "pending" && items.length > 0 && <Btn text onClick={() => { setBatch((n) => n + 1); setBatchOpen(true); }}>{t("review.batch")}</Btn>}
             <Btn text onClick={list.refresh}>{t("s.38108eaa1d")}</Btn>
           </span>
         </div>
@@ -46,25 +46,27 @@ export function ReviewSubmissions({ family }: { family: string }) {
             options={STATES.map((id) => ({ id, label: t(`review.state.${id}`) }))} />
         </div>
       </>}
-      pager={(shown?.data.totalPages ?? 1) > 1 ? <Pager className="" page={shown?.page ?? 1} pages={shown?.data.totalPages ?? 1} onChange={list.setPage} /> : undefined}
+      pager={(shown?.data.totalPages ?? 1) > 1 ? <Pager className="" page={shown?.page ?? 1} pages={shown?.data.totalPages ?? 1}
+        onChange={(next) => { setSelected(null); list.setPage(next); }} /> : undefined}
       list={<QueueList scope={shown?.filter ?? state} page={shown?.page ?? 1} order={STATES} className="trm-workbench-rows" items={items} keyOf={(item) => item.id}
         render={(item) => <WorkbenchItem title={title(item)} meta={item.version.label}
           preview={item.asset.originalAuthor} tag={item.operation ? <Tag>{t(`review.operation.${item.operation}`)}</Tag> : undefined}
           selected={selected === item.id} onClick={() => setSelected(item.id)} />}
         empty={shown ? <Empty icon="check" title={t("review.empty")} /> : null} />}
-      detail={current ? <SubmissionDetail key={current.id} item={current} title={title(current)} onDone={done} /> : null} />
+      detail={current ? <SubmissionDetail item={current} title={title(current)} onDone={done} /> : null} />
     <BatchReview key={batch} open={batchOpen} items={items} title={title} onChanged={list.refresh}
-      onClose={() => setBatchOpen(false)} onDone={() => { setBatchOpen(false); done(); }} />
+      onClose={() => setBatchOpen(false)} onDone={() => { setBatchOpen(false); setSelected(null); list.refresh(); }} />
   </div>;
 }
 
-function SubmissionDetail({ item, title, onDone }: { item: ReviewSubmission; title: string; onDone: () => void }) {
+function SubmissionDetail({ item, title, onDone }: { item: ReviewSubmission; title: string; onDone: (id: string) => void }) {
   const { t, locale } = useI18n();
   const { tip } = useNotify();
   const fail = useCommunityError();
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useItemState(item.id, "");
+  // File ids are unique across submissions, so one map keeps every check while items switch.
   const [hashes, setHashes] = useState<Record<string, "checking" | "match" | "mismatch">>({});
-  const [busy, setBusy] = useState<"publish" | "reject">();
+  const [busy, setBusy] = useItemState<"publish" | "reject" | undefined>(item.id, undefined);
   const privateCover = useSubmissionCover(item.coverUrl ? undefined : item.coverUploadId);
   const cover = item.coverUrl || privateCover;
   const pending = item.state === "pending";
@@ -87,7 +89,7 @@ function SubmissionDetail({ item, title, onDone }: { item: ReviewSubmission; tit
       const computedHashes = item.version.files.filter((file) => hashes[file.id] === "match").map((file) => ({ fileId: file.id, sha256: file.sha256 }));
       await admin("POST", ["submissions", item.id, "review"], { body: { action, reason: reason.trim(), computedHashes } });
       tip(t(action === "publish" ? "review.publishDone" : "review.rejectDone"));
-      onDone();
+      onDone(item.id);
     } catch (error) {
       fail(error);
     } finally {
@@ -175,11 +177,11 @@ function BatchReview({ open, items, title, onChanged, onClose, onDone }: {
       });
       const errors = reply.items.filter((entry) => entry.error);
       if (!errors.length) return onDone();
-      // Decided items leave the list; the rest stay chosen with the first reason shown.
+      // Decided items leave the list; the rest stay chosen and are opened one by one for the reason.
       setFailed(errors.map((entry) => entry.id));
       setChosen(errors.map((entry) => entry.id));
       if (errors.length < reply.items.length) onChanged();
-      fail(errors[0].error);
+      fail(errors[0].error, t("review.batchPartial", { done: reply.items.length - errors.length, failed: errors.length }));
     } catch (error) {
       fail(error);
     } finally {

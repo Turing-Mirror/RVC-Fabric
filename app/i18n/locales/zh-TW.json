@@ -3034,6 +3034,7 @@
     },
     "revokeBadgeText": "撤銷後，帳號 {id} 將不再顯示認證標記。",
     "removeAvatarText": "移除後，帳號 {id} 的頭像將不再顯示。",
-    "cleanupText": "清理後，批次 {id} 中的測試資料將被刪除，且無法復原。"
+    "cleanupText": "清理後，批次 {id} 中的測試資料將被刪除，且無法復原。",
+    "batchPartial": "{done} 則已完成，{failed} 則未完成。請逐則開啟未完成的投稿查看原因。"
   }
 }

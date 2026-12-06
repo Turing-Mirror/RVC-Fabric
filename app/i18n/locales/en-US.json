@@ -3034,6 +3034,7 @@
     },
     "revokeBadgeText": "After revoking, account {id} no longer shows the verification mark.",
     "removeAvatarText": "After removal, the avatar of account {id} is no longer shown.",
-    "cleanupText": "Cleaning up deletes the test data in batch {id}. This cannot be undone."
+    "cleanupText": "Cleaning up deletes the test data in batch {id}. This cannot be undone.",
+    "batchPartial": "{done} completed and {failed} not completed. Open each remaining submission to see the reason."
   }
 }

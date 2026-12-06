@@ -463,7 +463,7 @@ impl Service {
         );
         let complete = inner.pending.len() / (audio::FRAME * 2) * (audio::FRAME * 2);
         let frames: Vec<u8> = inner.pending.drain(..complete).collect();
-        for frame in frames.chunks_exact(audio::FRAME * 2) {
+        for frame in frames.as_chunks::<{ audio::FRAME * 2 }>().0 {
             self.output_frame(&mut inner, frame);
         }
     }
@@ -472,14 +472,16 @@ impl Service {
         inner.pending.extend(pcm);
         let complete = inner.pending.len() / (audio::FRAME * 2) * (audio::FRAME * 2);
         let frames: Vec<u8> = inner.pending.drain(..complete).collect();
-        for frame in frames.chunks_exact(audio::FRAME * 2) {
+        for frame in frames.as_chunks::<{ audio::FRAME * 2 }>().0 {
             self.output_frame(&mut inner, frame);
         }
     }
     fn output_frame(&self, inner: &mut Inner, frame: &[u8]) {
         let mut samples: Vec<f32> = frame
-            .chunks_exact(2)
-            .map(|s| i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|s| i16::from_le_bytes(*s) as f32 / 32768.0)
             .collect();
         let retired = inner.clips.mix(&mut samples);
         if !retired.is_empty() {

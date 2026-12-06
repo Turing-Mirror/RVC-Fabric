@@ -2524,9 +2524,12 @@ mod tests {
         assert_ne!(cuda, cpu, "换后端必须换指纹");
 
         // cuda 后端下换主显卡 → CUDA_VISIBLE_DEVICES 变 → 指纹变。
+        // 没有 N 卡时两个序号都按自动处理，指纹相同是正确结果。
         fs::write(&cfgp, r#"{"accel_backend":"cuda","main_gpu":1}"#).unwrap();
         let gpu1 = crate::worker::current_spawn_fingerprint(&root).unwrap();
-        assert_ne!(cuda, gpu1, "cuda 下换 main_gpu 必须换指纹");
+        if !crate::provision::list_nvidia_gpus().is_empty() {
+            assert_ne!(cuda, gpu1, "cuda 下换 main_gpu 必须换指纹");
+        }
 
         // 运行时解释器没了 → None：不能 spawn ≠ 随便兼容。
         fs::remove_file(rt.join("pythonw.exe")).unwrap();

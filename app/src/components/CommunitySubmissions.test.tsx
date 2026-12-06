@@ -64,7 +64,7 @@ async function changeCache(patch: Partial<CacheOptions>) {
 let props: ComponentProps<typeof CommunitySubmissions>;
 const content = () => <I18nProvider><NoticeProvider><CommunitySubmissions {...props} /></NoticeProvider></I18nProvider>;
 async function openPage(patch: Partial<typeof props> = {}) {
-  const auth = { account: publisher, links: { enabled: true, accountUrl: null }, loading: false, action: undefined, run: vi.fn(async () => {}), error: "", setError: vi.fn() };
+  const auth = { account: publisher, links: { enabled: true, accountUrl: null }, loading: false, action: undefined, run: vi.fn(async () => {}), permissions: undefined, changeAvatar: vi.fn(async () => {}), error: "", setError: vi.fn() };
   props = {
     auth, drafts: [], onBack: vi.fn(), onNew: vi.fn(), onBatch: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn(),
     onRevise: vi.fn(), onView: vi.fn(), onViewModel: vi.fn(), onManage: vi.fn(), onOpenPublished: vi.fn(), ...patch,

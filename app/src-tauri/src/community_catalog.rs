@@ -14,6 +14,8 @@ use trm_app_protocol::{ApiError, ApiResult};
 pub(crate) const PRODUCT_ID: &str = "com.turingmirror.rvcfabric";
 pub(crate) const FAMILY: &str = "rvc";
 const COMMUNITY_API: &str = "https://api.turingmirror.com/v1/community";
+/// Sent with every Community and Account request, so the service can tell releases apart.
+pub(crate) const USER_AGENT: &str = concat!("RVC-Fabric/", env!("CARGO_PKG_VERSION"));
 
 fn is_loopback(url: &Url) -> bool {
     matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
@@ -82,6 +84,7 @@ pub(crate) fn publication_base() -> ApiResult<Url> {
 
 fn client() -> Result<Client, String> {
     Client::builder()
+        .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(45))
         .redirect(reqwest::redirect::Policy::none())
@@ -190,12 +193,15 @@ impl<'a> Package<'a> {
 
     /// Tells the service a download failed, so it rechecks the source within the hour.
     /// Runs in the background and never affects the install result.
+    /// Reports need a signed-in account; without one nothing is sent.
     pub(crate) fn report_failure(&self) {
         let Ok(api) = api_base() else { return };
         let url = endpoint(&api, &["files", self.file_id, "report"]);
         std::thread::spawn(move || {
-            if let Ok(client) = client() {
-                let _ = client.post(url).send();
+            let token =
+                tauri::async_runtime::block_on(crate::community_account::signed_in_token());
+            if let (Some(token), Ok(client)) = (token, client()) {
+                let _ = client.post(url).bearer_auth(token).send();
             }
         });
     }

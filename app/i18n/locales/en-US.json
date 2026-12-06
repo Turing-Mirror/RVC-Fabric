@@ -2659,7 +2659,32 @@
     "catalogUnavailable": "Could not refresh the Community catalog.",
     "refreshBeforeDownload": "Refresh Community before downloading this version.",
     "update": "Update",
-    "license": "License"
+    "license": "License",
+    "avatar": "Avatar",
+    "setAvatar": "Set avatar",
+    "changeAvatar": "Change avatar",
+    "removeAvatar": "Remove avatar",
+    "removeAvatarText": "The first letter of your name will be shown instead.",
+    "avatarSaved": "Avatar updated.",
+    "avatarRemoved": "Avatar removed.",
+    "review": "Review",
+    "report": "Report",
+    "claim": "Claim authorship",
+    "reportReason": "Reason",
+    "reportDetails": "Details",
+    "reportSent": "Report sent.",
+    "reportPending": "You have already reported this voice. It is waiting for review.",
+    "claimUrl": "Original release page",
+    "claimEvidence": "Evidence",
+    "claimSent": "Claim sent.",
+    "claimPending": "You have already claimed this voice. It is waiting for review.",
+    "send": "Send",
+    "reason": {
+      "copyright": "Copyright infringement",
+      "content": "Prohibited content",
+      "broken": "Files do not work",
+      "other": "Other"
+    }
   },
   "publication": {
     "overview": "Overview",
@@ -2773,7 +2798,14 @@
     "submittedCount": "Submitted {v0} of {v1}",
     "previous": "Previous",
     "status": "Status",
-    "file": "File"
+    "file": "File",
+    "pendingLimit": "You have reached the limit of submissions waiting for review. Submit more after they are reviewed.",
+    "storageLimit": "Your upload space is full. Try again after your submissions are reviewed.",
+    "tooLarge": "The file is too large.",
+    "forbidden": "This account cannot perform this action.",
+    "takeDown": "Take down",
+    "takeDownConfirm": "After it is taken down, no one else can view or download this voice.",
+    "takenDown": "Taken down."
   },
   "modelVersions": {
     "invalidTarget": "The voice does not exist or is not in the voice library.",
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "My voice only: training data",
     "nearfieldEval": "My voice only: evaluation data",
     "tools": "Audio processing and virtual audio cable"
+  },
+  "review": {
+    "area": {
+      "submissions": "Submissions",
+      "reports": "Reports",
+      "claims": "Claims",
+      "sources": "Download sources",
+      "accounts": "Accounts",
+      "acceptance": "Acceptance cleanup"
+    },
+    "state": {
+      "pending": "Pending",
+      "published": "Published",
+      "rejected": "Returned",
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed",
+      "approved": "Approved"
+    },
+    "operation": {
+      "create": "New",
+      "new_version": "New version",
+      "metadata": "Details change",
+      "add_sources": "More sources"
+    },
+    "badge": {
+      "verified": "Verified account",
+      "affiliate": "Affiliated account"
+    },
+    "choose": "Choose an item to view.",
+    "empty": "Nothing here.",
+    "batch": "Batch review",
+    "publish": "Publish",
+    "reject": "Return",
+    "publishDone": "Published.",
+    "rejectDone": "Returned.",
+    "publisher": "Publisher account",
+    "hashNeeded": "Check needed",
+    "hashMatch": "Hash matches",
+    "hashMismatch": "Hash does not match",
+    "checkHash": "Check SHA-256",
+    "reason": "Decision note",
+    "failed": "Not done",
+    "saved": "Saved.",
+    "openAsset": "View voice",
+    "resolve": "Resolve",
+    "dismiss": "Dismiss",
+    "withdrawAsset": "Also take down this voice",
+    "approveClaim": "Approve",
+    "claimant": "Claimant account",
+    "accountId": "Account ID",
+    "badgeKind": "Badge type",
+    "organization": "Badge name",
+    "organizationEn": "English badge name (optional)",
+    "grantBadge": "Grant badge",
+    "revokeBadge": "Revoke badge",
+    "noBadges": "No verified accounts.",
+    "removeAvatar": "Remove avatar",
+    "avatarRemoved": "Avatar removed.",
+    "batchId": "Acceptance batch ID",
+    "preview": "Show contents",
+    "inventory": "Contains {assets} assets, {submissions} submissions and {uploads} uploaded files.",
+    "cleanup": "Clean up this batch",
+    "cleaned": "Cleaned up."
   }
 }

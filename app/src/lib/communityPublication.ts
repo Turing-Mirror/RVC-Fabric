@@ -69,13 +69,14 @@ export type CommunityAsset = Submission["asset"] & {
   coverUrl?: string;
   communityAuthorId?: string;
   updatedAt?: string;
+  claimState?: "unclaimed" | "verified";
 };
 export type CatalogModel = CommunityAsset & {
   compatibleVersion: Omit<PublishedVersion, "files"> & {
     package: Pick<PublishedPackage, "id" | "path" | "sha256" | "sizeBytes">;
   };
 };
-export type ModelDetail = { asset: CommunityAsset; versions: PublishedVersion[] };
+export type ModelDetail = { asset: CommunityAsset; versions: PublishedVersion[]; ownerAvatarUrl?: string };
 export type VersionContext = {
   modelTitle: string;
   coverUrl?: string;
@@ -282,7 +283,22 @@ type PublicationRequest =
   | { action: "categories"; parent?: string }
   | { action: "mine"; state: ReviewState; page: number; limit: number; batch?: string }
   | { action: "overview"; limit: number; batch?: string }
-  | { action: "withdraw"; id: string };
+  | { action: "withdraw"; id: string }
+  | { action: "withdraw_asset"; id: string }
+  | { action: "report"; assetId: string; versionId?: string; reason: string; details: string }
+  | { action: "claim"; assetId: string; upstreamUrl: string; evidence: string }
+  | { action: "permissions" }
+  | { action: "avatar"; bytes: number[] }
+  | { action: "remove_avatar" }
+  | { action: "submission"; id: string }
+  | { action: "admin"; method: "GET" | "POST" | "PUT" | "DELETE"; path: string[]; query?: Array<[string, string]>; body?: unknown };
+
+export type Permissions = { reviewer: boolean; avatarId: string | null; avatarUrl?: string };
+
+/** Decodes a data URL produced by the crop dialog into bytes for the native command. */
+export function dataUrlBytes(dataUrl: string) {
+  return Array.from(atob(dataUrl.split(",")[1] ?? ""), (character) => character.charCodeAt(0));
+}
 
 export function publication<T>(request: PublicationRequest) {
   return invoke<T>("community_publication", { request });
@@ -299,7 +315,7 @@ export async function prepareSubmission(draft: Draft, account: string, send = pu
   }
   let coverUploadId = draft.coverUploadId;
   if (draft.cover) {
-    const bytes = Array.from(atob(draft.cover.split(",")[1]), (character) => character.charCodeAt(0));
+    const bytes = dataUrlBytes(draft.cover);
     coverUploadId = (await send<{ uploadId: string }>({ action: "cover", bytes })).uploadId;
   }
 
@@ -360,6 +376,10 @@ export function publicationError(error: unknown, action: "resolve" | "submit" | 
   if (code === "unchanged_version") return text("publication.unchangedVersion");
   if (code === "hash_mismatch") return text("publication.hashMismatch");
   if (code === "rate_limited") return text(action === "resolve" ? "publication.rateLimited" : "publication.retryQueued");
+  if (code === "pending_submissions_limit") return text("publication.pendingLimit");
+  if (code === "upload_bytes_limit" || code === "unattached_uploads_limit") return text("publication.storageLimit");
+  if (code === "too_large") return text("publication.tooLarge");
+  if (code === "forbidden") return text("publication.forbidden");
   if (action === "resolve" && (code === "auth_required" || code === "unsupported" || code === "not_found")) return text("publication.publicSource");
   return text("publication.requestFailed");
 }

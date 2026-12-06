@@ -144,6 +144,7 @@ fn save(saved: &Saved) -> ApiResult<()> {
 }
 fn http() -> ApiResult<reqwest::Client> {
     reqwest::Client::builder()
+        .user_agent(crate::community_catalog::USER_AGENT)
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(30))
         .build()
@@ -386,6 +387,12 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
             client_id: client.clone(),
         })?;
         if client != LEGACY_CLIENT_ID {
+            // Revoke the old shared-client sign-in on the server too, not only locally.
+            if let Ok(Some(legacy)) = read_saved(&issuer, LEGACY_CLIENT_ID) {
+                if let Err(reason) = revoke_refresh(&issuer, &legacy).await {
+                    crate::logging::shell_log!("Legacy sign-in revocation failed ({reason})");
+                }
+            }
             let _ = forget(&issuer, LEGACY_CLIENT_ID);
         }
         *cached = Some(Session::new(profile.clone(), &token));
@@ -449,17 +456,31 @@ pub(crate) async fn access_token() -> ApiResult<String> {
         return Ok(session.access.clone());
     }
     let status = refresh_session(issuer()?, &mut cached).await?;
+    if let Some(session) = cached
+        .as_ref()
+        .filter(|session| session.expires > std::time::Instant::now())
+    {
+        return Ok(session.access.clone());
+    }
     if status["offline"] == true {
         return Err(ApiError::new(
             "unavailable",
             "Could not connect to TRM Account.",
         ));
     }
-    cached
-        .as_ref()
-        .filter(|session| session.expires > std::time::Instant::now())
-        .map(|session| session.access.clone())
-        .ok_or_else(|| ApiError::new("auth_required", "Sign in to TRM Account."))
+    Err(ApiError::new("auth_required", "Sign in to TRM Account."))
+}
+
+/// The access token when an account is signed in, or None without one or offline.
+pub(crate) async fn signed_in_token() -> Option<String> {
+    access_token().await.ok()
+}
+
+/// Called after the Community rejected the cached token: the next request refreshes it.
+pub(crate) async fn expire_access_token() {
+    if let Some(session) = cache().lock().await.as_mut() {
+        session.expires = std::time::Instant::now();
+    }
 }
 
 async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiResult {
@@ -516,6 +537,13 @@ async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiRes
         .await;
     let current = profile_after_user_info(&saved.profile, info)?;
     if current["offline"] == true {
+        // The refresh token was already rotated; keep its access token so the next call
+        // does not rotate again. The profile is checked again on the next status read.
+        let mut session = Session::new(saved.profile.clone(), &token);
+        session.checked = std::time::Instant::now()
+            .checked_sub(std::time::Duration::from_secs(61))
+            .unwrap_or(session.checked);
+        *cached = Some(session);
         return Ok(current);
     }
     saved.profile = current["profile"].clone();

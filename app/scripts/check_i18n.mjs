@@ -187,6 +187,12 @@ const DYNAMIC_PREFIXES = [
   "settings.tabs.",
   "s.annot.issue.",
   "sepVariant.",
+  // Community report reasons and review page labels, keyed by server values.
+  "community.reason.",
+  "review.area.",
+  "review.state.",
+  "review.operation.",
+  "review.badge.",
 ];
 
 // 「引用」在这一道里放得比第三道宽：`labelKey: "nav.home"` 这类把 key 存进

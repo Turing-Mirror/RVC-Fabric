@@ -143,8 +143,15 @@ async function openCommunity() {
   return mounted.container;
 }
 
+/** The visible label, without decorative parts such as the avatar letter. */
+function labelOf(node: Element) {
+  const copy = node.cloneNode(true) as Element;
+  copy.querySelectorAll("[aria-hidden]").forEach((part) => part.remove());
+  return copy.textContent?.trim();
+}
+
 function button(label: string, scope: ParentNode) {
-  const result = [...scope.querySelectorAll("button")].find((node) => node.textContent?.trim() === label);
+  const result = [...scope.querySelectorAll("button")].find((node) => labelOf(node) === label);
   if (!result) throw new Error("Missing button " + label);
   return result;
 }
@@ -169,7 +176,7 @@ function pane(host: ParentNode, id: string) {
 it("shows the account menu after sign-in and lets the publisher sign out", async () => {
   const host = await openCommunity();
   const toolbar = button("Refresh", host).parentElement!;
-  const labels = () => [...toolbar.querySelectorAll("button")].map((node) => node.textContent?.trim());
+  const labels = () => [...toolbar.querySelectorAll("button")].map((node) => labelOf(node));
   expect(labels()).toEqual(["Publish", "Sign in", "Refresh"]);
   await click("Sign in", toolbar);
   expect(invoke).toHaveBeenCalledWith("community_account_sign_in");

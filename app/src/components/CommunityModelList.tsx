@@ -1,6 +1,6 @@
 import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useI18n as useUiI18n, SearchBox, useMenu, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
+import { useI18n as useUiI18n, Avatar, SearchBox, useMenu, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
 import { useI18n } from "../i18n";
 import { openExternal } from "../lib/plaza";
 import { PUBLICATION_PAGE_SIZE, publication, publicationError, validUrl, type CatalogModel } from "../lib/communityPublication";
@@ -12,6 +12,7 @@ import { Pager } from "./Pager";
 
 type ModelPage = {
   name?: string;
+  avatarUrl?: string;
   authorUrl?: string | null;
   authorUrlLabel?: string;
   items: CatalogModel[];
@@ -28,7 +29,7 @@ type ModelListState = {
   visiblePage: number;
   totalPages?: number;
   pages: Record<number, ModelPage>;
-  profile?: { name?: string; link?: { url: string; label?: string | null } };
+  profile?: { name?: string; avatarUrl?: string; link?: { url: string; label?: string | null } };
   error: string;
   busy: boolean;
   refreshing: boolean;
@@ -95,7 +96,7 @@ export function useCommunityModels({ account, author, own, active }: {
         visiblePage: receivedPage,
         totalPages: next.totalPages,
         pages: { ...(refreshing ? {} : value.pages), [receivedPage]: next },
-        profile: author ? { name: next.name ?? value.profile?.name, link } : undefined,
+        profile: author ? { name: next.name ?? value.profile?.name, avatarUrl: next.avatarUrl, link } : undefined,
         busy: false,
         refreshing: false,
       } : value);
@@ -136,7 +137,7 @@ export function CommunityAuthorModels({ author, own, ownName, onBack, onView }: 
   return <CommunityModelList list={list} ownName={ownName} ownAuthor={own} authorActive={active} onBack={onBack} onView={onView} />;
 }
 
-export function CommunityModelList({ list, ownName, ownAuthor, authorActive, showRetry = true, onBack, onManage, onView }: {
+export function CommunityModelList({ list, ownName, ownAuthor, authorActive, showRetry = true, onBack, onManage, onWithdraw, onView }: {
   list: ReturnType<typeof useCommunityModels>;
   ownName?: string | null;
   ownAuthor?: boolean;
@@ -144,6 +145,8 @@ export function CommunityModelList({ list, ownName, ownAuthor, authorActive, sho
   showRetry?: boolean;
   onBack?: () => void;
   onManage?: (item: CatalogModel, action: "listing" | "version") => void;
+  /** Takes the owner's published model out of the catalog. */
+  onWithdraw?: (item: CatalogModel) => void;
   onView: (item: CatalogModel) => void;
 }) {
   const { t, locale } = useI18n();
@@ -176,11 +179,13 @@ export function CommunityModelList({ list, ownName, ownAuthor, authorActive, sho
     if (item.upstreamUrl && validUrl(item.upstreamUrl)) actions.push({
       id: "source", label: t("s.voiceLinkSource"), onSelect: () => void openExternal(item.upstreamUrl!),
     });
+    if (onWithdraw) actions.push({ id: "withdraw", label: t("publication.takeDown"), danger: true, onSelect: () => onWithdraw(item) });
     if (actions.length) menu.open(anchor, actions);
   }
 
   return <>
     {onBack && <PageHead title={profile?.name || ownName || t("s.voiceLinkAuthor")} back={onBack}
+      lead={profile && <Avatar name={profile.name || ownName || ""} src={profile.avatarUrl} size={32} />}
       actions={<CommunityAuthorProfileActions fallback={profile?.link} own={ownAuthor} active={authorActive} />} />}
     <div className="mb-4 mt-3"><SearchBox value={query} ariaLabel={uiText("ui.common.search")} onChange={setQuery} /></div>
     <div ref={results} aria-busy={busy}>

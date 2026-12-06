@@ -2665,7 +2665,32 @@
     "catalogUnavailable": "无法刷新社区目录。",
     "refreshBeforeDownload": "请刷新社区后再下载此版本。",
     "update": "更新",
-    "license": "许可证"
+    "license": "许可证",
+    "avatar": "头像",
+    "setAvatar": "设置头像",
+    "changeAvatar": "更换头像",
+    "removeAvatar": "移除头像",
+    "removeAvatarText": "移除后显示名称首字。",
+    "avatarSaved": "头像已更新。",
+    "avatarRemoved": "头像已移除。",
+    "review": "审核",
+    "report": "举报",
+    "claim": "认领作者身份",
+    "reportReason": "原因",
+    "reportDetails": "说明",
+    "reportSent": "举报已提交。",
+    "reportPending": "你已举报此音色，请等待处理。",
+    "claimUrl": "原发布页面",
+    "claimEvidence": "证明材料",
+    "claimSent": "认领申请已提交。",
+    "claimPending": "你已提交此音色的认领申请，请等待处理。",
+    "send": "提交",
+    "reason": {
+      "copyright": "侵犯版权",
+      "content": "违规内容",
+      "broken": "文件无法使用",
+      "other": "其他"
+    }
   },
   "publication": {
     "overview": "总览",
@@ -2779,7 +2804,14 @@
     "submittedCount": "已提交 {v0} / {v1} 项",
     "previous": "上一步",
     "status": "状态",
-    "file": "文件"
+    "file": "文件",
+    "pendingLimit": "待审核的投稿已达上限，请等待审核后再提交。",
+    "storageLimit": "上传空间已用完，请等待投稿审核完成后再试。",
+    "tooLarge": "文件过大。",
+    "forbidden": "当前账号无权执行此操作。",
+    "takeDown": "下架",
+    "takeDownConfirm": "下架后其他人无法再查看或下载此音色。",
+    "takenDown": "已下架。"
   },
   "diag": {
     "action": {
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "仅本人声音：训练数据",
     "nearfieldEval": "仅本人声音：评测数据",
     "tools": "音频处理与虚拟声卡"
+  },
+  "review": {
+    "area": {
+      "submissions": "投稿",
+      "reports": "举报",
+      "claims": "认领",
+      "sources": "下载来源",
+      "accounts": "账号",
+      "acceptance": "验收清理"
+    },
+    "state": {
+      "pending": "待审核",
+      "published": "已发布",
+      "rejected": "已退回",
+      "open": "待处理",
+      "resolved": "已处理",
+      "dismissed": "已驳回",
+      "approved": "已通过"
+    },
+    "operation": {
+      "create": "新投稿",
+      "new_version": "新版本",
+      "metadata": "修改资料",
+      "add_sources": "补充来源"
+    },
+    "badge": {
+      "verified": "认证账号",
+      "affiliate": "附属账号"
+    },
+    "choose": "选择一项查看。",
+    "empty": "暂无记录。",
+    "batch": "批量处理",
+    "publish": "发布",
+    "reject": "退回",
+    "publishDone": "已发布。",
+    "rejectDone": "已退回。",
+    "publisher": "发布账号",
+    "hashNeeded": "需要核对",
+    "hashMatch": "摘要一致",
+    "hashMismatch": "摘要不一致",
+    "checkHash": "核对 SHA-256",
+    "reason": "处理说明",
+    "failed": "未完成",
+    "saved": "已保存。",
+    "openAsset": "查看音色",
+    "resolve": "已处理",
+    "dismiss": "驳回",
+    "withdrawAsset": "同时下架此音色",
+    "approveClaim": "通过",
+    "claimant": "申请账号",
+    "accountId": "账号编号",
+    "badgeKind": "认证类型",
+    "organization": "认证名称",
+    "organizationEn": "英文认证名称（选填）",
+    "grantBadge": "授予认证",
+    "revokeBadge": "撤销认证",
+    "noBadges": "暂无认证账号。",
+    "removeAvatar": "移除头像",
+    "avatarRemoved": "头像已移除。",
+    "batchId": "验收批次编号",
+    "preview": "查看内容",
+    "inventory": "包含 {assets} 个资源、{submissions} 条投稿、{uploads} 个上传文件。",
+    "cleanup": "清理此批次",
+    "cleaned": "已清理。"
   }
 }

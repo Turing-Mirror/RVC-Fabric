@@ -2659,7 +2659,32 @@
     "catalogUnavailable": "Impossible d’actualiser le catalogue de la communauté.",
     "refreshBeforeDownload": "Actualisez le catalogue avant de télécharger cette version.",
     "update": "Mettre à jour",
-    "license": "Licence"
+    "license": "Licence",
+    "avatar": "Avatar",
+    "setAvatar": "Définir l’avatar",
+    "changeAvatar": "Changer d’avatar",
+    "removeAvatar": "Supprimer l’avatar",
+    "removeAvatarText": "L’initiale de votre nom s’affichera à la place.",
+    "avatarSaved": "Avatar mis à jour.",
+    "avatarRemoved": "Avatar supprimé.",
+    "review": "Modération",
+    "report": "Signaler",
+    "claim": "Revendiquer la paternité",
+    "reportReason": "Motif",
+    "reportDetails": "Précisions",
+    "reportSent": "Signalement envoyé.",
+    "reportPending": "Vous avez déjà signalé cette voix. Le signalement est en attente de traitement.",
+    "claimUrl": "Page de publication d’origine",
+    "claimEvidence": "Justificatifs",
+    "claimSent": "Demande envoyée.",
+    "claimPending": "Vous avez déjà revendiqué cette voix. La demande est en attente de traitement.",
+    "send": "Envoyer",
+    "reason": {
+      "copyright": "Atteinte au droit d’auteur",
+      "content": "Contenu interdit",
+      "broken": "Fichiers inutilisables",
+      "other": "Autre"
+    }
   },
   "publication": {
     "overview": "Vue d'ensemble",
@@ -2773,7 +2798,14 @@
     "submittedCount": "{v0} sur {v1} soumis",
     "previous": "Précédent",
     "status": "État",
-    "file": "Fichier"
+    "file": "Fichier",
+    "pendingLimit": "Vous avez atteint la limite de publications en attente. Envoyez-en d’autres après leur examen.",
+    "storageLimit": "Votre espace d’envoi est plein. Réessayez après l’examen de vos publications.",
+    "tooLarge": "Le fichier est trop volumineux.",
+    "forbidden": "Ce compte ne peut pas effectuer cette action.",
+    "takeDown": "Retirer",
+    "takeDownConfirm": "Une fois le retrait effectué, personne d’autre ne pourra voir ni télécharger cette voix.",
+    "takenDown": "Retiré."
   },
   "modelVersions": {
     "invalidTarget": "La voix n'existe pas ou ne se trouve pas dans la bibliothèque.",
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "Ma voix uniquement : données d’entraînement",
     "nearfieldEval": "Ma voix uniquement : données d’évaluation",
     "tools": "Traitement audio et câble audio virtuel"
+  },
+  "review": {
+    "area": {
+      "submissions": "Publications",
+      "reports": "Signalements",
+      "claims": "Revendications",
+      "sources": "Sources de téléchargement",
+      "accounts": "Comptes",
+      "acceptance": "Nettoyage des tests"
+    },
+    "state": {
+      "pending": "En attente",
+      "published": "Publié",
+      "rejected": "Renvoyé",
+      "open": "Ouvert",
+      "resolved": "Traité",
+      "dismissed": "Rejeté",
+      "approved": "Approuvé"
+    },
+    "operation": {
+      "create": "Nouvelle",
+      "new_version": "Nouvelle version",
+      "metadata": "Modification des informations",
+      "add_sources": "Sources ajoutées"
+    },
+    "badge": {
+      "verified": "Compte vérifié",
+      "affiliate": "Compte affilié"
+    },
+    "choose": "Choisissez un élément à afficher.",
+    "empty": "Aucun élément.",
+    "batch": "Traitement groupé",
+    "publish": "Publier",
+    "reject": "Renvoyer",
+    "publishDone": "Publié.",
+    "rejectDone": "Renvoyé.",
+    "publisher": "Compte de publication",
+    "hashNeeded": "Vérification requise",
+    "hashMatch": "Empreinte identique",
+    "hashMismatch": "Empreinte différente",
+    "checkHash": "Vérifier le SHA-256",
+    "reason": "Note de décision",
+    "failed": "Non terminé",
+    "saved": "Enregistré.",
+    "openAsset": "Voir le détail",
+    "resolve": "Traiter",
+    "dismiss": "Rejeter",
+    "withdrawAsset": "Retirer aussi cette voix",
+    "approveClaim": "Approuver",
+    "claimant": "Compte demandeur",
+    "accountId": "Identifiant du compte",
+    "badgeKind": "Type de badge",
+    "organization": "Nom du badge",
+    "organizationEn": "Nom anglais (facultatif)",
+    "grantBadge": "Attribuer le badge",
+    "revokeBadge": "Retirer le badge",
+    "noBadges": "Aucun compte vérifié.",
+    "removeAvatar": "Supprimer l’avatar",
+    "avatarRemoved": "Avatar supprimé.",
+    "batchId": "Identifiant du lot de test",
+    "preview": "Afficher le contenu",
+    "inventory": "Contient {assets} ressources, {submissions} publications et {uploads} fichiers envoyés.",
+    "cleanup": "Nettoyer ce lot",
+    "cleaned": "Nettoyage terminé."
   }
 }

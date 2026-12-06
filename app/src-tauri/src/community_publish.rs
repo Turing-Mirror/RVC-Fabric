@@ -67,6 +67,87 @@ pub enum PublicationRequest {
     Withdraw {
         id: String,
     },
+    /// Takes the member's own published asset out of the catalog.
+    WithdrawAsset {
+        id: String,
+    },
+    Report {
+        #[serde(rename = "assetId")]
+        asset_id: String,
+        #[serde(rename = "versionId")]
+        version_id: Option<String>,
+        reason: String,
+        details: String,
+    },
+    Claim {
+        #[serde(rename = "assetId")]
+        asset_id: String,
+        #[serde(rename = "upstreamUrl")]
+        upstream_url: String,
+        evidence: String,
+    },
+    /// The member's reports or claims.
+    Moderation {
+        kind: ModerationKind,
+        page: Option<u32>,
+    },
+    Permissions,
+    Avatar {
+        bytes: Vec<u8>,
+    },
+    RemoveAvatar,
+    /// A submission the member may read: their own, or any for a reviewer.
+    Submission {
+        id: String,
+    },
+    /// Reviewer requests under /admin. The service checks the reviewer role.
+    Admin {
+        method: AdminMethod,
+        path: Vec<String>,
+        query: Option<Vec<(String, String)>>,
+        body: Option<Value>,
+    },
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum ModerationKind {
+    Reports,
+    Claims,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum AdminMethod {
+    Get,
+    Post,
+    Put,
+    Delete,
+}
+
+/// Reviewer areas the app opens; anything else is refused before a request is made.
+const ADMIN_AREAS: [&str; 7] = [
+    "submissions",
+    "reports",
+    "claims",
+    "source-checks",
+    "badges",
+    "avatars",
+    "acceptance",
+];
+
+fn admin_url(base: &reqwest::Url, path: &[String], query: Option<Vec<(String, String)>>) -> ApiResult<reqwest::Url> {
+    let valid = |part: &String| !part.is_empty() && part != "." && part != ".." && part.len() <= 200;
+    if !path.first().is_some_and(|area| ADMIN_AREAS.contains(&area.as_str())) || !path.iter().all(valid) {
+        return Err(ApiError::invalid("Unknown review request."));
+    }
+    let mut segments = vec!["admin"];
+    segments.extend(path.iter().map(String::as_str));
+    let mut url = community_catalog::endpoint(base, &segments);
+    if let Some(query) = query {
+        url.query_pairs_mut().extend_pairs(query);
+    }
+    Ok(url)
 }
 
 fn unavailable() -> ApiError {
@@ -100,6 +181,16 @@ fn attach_cover(value: &mut Value, base: &reqwest::Url) {
         let mut url = community_catalog::endpoint(base, &["assets", id, "cover"]);
         url.query_pairs_mut().append_pair("v", cover);
         value["coverUrl"] = json!(url.as_str());
+    }
+}
+
+/// Avatar ids become public image addresses the page can show directly.
+fn attach_avatar(value: &mut Value, base: &reqwest::Url) {
+    for (id_key, url_key) in [("avatarId", "avatarUrl"), ("ownerAvatarId", "ownerAvatarUrl")] {
+        if let Some(id) = value.get(id_key).and_then(Value::as_str) {
+            let url = community_catalog::endpoint(base, &["avatars", id]);
+            value[url_key] = json!(url.as_str());
+        }
     }
 }
 
@@ -141,6 +232,16 @@ fn json_body(request: RequestBuilder, body: &Value) -> RequestBuilder {
         .body(body.to_string())
 }
 
+/// The Community accepts avatars up to this size; the crop dialog encodes below it.
+const MAX_AVATAR_BYTES: usize = 256 * 1024;
+
+fn avatar_body(request: RequestBuilder, bytes: Vec<u8>) -> ApiResult<RequestBuilder> {
+    if bytes.len() > MAX_AVATAR_BYTES || !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        return Err(ApiError::new("invalid_avatar", "Choose a JPEG avatar."));
+    }
+    Ok(request.header(header::CONTENT_TYPE, "image/jpeg").body(bytes))
+}
+
 /// The Community accepts covers up to this size; the crop dialog encodes below it.
 const MAX_UPLOAD_COVER_BYTES: usize = 1024 * 1024;
 
@@ -175,18 +276,23 @@ pub async fn community_publication(request: PublicationRequest) -> Result<Value,
 async fn publication(request: PublicationRequest) -> ApiResult {
     let base = community_catalog::publication_base()?;
     let client = Client::builder()
+        .user_agent(community_catalog::USER_AGENT)
         .timeout(Duration::from_secs(45))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| unavailable())?;
     let public = is_public(&request);
     let preview = matches!(&request, PublicationRequest::CoverPreview { .. });
-    let mut builder = publication_request(&client, &base, request)?;
-    if !public {
-        builder = builder.bearer_auth(community_account::access_token().await?);
-    }
-    let response = builder.send().await.map_err(|_| unavailable())?;
+    let builder = publication_request(&client, &base, request)?;
+    let response = if public {
+        builder.send().await.map_err(|_| unavailable())?
+    } else {
+        signed_send(builder).await?
+    };
     let status = response.status();
+    if status == reqwest::StatusCode::NO_CONTENT {
+        return Ok(json!({ "ok": true }));
+    }
     if preview && status.is_success() {
         return cover_preview(response).await;
     }
@@ -204,7 +310,22 @@ async fn publication(request: PublicationRequest) -> ApiResult {
     if let Some(asset) = value.get_mut("asset") {
         attach_cover(asset, &base);
     }
+    attach_avatar(&mut value, &base);
     Ok(value)
+}
+
+/// Sends with the account token. If the Community rejects a token that was cached,
+/// for example after the sign-in was revoked elsewhere, it refreshes once and retries.
+async fn signed_send(builder: RequestBuilder) -> ApiResult<reqwest::Response> {
+    let retry = builder.try_clone();
+    let token = community_account::access_token().await?;
+    let response = builder.bearer_auth(token).send().await.map_err(|_| unavailable())?;
+    let Some(retry) = retry.filter(|_| response.status() == reqwest::StatusCode::UNAUTHORIZED) else {
+        return Ok(response);
+    };
+    community_account::expire_access_token().await;
+    let token = community_account::access_token().await?;
+    retry.bearer_auth(token).send().await.map_err(|_| unavailable())
 }
 
 /// Public catalog reads are sent without the account token.
@@ -308,6 +429,58 @@ fn publication_request(
         PublicationRequest::Withdraw { id } => {
             client.post(endpoint(&["submissions", &id, "withdraw"]))
         }
+        PublicationRequest::WithdrawAsset { id } => {
+            client.post(endpoint(&["me", "assets", &id, "withdraw"]))
+        }
+        PublicationRequest::Report {
+            asset_id,
+            version_id,
+            reason,
+            details,
+        } => json_body(
+            client.post(endpoint(&["reports"])),
+            &json!({ "assetId": asset_id, "versionId": version_id, "reason": reason, "details": details }),
+        ),
+        PublicationRequest::Claim {
+            asset_id,
+            upstream_url,
+            evidence,
+        } => json_body(
+            client.post(endpoint(&["claims"])),
+            &json!({ "assetId": asset_id, "upstreamUrl": upstream_url, "evidence": evidence }),
+        ),
+        PublicationRequest::Moderation { kind, page } => {
+            let area = match kind {
+                ModerationKind::Reports => "reports",
+                ModerationKind::Claims => "claims",
+            };
+            let mut url = endpoint(&["me", area]);
+            url.query_pairs_mut()
+                .append_pair("page", &page.unwrap_or(1).to_string());
+            client.get(url)
+        }
+        PublicationRequest::Permissions => client.get(endpoint(&["me", "permissions"])),
+        PublicationRequest::Avatar { bytes } => avatar_body(client.put(endpoint(&["me", "avatar"])), bytes)?,
+        PublicationRequest::RemoveAvatar => client.delete(endpoint(&["me", "avatar"])),
+        PublicationRequest::Submission { id } => client.get(endpoint(&["submissions", &id])),
+        PublicationRequest::Admin {
+            method,
+            path,
+            query,
+            body,
+        } => {
+            let url = admin_url(base, &path, query)?;
+            let request = match method {
+                AdminMethod::Get => client.get(url),
+                AdminMethod::Post => client.post(url),
+                AdminMethod::Put => client.put(url),
+                AdminMethod::Delete => client.delete(url),
+            };
+            match body {
+                Some(body) => json_body(request, &body),
+                None => request,
+            }
+        }
     };
     Ok(builder)
 }
@@ -361,12 +534,57 @@ async fn cover_preview(response: reqwest::Response) -> ApiResult {
     if !COVER_TYPES.contains(&mime.as_str()) || too_large {
         return Err(ApiError::invalid("Invalid Community cover."));
     }
-    let bytes = response.bytes().await.map_err(|_| unavailable())?;
+    // The declared length is not trusted: reading stops once the limit is passed.
+    let mut response = response;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| unavailable())? {
+        if (bytes.len() + chunk.len()) as u64 > MAX_COVER_BYTES {
+            return Err(ApiError::invalid("Invalid Community cover."));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
     let url = format!(
         "data:{mime};base64,{}",
         crate::wallpaper::encode_base64(&bytes)
     );
     Ok(json!({ "url": url }))
+}
+
+/// Reviewers hash a submitted file themselves before publishing it.
+const MAX_REVIEW_HASH_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+
+/// Downloads an HTTPS file and returns its SHA-256 without keeping the bytes.
+#[tauri::command]
+pub async fn community_review_hash(url: String) -> Result<Value, Value> {
+    review_hash(url)
+        .await
+        .map_err(|error| crate::diagnostics::api_error("community_review_hash", error))
+}
+
+async fn review_hash(url: String) -> ApiResult {
+    let url = reqwest::Url::parse(&url).map_err(ApiError::invalid)?;
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
+        return Err(ApiError::invalid("Only public HTTPS files can be checked."));
+    }
+    let client = Client::builder()
+        .user_agent(community_catalog::USER_AGENT)
+        .connect_timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|_| unavailable())?;
+    let mut response = client.get(url).send().await.map_err(|_| unavailable())?;
+    if !response.status().is_success() {
+        return Err(ApiError::new("unavailable", "The file could not be downloaded."));
+    }
+    let mut hasher = Sha256::new();
+    let mut size: u64 = 0;
+    while let Some(chunk) = response.chunk().await.map_err(|_| unavailable())? {
+        size += chunk.len() as u64;
+        if size > MAX_REVIEW_HASH_BYTES {
+            return Err(ApiError::invalid("The file is too large to check here."));
+        }
+        hasher.update(&chunk);
+    }
+    Ok(json!({ "sha256": format!("{:x}", hasher.finalize()), "sizeBytes": size }))
 }
 
 fn community_failure(value: &Value) -> ApiError {
@@ -419,6 +637,36 @@ mod overview_tests {
                 batch: None
             }
         ));
+    }
+
+    #[test]
+    fn review_requests_stay_under_known_admin_areas() {
+        let base = reqwest::Url::parse("https://community.test/v1/community").unwrap();
+        let path = |parts: &[&str]| parts.iter().map(|part| part.to_string()).collect::<Vec<_>>();
+        let url = admin_url(&base, &path(&["submissions", "id 1", "review"]), Some(vec![("state".into(), "pending".into())])).unwrap();
+        assert_eq!(url.as_str(), "https://community.test/v1/community/admin/submissions/id%201/review?state=pending");
+        for bad in [&["unknown"][..], &["submissions", ".."], &["submissions", ""], &[]] {
+            assert!(admin_url(&base, &path(bad), None).is_err());
+        }
+        let request: PublicationRequest = serde_json::from_value(json!({
+            "action": "admin", "method": "DELETE", "path": ["avatars", "user"], "body": { "reason": "x" }
+        }))
+        .unwrap();
+        assert!(matches!(request, PublicationRequest::Admin { method: AdminMethod::Delete, .. }));
+    }
+
+    #[test]
+    fn avatar_ids_become_public_addresses_and_avatars_must_be_small_jpegs() {
+        let base = reqwest::Url::parse("https://community.test/v1/community").unwrap();
+        let mut value = json!({ "avatarId": "a1", "ownerAvatarId": "b2", "name": "x" });
+        attach_avatar(&mut value, &base);
+        assert_eq!(value["avatarUrl"], "https://community.test/v1/community/avatars/a1");
+        assert_eq!(value["ownerAvatarUrl"], "https://community.test/v1/community/avatars/b2");
+        let client = Client::new();
+        let put = || client.put("https://community.test/v1/community/me/avatar");
+        assert!(avatar_body(put(), vec![0xff, 0xd8, 0xff, 0]).is_ok());
+        assert!(avatar_body(put(), vec![0x89, 0x50]).is_err());
+        assert!(avatar_body(put(), [vec![0xff, 0xd8, 0xff], vec![0; MAX_AVATAR_BYTES]].concat()).is_err());
     }
 
     #[test]

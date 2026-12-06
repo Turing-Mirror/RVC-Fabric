@@ -2659,7 +2659,32 @@
     "catalogUnavailable": "無法重新整理社群目錄。",
     "refreshBeforeDownload": "請重新整理社群後再下載此版本。",
     "update": "更新",
-    "license": "授權條款"
+    "license": "授權條款",
+    "avatar": "頭像",
+    "setAvatar": "設定頭像",
+    "changeAvatar": "更換頭像",
+    "removeAvatar": "移除頭像",
+    "removeAvatarText": "移除後顯示名稱首字。",
+    "avatarSaved": "頭像已更新。",
+    "avatarRemoved": "頭像已移除。",
+    "review": "審核",
+    "report": "檢舉",
+    "claim": "認領作者身分",
+    "reportReason": "原因",
+    "reportDetails": "說明",
+    "reportSent": "檢舉已送出。",
+    "reportPending": "你已檢舉此音色，請等待處理。",
+    "claimUrl": "原發布頁面",
+    "claimEvidence": "證明資料",
+    "claimSent": "認領申請已送出。",
+    "claimPending": "你已送出此音色的認領申請，請等待處理。",
+    "send": "送出",
+    "reason": {
+      "copyright": "侵犯著作權",
+      "content": "違規內容",
+      "broken": "檔案無法使用",
+      "other": "其他"
+    }
   },
   "publication": {
     "overview": "總覽",
@@ -2773,7 +2798,14 @@
     "submittedCount": "已提交 {v0} / {v1} 項",
     "previous": "上一步",
     "status": "狀態",
-    "file": "檔案"
+    "file": "檔案",
+    "pendingLimit": "待審核的投稿已達上限，請等待審核後再送出。",
+    "storageLimit": "上傳空間已用完，請等待投稿審核完成後再試。",
+    "tooLarge": "檔案過大。",
+    "forbidden": "目前帳號無權執行此操作。",
+    "takeDown": "下架",
+    "takeDownConfirm": "下架後其他人無法再查看或下載此音色。",
+    "takenDown": "已下架。"
   },
   "modelVersions": {
     "invalidTarget": "音色不存在或不在音色庫中。",
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "僅本人聲音：訓練資料",
     "nearfieldEval": "僅本人聲音：評測資料",
     "tools": "音訊處理與虛擬音效卡"
+  },
+  "review": {
+    "area": {
+      "submissions": "投稿",
+      "reports": "檢舉",
+      "claims": "認領",
+      "sources": "下載來源",
+      "accounts": "帳號",
+      "acceptance": "驗收清理"
+    },
+    "state": {
+      "pending": "待審核",
+      "published": "已發布",
+      "rejected": "已退回",
+      "open": "待處理",
+      "resolved": "已處理",
+      "dismissed": "已駁回",
+      "approved": "已通過"
+    },
+    "operation": {
+      "create": "新投稿",
+      "new_version": "新版本",
+      "metadata": "修改資料",
+      "add_sources": "補充來源"
+    },
+    "badge": {
+      "verified": "認證帳號",
+      "affiliate": "附屬帳號"
+    },
+    "choose": "選擇一項查看。",
+    "empty": "暫無紀錄。",
+    "batch": "批次處理",
+    "publish": "發布",
+    "reject": "退回",
+    "publishDone": "已發布。",
+    "rejectDone": "已退回。",
+    "publisher": "發布帳號",
+    "hashNeeded": "需要核對",
+    "hashMatch": "摘要一致",
+    "hashMismatch": "摘要不一致",
+    "checkHash": "核對 SHA-256",
+    "reason": "處理說明",
+    "failed": "未完成",
+    "saved": "已儲存。",
+    "openAsset": "查看音色",
+    "resolve": "已處理",
+    "dismiss": "駁回",
+    "withdrawAsset": "同時下架此音色",
+    "approveClaim": "通過",
+    "claimant": "申請帳號",
+    "accountId": "帳號編號",
+    "badgeKind": "認證類型",
+    "organization": "認證名稱",
+    "organizationEn": "英文認證名稱（選填）",
+    "grantBadge": "授予認證",
+    "revokeBadge": "撤銷認證",
+    "noBadges": "暫無認證帳號。",
+    "removeAvatar": "移除頭像",
+    "avatarRemoved": "頭像已移除。",
+    "batchId": "驗收批次編號",
+    "preview": "查看內容",
+    "inventory": "包含 {assets} 個資源、{submissions} 則投稿、{uploads} 個上傳檔案。",
+    "cleanup": "清理此批次",
+    "cleaned": "已清理。"
   }
 }

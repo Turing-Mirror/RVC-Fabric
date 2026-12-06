@@ -2659,7 +2659,32 @@
     "catalogUnavailable": "커뮤니티 목록을 새로 고치지 못했습니다.",
     "refreshBeforeDownload": "커뮤니티 목록을 새로 고친 후 이 버전을 다운로드하세요.",
     "update": "업데이트",
-    "license": "라이선스"
+    "license": "라이선스",
+    "avatar": "프로필 사진",
+    "setAvatar": "프로필 사진 설정",
+    "changeAvatar": "프로필 사진 변경",
+    "removeAvatar": "프로필 사진 삭제",
+    "removeAvatarText": "삭제하면 이름의 첫 글자가 표시됩니다.",
+    "avatarSaved": "프로필 사진을 변경했습니다.",
+    "avatarRemoved": "프로필 사진을 삭제했습니다.",
+    "review": "심사",
+    "report": "신고",
+    "claim": "작자 확인 신청",
+    "reportReason": "사유",
+    "reportDetails": "설명",
+    "reportSent": "신고를 접수했습니다.",
+    "reportPending": "이미 신고한 음색입니다. 처리를 기다려 주세요.",
+    "claimUrl": "원본 공개 페이지",
+    "claimEvidence": "증빙 자료",
+    "claimSent": "신청을 접수했습니다.",
+    "claimPending": "이미 작자 확인을 신청한 음색입니다. 처리를 기다려 주세요.",
+    "send": "제출",
+    "reason": {
+      "copyright": "저작권 침해",
+      "content": "규정 위반 내용",
+      "broken": "파일을 사용할 수 없음",
+      "other": "기타"
+    }
   },
   "publication": {
     "overview": "개요",
@@ -2773,7 +2798,14 @@
     "submittedCount": "{v1}개 중 {v0}개 제출됨",
     "previous": "이전",
     "status": "상태",
-    "file": "파일"
+    "file": "파일",
+    "pendingLimit": "심사 대기 중인 게시물이 한도에 도달했습니다. 심사 후 다시 제출하세요.",
+    "storageLimit": "업로드 공간이 가득 찼습니다. 게시물 심사가 끝난 후 다시 시도하세요.",
+    "tooLarge": "파일이 너무 큽니다.",
+    "forbidden": "현재 계정으로는 이 작업을 할 수 없습니다.",
+    "takeDown": "게시 중단",
+    "takeDownConfirm": "게시를 중단하면 다른 사용자는 이 음색의 정보를 보거나 파일을 다운로드할 수 없습니다.",
+    "takenDown": "게시를 중단했습니다."
   },
   "modelVersions": {
     "invalidTarget": "보이스가 존재하지 않거나 라이브러리에 없습니다.",
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "내 목소리만: 학습 데이터",
     "nearfieldEval": "내 목소리만: 평가 데이터",
     "tools": "오디오 처리와 가상 오디오 케이블"
+  },
+  "review": {
+    "area": {
+      "submissions": "게시물",
+      "reports": "신고",
+      "claims": "작자 신청",
+      "sources": "다운로드 출처",
+      "accounts": "계정",
+      "acceptance": "검수 데이터 정리"
+    },
+    "state": {
+      "pending": "심사 대기",
+      "published": "게시됨",
+      "rejected": "반려됨",
+      "open": "미처리",
+      "resolved": "처리됨",
+      "dismissed": "기각됨",
+      "approved": "승인됨"
+    },
+    "operation": {
+      "create": "새 게시물",
+      "new_version": "새 버전",
+      "metadata": "정보 변경",
+      "add_sources": "출처 추가"
+    },
+    "badge": {
+      "verified": "인증 계정",
+      "affiliate": "소속 계정"
+    },
+    "choose": "항목을 선택하세요.",
+    "empty": "기록이 없습니다.",
+    "batch": "일괄 처리",
+    "publish": "게시",
+    "reject": "반려",
+    "publishDone": "게시했습니다.",
+    "rejectDone": "반려했습니다.",
+    "publisher": "게시 계정",
+    "hashNeeded": "확인 필요",
+    "hashMatch": "해시 일치",
+    "hashMismatch": "해시 불일치",
+    "checkHash": "SHA-256 확인",
+    "reason": "처리 설명",
+    "failed": "완료되지 않음",
+    "saved": "저장했습니다.",
+    "openAsset": "음색 보기",
+    "resolve": "처리 완료",
+    "dismiss": "기각",
+    "withdrawAsset": "이 음색의 게시도 중단",
+    "approveClaim": "승인",
+    "claimant": "신청 계정",
+    "accountId": "계정 ID",
+    "badgeKind": "인증 유형",
+    "organization": "인증 이름",
+    "organizationEn": "영문 인증 이름(선택)",
+    "grantBadge": "인증 부여",
+    "revokeBadge": "인증 취소",
+    "noBadges": "인증 계정이 없습니다.",
+    "removeAvatar": "프로필 사진 삭제",
+    "avatarRemoved": "프로필 사진을 삭제했습니다.",
+    "batchId": "검수 배치 ID",
+    "preview": "내용 보기",
+    "inventory": "리소스 {assets}개, 게시물 {submissions}개, 업로드 파일 {uploads}개가 포함되어 있습니다.",
+    "cleanup": "이 배치 정리",
+    "cleaned": "정리했습니다."
   }
 }

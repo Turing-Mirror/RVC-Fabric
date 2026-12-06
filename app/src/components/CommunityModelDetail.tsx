@@ -1,17 +1,20 @@
 import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useState } from "react";
-import { Btn, Group, PageHead, PagePad, copyText, useNotify, usePageActive, usePaneOn } from "trm-ui";
+import { Btn, Group, PageHead, PagePad, copyText, useMenu, useNotify, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
+import { CommunityReportDialog, type ReportKind } from "./CommunityReportDialog";
 import { useI18n } from "../i18n";
 import { firstPackage, publication, publicationError, validUrl, type ModelDetail, type PublishedVersion } from "../lib/communityPublication";
 import { openExternal } from "../lib/plaza";
 import { CatalogTransition } from "./CatalogTransition";
 import { StoreSection } from "./StoreSection";
 
-export function CommunityModelDetail({ id, title, versionId, owner, onBack, onAuthor, onNewVersion, onEditListing }: {
+export function CommunityModelDetail({ id, title, versionId, owner, account, onBack, onAuthor, onNewVersion, onEditListing }: {
   id: string;
   title: string;
   versionId?: string;
   owner?: true | string;
+  /** The signed-in account id, or undefined when signed out. */
+  account?: string | null;
   onBack: () => void;
   onAuthor: (id: string) => void;
   onNewVersion: (model: ModelDetail, version: PublishedVersion) => void;
@@ -25,6 +28,8 @@ export function CommunityModelDetail({ id, title, versionId, owner, onBack, onAu
   const [detail, setDetail] = useState<ModelDetail>();
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [moderation, setModeration] = useState<ReportKind>();
+  const menu = useMenu();
 
   useEffect(() => {
     if (!active || detail) return;
@@ -44,15 +49,28 @@ export function CommunityModelDetail({ id, title, versionId, owner, onBack, onAu
 
   const current = detail?.versions.find((version) => version.id === versionId) ?? detail?.versions.find(firstPackage);
   const canRevise = owner === true || (owner && owner === detail?.asset.ownerId);
+  const own = Boolean(account && account === detail?.asset.ownerId);
+  const more: MenuItem[] = detail && !own ? [
+    { id: "report", label: t("community.report"), onSelect: () => account ? setModeration("report") : tip(t("publication.signInRequired")) },
+    ...(detail.asset.claimState !== "verified" ? [{
+      id: "claim", label: t("community.claim"),
+      onSelect: () => account ? setModeration("claim") : tip(t("publication.signInRequired")),
+    }] : []),
+  ] : [];
   return <PagePad width="wide">
     <PageHead title={detail?.asset.metadata?.nameI18n?.[locale] || title} back={onBack}
-      actions={detail && current && firstPackage(current) && canRevise && <>
-        <Btn text onClick={() => onEditListing(detail, current)}>{t("publication.editListing")}</Btn>
-        <Btn onClick={() => onNewVersion(detail, current)}>{t("publication.newVersion")}</Btn>
+      actions={<>
+        {detail && current && firstPackage(current) && canRevise && <>
+          <Btn text onClick={() => onEditListing(detail, current)}>{t("publication.editListing")}</Btn>
+          <Btn onClick={() => onNewVersion(detail, current)}>{t("publication.newVersion")}</Btn>
+        </>}
+        {more.length > 0 && <Btn className="px-2.5" ariaLabel={t("models.more")} onClick={(event) => menu.open(event.currentTarget, more)}>⋯</Btn>}
       </>} />
     <div className="mt-4">
-      <StoreSection reloadToken={0} assetId={id} detail onAuthor={onAuthor} />
+      <StoreSection reloadToken={0} assetId={id} detail onAuthor={onAuthor} authorAvatar={detail?.ownerAvatarUrl} />
     </div>
+    {menu.node}
+    <CommunityReportDialog key={moderation} kind={moderation} assetId={id} versionId={current?.id} onClose={() => setModeration(undefined)} />
     <CatalogTransition scope={detail ? "versions" : "loading"}>
       {detail && detail.versions.length > 0 && <section className="mt-6">
         <h3 className="mb-3 mt-0 text-[16px] font-semibold">{t("publication.versions")}</h3>

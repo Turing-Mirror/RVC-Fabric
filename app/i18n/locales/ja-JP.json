@@ -2659,7 +2659,32 @@
     "catalogUnavailable": "コミュニティの一覧を更新できませんでした。",
     "refreshBeforeDownload": "一覧を更新してから、このバージョンをダウンロードしてください。",
     "update": "更新",
-    "license": "ライセンス"
+    "license": "ライセンス",
+    "avatar": "アイコン",
+    "setAvatar": "アイコンを設定",
+    "changeAvatar": "アイコンを変更",
+    "removeAvatar": "アイコンを削除",
+    "removeAvatarText": "削除すると名前の頭文字が表示されます。",
+    "avatarSaved": "アイコンを更新しました。",
+    "avatarRemoved": "アイコンを削除しました。",
+    "review": "審査",
+    "report": "通報",
+    "claim": "作者として申請",
+    "reportReason": "理由",
+    "reportDetails": "詳細",
+    "reportSent": "通報を送信しました。",
+    "reportPending": "この音色はすでに通報済みです。対応をお待ちください。",
+    "claimUrl": "元の公開ページ",
+    "claimEvidence": "証明資料",
+    "claimSent": "申請を送信しました。",
+    "claimPending": "この音色はすでに申請済みです。対応をお待ちください。",
+    "send": "送信",
+    "reason": {
+      "copyright": "著作権の侵害",
+      "content": "規約違反の内容",
+      "broken": "ファイルが使えない",
+      "other": "その他"
+    }
   },
   "publication": {
     "overview": "概要",
@@ -2773,7 +2798,14 @@
     "submittedCount": "{v1} 件中 {v0} 件を送信済み",
     "previous": "前へ",
     "status": "状態",
-    "file": "ファイル"
+    "file": "ファイル",
+    "pendingLimit": "審査待ちの投稿が上限に達しました。審査後に送信してください。",
+    "storageLimit": "アップロード容量の上限に達しました。投稿の審査完了後に再試行してください。",
+    "tooLarge": "ファイルが大きすぎます。",
+    "forbidden": "このアカウントではこの操作を行えません。",
+    "takeDown": "公開停止",
+    "takeDownConfirm": "公開停止後は、他のユーザーはこの音色を閲覧・ダウンロードできません。",
+    "takenDown": "公開を停止しました。"
   },
   "modelVersions": {
     "invalidTarget": "ボイスが存在しないか、ライブラリ内にありません。",
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "自分の声のみ：学習データ",
     "nearfieldEval": "自分の声のみ：評価データ",
     "tools": "音声処理と仮想オーディオケーブル"
+  },
+  "review": {
+    "area": {
+      "submissions": "投稿",
+      "reports": "通報",
+      "claims": "作者申請",
+      "sources": "ダウンロード元",
+      "accounts": "アカウント",
+      "acceptance": "検収データ削除"
+    },
+    "state": {
+      "pending": "審査待ち",
+      "published": "公開済み",
+      "rejected": "差し戻し",
+      "open": "未対応",
+      "resolved": "対応済み",
+      "dismissed": "却下",
+      "approved": "承認"
+    },
+    "operation": {
+      "create": "新規",
+      "new_version": "新バージョン",
+      "metadata": "情報の変更",
+      "add_sources": "ダウンロード元の追加"
+    },
+    "badge": {
+      "verified": "認証アカウント",
+      "affiliate": "関連アカウント"
+    },
+    "choose": "項目を選択してください。",
+    "empty": "記録はありません。",
+    "batch": "一括審査",
+    "publish": "公開",
+    "reject": "差し戻す",
+    "publishDone": "公開しました。",
+    "rejectDone": "差し戻しました。",
+    "publisher": "投稿アカウント",
+    "hashNeeded": "確認が必要",
+    "hashMatch": "ハッシュ一致",
+    "hashMismatch": "ハッシュ不一致",
+    "checkHash": "SHA-256 を確認",
+    "reason": "処理の説明",
+    "failed": "未完了",
+    "saved": "保存しました。",
+    "openAsset": "音色を表示",
+    "resolve": "対応済みにする",
+    "dismiss": "却下",
+    "withdrawAsset": "この音色の公開も停止する",
+    "approveClaim": "承認",
+    "claimant": "申請アカウント",
+    "accountId": "アカウント ID",
+    "badgeKind": "認証の種類",
+    "organization": "認証名",
+    "organizationEn": "英語の認証名（任意）",
+    "grantBadge": "認証を付与",
+    "revokeBadge": "認証を取り消す",
+    "noBadges": "認証アカウントはありません。",
+    "removeAvatar": "アイコンを削除",
+    "avatarRemoved": "アイコンを削除しました。",
+    "batchId": "検収バッチ ID",
+    "preview": "内容を表示",
+    "inventory": "リソース {assets} 件、投稿 {submissions} 件、アップロードファイル {uploads} 件を含みます。",
+    "cleanup": "このバッチを削除",
+    "cleaned": "削除しました。"
   }
 }

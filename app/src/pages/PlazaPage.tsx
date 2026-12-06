@@ -9,6 +9,7 @@ import { CommunityPublisher } from "../components/CommunityPublisher";
 import { CommunityModelDetail } from "../components/CommunityModelDetail";
 import { CommunitySubmissionDetail } from "../components/CommunitySubmissionDetail";
 import { CommunitySubmissions } from "../components/CommunitySubmissions";
+import { CommunityReview } from "../components/review/CommunityReview";
 import { diagnosticOf, errorSummary } from "../lib/diagnostics";
 import { editListingDraft, loadDrafts, newDraft, newVersionDraft, publication, publicationError, storeDrafts, type CatalogModel, type Draft, type ModelDetail, type PublishedVersion, type Submission } from "../lib/communityPublication";
 import { StoreSection } from "../components/StoreSection";
@@ -40,9 +41,9 @@ type PlazaProps = {
   scrollToDownloads?: number;
 };
 
-const communityPages = ["catalog", "changelog", "author", "submissions", "submission", "model", "publish", "batch"] as const;
+const communityPages = ["catalog", "changelog", "author", "submissions", "submission", "model", "publish", "batch", "review"] as const;
 type CommunityPage = (typeof communityPages)[number];
-type ModelOrigin = "catalog" | "author" | "submissions";
+type ModelOrigin = "catalog" | "author" | "submissions" | "review";
 
 type OpenModel = {
   id: string;
@@ -148,6 +149,7 @@ function PlazaPageImpl(props: PlazaProps) {
         <Catalog
           {...props}
           actions={<CommunityActions auth={auth} onPublish={() => openEditor()} onSubmissions={() => setPage("submissions")}
+            onReview={() => setPage("review")}
             onAuthor={() => { if (ownAuthorId) openAuthor(ownAuthorId); }} />}
           onAuthor={openAuthor}
           onOpenModel={(id, title, versionId) => openModel(id, title, "catalog", versionId)}
@@ -197,6 +199,7 @@ function PlazaPageImpl(props: PlazaProps) {
       <Pane id="model">
         {model && <CommunityModelDetail key={model.navigationId} id={model.id} title={model.title}
           versionId={model.versionId}
+          account={auth.account?.signedIn ? auth.account.authorId : undefined}
           owner={auth.account?.signedIn && model.management?.account === auth.account.email ? model.management?.owner : undefined}
           onBack={() => setPage(model.from)}
           onAuthor={(id) => {
@@ -205,6 +208,10 @@ function PlazaPageImpl(props: PlazaProps) {
           }}
           onNewVersion={(detail, version) => editVersion(detail.asset, version, "model")}
           onEditListing={(detail, version) => editVersion(detail.asset, version, "model", true)} />}
+      </Pane>
+      <Pane id="review">
+        {auth.permissions?.reviewer && <CommunityReview onBack={() => setPage("catalog")}
+          onOpenModel={(id, title) => openModel(id, title, "review")} />}
       </Pane>
       <Pane id="submission">
         {submission && <CommunitySubmissionDetail key={submission.id} submission={submission}

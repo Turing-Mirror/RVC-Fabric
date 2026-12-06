@@ -4185,6 +4185,7 @@ pub fn run() {
             community_account::community_account_sign_in,
             community_account::community_account_sign_out,
             community_publish::community_publication,
+            community_publish::community_review_hash,
             publication_packs::publication_read_packs,
             publication_packs::publication_read_manifest,
             publication_packs::publication_export_packs,

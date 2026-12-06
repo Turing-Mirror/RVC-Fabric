@@ -2659,7 +2659,32 @@
     "catalogUnavailable": "No se pudo actualizar el catálogo de la comunidad.",
     "refreshBeforeDownload": "Actualiza el catálogo antes de descargar esta versión.",
     "update": "Actualizar",
-    "license": "Licencia"
+    "license": "Licencia",
+    "avatar": "Avatar",
+    "setAvatar": "Establecer avatar",
+    "changeAvatar": "Cambiar avatar",
+    "removeAvatar": "Quitar avatar",
+    "removeAvatarText": "Se mostrará la inicial de tu nombre.",
+    "avatarSaved": "Avatar actualizado.",
+    "avatarRemoved": "Avatar quitado.",
+    "review": "Revisión",
+    "report": "Denunciar",
+    "claim": "Reclamar autoría",
+    "reportReason": "Motivo",
+    "reportDetails": "Detalles",
+    "reportSent": "Denuncia enviada.",
+    "reportPending": "Ya has denunciado esta voz. La denuncia está pendiente de revisión.",
+    "claimUrl": "Página de publicación original",
+    "claimEvidence": "Pruebas",
+    "claimSent": "Solicitud enviada.",
+    "claimPending": "Ya has reclamado esta voz. La solicitud está pendiente de revisión.",
+    "send": "Enviar",
+    "reason": {
+      "copyright": "Infracción de derechos de autor",
+      "content": "Contenido prohibido",
+      "broken": "Los archivos no funcionan",
+      "other": "Otro"
+    }
   },
   "publication": {
     "overview": "Resumen",
@@ -2773,7 +2798,14 @@
     "submittedCount": "{v0} de {v1} enviados",
     "previous": "Anterior",
     "status": "Estado",
-    "file": "Archivo"
+    "file": "Archivo",
+    "pendingLimit": "Has alcanzado el límite de publicaciones pendientes de revisión. Envía más cuando se revisen.",
+    "storageLimit": "Tu espacio de subida está lleno. Inténtalo de nuevo cuando se revisen tus publicaciones.",
+    "tooLarge": "El archivo es demasiado grande.",
+    "forbidden": "Esta cuenta no puede realizar esta acción.",
+    "takeDown": "Retirar",
+    "takeDownConfirm": "Una vez retirada, nadie más podrá ver ni descargar esta voz.",
+    "takenDown": "Retirado."
   },
   "modelVersions": {
     "invalidTarget": "La voz no existe o no se encuentra en la biblioteca.",
@@ -2927,5 +2959,69 @@
     "nearfieldTrain": "Solo mi voz: datos de entrenamiento",
     "nearfieldEval": "Solo mi voz: datos de evaluación",
     "tools": "Procesamiento de audio y cable de audio virtual"
+  },
+  "review": {
+    "area": {
+      "submissions": "Publicaciones",
+      "reports": "Denuncias",
+      "claims": "Reclamaciones",
+      "sources": "Fuentes de descarga",
+      "accounts": "Cuentas",
+      "acceptance": "Limpieza de pruebas"
+    },
+    "state": {
+      "pending": "Pendiente",
+      "published": "Publicado",
+      "rejected": "Devuelto",
+      "open": "Abierta",
+      "resolved": "Resuelta",
+      "dismissed": "Desestimada",
+      "approved": "Aprobada"
+    },
+    "operation": {
+      "create": "Nueva",
+      "new_version": "Nueva versión",
+      "metadata": "Cambio de datos",
+      "add_sources": "Más fuentes"
+    },
+    "badge": {
+      "verified": "Cuenta verificada",
+      "affiliate": "Cuenta afiliada"
+    },
+    "choose": "Elige un elemento para verlo.",
+    "empty": "No hay registros.",
+    "batch": "Revisión por lotes",
+    "publish": "Publicar",
+    "reject": "Devolver",
+    "publishDone": "Publicado.",
+    "rejectDone": "Devuelto.",
+    "publisher": "Cuenta que publica",
+    "hashNeeded": "Requiere comprobación",
+    "hashMatch": "El hash coincide",
+    "hashMismatch": "El hash no coincide",
+    "checkHash": "Comprobar SHA-256",
+    "reason": "Nota de la decisión",
+    "failed": "Sin completar",
+    "saved": "Guardado.",
+    "openAsset": "Ver detalles",
+    "resolve": "Resolver",
+    "dismiss": "Desestimar",
+    "withdrawAsset": "Retirar también esta voz",
+    "approveClaim": "Aprobar",
+    "claimant": "Cuenta solicitante",
+    "accountId": "ID de cuenta",
+    "badgeKind": "Tipo de distintivo",
+    "organization": "Nombre del distintivo",
+    "organizationEn": "Nombre en inglés (opcional)",
+    "grantBadge": "Conceder distintivo",
+    "revokeBadge": "Revocar distintivo",
+    "noBadges": "No hay cuentas verificadas.",
+    "removeAvatar": "Quitar avatar",
+    "avatarRemoved": "Avatar quitado.",
+    "batchId": "ID del lote de pruebas",
+    "preview": "Ver contenido",
+    "inventory": "Contiene {assets} recursos, {submissions} publicaciones y {uploads} archivos subidos.",
+    "cleanup": "Limpiar este lote",
+    "cleaned": "Limpieza completada."
   }
 }

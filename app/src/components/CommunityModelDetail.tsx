@@ -70,7 +70,7 @@ export function CommunityModelDetail({ id, title, versionId, owner, account, onB
       <StoreSection reloadToken={0} assetId={id} detail onAuthor={onAuthor} authorAvatar={detail?.ownerAvatarUrl} />
     </div>
     {menu.node}
-    <CommunityReportDialog key={moderation} kind={moderation} assetId={id} versionId={current?.id} onClose={() => setModeration(undefined)} />
+    <CommunityReportDialog kind={moderation} assetId={id} versionId={current?.id} onClose={() => setModeration(undefined)} />
     <CatalogTransition scope={detail ? "versions" : "loading"}>
       {detail && detail.versions.length > 0 && <section className="mt-6">
         <h3 className="mb-3 mt-0 text-[16px] font-semibold">{t("publication.versions")}</h3>

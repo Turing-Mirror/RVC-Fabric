@@ -123,10 +123,12 @@ export function useCommunityModels({ account, author, own, active }: {
   };
 }
 
-export function CommunityAuthorModels({ author, own, ownName, onBack, onView }: {
+export function CommunityAuthorModels({ author, own, ownName, ownAvatar, onBack, onView }: {
   author: string;
   own?: boolean;
   ownName?: string | null;
+  /** The signed-in author's current avatar, newer than a cached author page. */
+  ownAvatar?: string | null;
   onBack: () => void;
   onView: (item: CatalogModel) => void;
 }) {
@@ -134,12 +136,13 @@ export function CommunityAuthorModels({ author, own, ownName, onBack, onView }: 
   const pageActive = usePageActive();
   const active = paneActive && pageActive;
   const list = useCommunityModels({ author, own, active });
-  return <CommunityModelList list={list} ownName={ownName} ownAuthor={own} authorActive={active} onBack={onBack} onView={onView} />;
+  return <CommunityModelList list={list} ownName={ownName} ownAvatar={ownAvatar} ownAuthor={own} authorActive={active} onBack={onBack} onView={onView} />;
 }
 
-export function CommunityModelList({ list, ownName, ownAuthor, authorActive, showRetry = true, onBack, onManage, onWithdraw, onView }: {
+export function CommunityModelList({ list, ownName, ownAvatar, ownAuthor, authorActive, showRetry = true, onBack, onManage, onWithdraw, onView }: {
   list: ReturnType<typeof useCommunityModels>;
   ownName?: string | null;
+  ownAvatar?: string | null;
   ownAuthor?: boolean;
   authorActive?: boolean;
   showRetry?: boolean;
@@ -185,7 +188,7 @@ export function CommunityModelList({ list, ownName, ownAuthor, authorActive, sho
 
   return <>
     {onBack && <PageHead title={profile?.name || ownName || t("s.voiceLinkAuthor")} back={onBack}
-      lead={profile && <Avatar name={profile.name || ownName || ""} src={profile.avatarUrl} size={32} />}
+      lead={(profile || ownAvatar !== undefined) && <Avatar name={profile?.name || ownName || ""} src={ownAvatar !== undefined ? ownAvatar : profile?.avatarUrl} size={32} />}
       actions={<CommunityAuthorProfileActions fallback={profile?.link} own={ownAuthor} active={authorActive} />} />}
     <div className="mb-4 mt-3"><SearchBox value={query} ariaLabel={uiText("ui.common.search")} onChange={setQuery} /></div>
     <div ref={results} aria-busy={busy}>

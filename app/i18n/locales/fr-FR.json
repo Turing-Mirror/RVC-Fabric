@@ -2684,7 +2684,8 @@
       "content": "Contenu interdit",
       "broken": "Fichiers inutilisables",
       "other": "Autre"
-    }
+    },
+    "claimUrlInvalid": "Saisissez un lien commençant par https://."
   },
   "publication": {
     "overview": "Vue d'ensemble",
@@ -2805,7 +2806,7 @@
     "forbidden": "Ce compte ne peut pas effectuer cette action.",
     "takeDown": "Retirer",
     "takeDownConfirm": "Une fois le retrait effectué, personne d’autre ne pourra voir ni télécharger cette voix.",
-    "takenDown": "Retiré."
+    "takenDown": "Retirée."
   },
   "modelVersions": {
     "invalidTarget": "La voix n'existe pas ou ne se trouve pas dans la bibliothèque.",
@@ -2971,12 +2972,13 @@
     },
     "state": {
       "pending": "En attente",
-      "published": "Publié",
-      "rejected": "Renvoyé",
+      "published": "Publiée",
+      "rejected": "Renvoyée",
       "open": "Ouvert",
       "resolved": "Traité",
       "dismissed": "Rejeté",
-      "approved": "Approuvé"
+      "approved": "Approuvée",
+      "claimRejected": "Refusée"
     },
     "operation": {
       "create": "Nouvelle",
@@ -2993,8 +2995,8 @@
     "batch": "Traitement groupé",
     "publish": "Publier",
     "reject": "Renvoyer",
-    "publishDone": "Publié.",
-    "rejectDone": "Renvoyé.",
+    "publishDone": "Publiée.",
+    "rejectDone": "Renvoyée.",
     "publisher": "Compte de publication",
     "hashNeeded": "Vérification requise",
     "hashMatch": "Empreinte identique",
@@ -3003,7 +3005,7 @@
     "reason": "Note de décision",
     "failed": "Non terminé",
     "saved": "Enregistré.",
-    "openAsset": "Voir le détail",
+    "openAsset": "Voir la voix",
     "resolve": "Traiter",
     "dismiss": "Rejeter",
     "withdrawAsset": "Retirer aussi cette voix",
@@ -3020,8 +3022,18 @@
     "avatarRemoved": "Avatar supprimé.",
     "batchId": "Identifiant du lot de test",
     "preview": "Afficher le contenu",
-    "inventory": "Contient {assets} ressources, {submissions} publications et {uploads} fichiers envoyés.",
+    "inventory": "Contient {assets} voix, {submissions} publications, {uploads} fichiers envoyés, {reports} signalements et {claims} revendications.",
     "cleanup": "Nettoyer ce lot",
-    "cleaned": "Nettoyage terminé."
+    "cleaned": "Nettoyage terminé.",
+    "rejectClaim": "Refuser",
+    "sourceState": {
+      "source_changed": "Source modifiée",
+      "unavailable": "Téléchargement impossible",
+      "auth_required": "Connexion requise",
+      "rate_limited": "Requêtes limitées"
+    },
+    "revokeBadgeText": "Après la révocation, le compte {id} n’affiche plus la marque de vérification.",
+    "removeAvatarText": "Après la suppression, l’avatar du compte {id} n’est plus affiché.",
+    "cleanupText": "Le nettoyage supprime les données de test du lot {id}. Cette action est irréversible."
   }
 }

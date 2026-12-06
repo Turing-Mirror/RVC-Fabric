@@ -2684,7 +2684,8 @@
       "content": "규정 위반 내용",
       "broken": "파일을 사용할 수 없음",
       "other": "기타"
-    }
+    },
+    "claimUrlInvalid": "https://로 시작하는 링크를 입력해 주세요."
   },
   "publication": {
     "overview": "개요",
@@ -2976,7 +2977,8 @@
       "open": "미처리",
       "resolved": "처리됨",
       "dismissed": "기각됨",
-      "approved": "승인됨"
+      "approved": "승인됨",
+      "claimRejected": "거절됨"
     },
     "operation": {
       "create": "새 게시물",
@@ -3020,8 +3022,18 @@
     "avatarRemoved": "프로필 사진을 삭제했습니다.",
     "batchId": "검수 배치 ID",
     "preview": "내용 보기",
-    "inventory": "리소스 {assets}개, 게시물 {submissions}개, 업로드 파일 {uploads}개가 포함되어 있습니다.",
+    "inventory": "음색 {assets}개, 게시물 {submissions}개, 업로드 파일 {uploads}개, 신고 {reports}개, 작자 확인 신청 {claims}개가 포함되어 있습니다.",
     "cleanup": "이 배치 정리",
-    "cleaned": "정리했습니다."
+    "cleaned": "정리했습니다.",
+    "rejectClaim": "거절",
+    "sourceState": {
+      "source_changed": "원본 변경됨",
+      "unavailable": "다운로드할 수 없음",
+      "auth_required": "로그인 필요",
+      "rate_limited": "요청 제한됨"
+    },
+    "revokeBadgeText": "취소하면 계정 {id}에 인증 표시가 더 이상 나타나지 않습니다.",
+    "removeAvatarText": "삭제하면 계정 {id}의 아바타가 더 이상 표시되지 않습니다.",
+    "cleanupText": "정리하면 배치 {id}의 테스트 데이터가 삭제되며 되돌릴 수 없습니다."
   }
 }

@@ -2684,7 +2684,8 @@
       "content": "規約違反の内容",
       "broken": "ファイルが使えない",
       "other": "その他"
-    }
+    },
+    "claimUrlInvalid": "https:// で始まるリンクを入力してください。"
   },
   "publication": {
     "overview": "概要",
@@ -2804,7 +2805,7 @@
     "tooLarge": "ファイルが大きすぎます。",
     "forbidden": "このアカウントではこの操作を行えません。",
     "takeDown": "公開停止",
-    "takeDownConfirm": "公開停止後は、他のユーザーはこの音色を閲覧・ダウンロードできません。",
+    "takeDownConfirm": "公開停止後は、他のユーザーはこの音色を閲覧またはダウンロードできません。",
     "takenDown": "公開を停止しました。"
   },
   "modelVersions": {
@@ -2976,7 +2977,8 @@
       "open": "未対応",
       "resolved": "対応済み",
       "dismissed": "却下",
-      "approved": "承認"
+      "approved": "承認",
+      "claimRejected": "却下"
     },
     "operation": {
       "create": "新規",
@@ -3020,8 +3022,18 @@
     "avatarRemoved": "アイコンを削除しました。",
     "batchId": "検収バッチ ID",
     "preview": "内容を表示",
-    "inventory": "リソース {assets} 件、投稿 {submissions} 件、アップロードファイル {uploads} 件を含みます。",
+    "inventory": "音色 {assets} 件、投稿 {submissions} 件、アップロードファイル {uploads} 件、通報 {reports} 件、申請 {claims} 件を含みます。",
     "cleanup": "このバッチを削除",
-    "cleaned": "削除しました。"
+    "cleaned": "削除しました。",
+    "rejectClaim": "却下",
+    "sourceState": {
+      "source_changed": "配布元が変更されました",
+      "unavailable": "ダウンロードできません",
+      "auth_required": "ログインが必要です",
+      "rate_limited": "アクセスが制限されています"
+    },
+    "revokeBadgeText": "取り消すと、アカウント {id} に認証マークは表示されなくなります。",
+    "removeAvatarText": "削除すると、アカウント {id} のアバターは表示されなくなります。",
+    "cleanupText": "クリーンアップすると、バッチ {id} のテストデータは削除され、元に戻せません。"
   }
 }

@@ -2684,7 +2684,8 @@
       "content": "Contenido prohibido",
       "broken": "Los archivos no funcionan",
       "other": "Otro"
-    }
+    },
+    "claimUrlInvalid": "Introduce un enlace que empiece por https://."
   },
   "publication": {
     "overview": "Resumen",
@@ -2805,7 +2806,7 @@
     "forbidden": "Esta cuenta no puede realizar esta acción.",
     "takeDown": "Retirar",
     "takeDownConfirm": "Una vez retirada, nadie más podrá ver ni descargar esta voz.",
-    "takenDown": "Retirado."
+    "takenDown": "Retirada."
   },
   "modelVersions": {
     "invalidTarget": "La voz no existe o no se encuentra en la biblioteca.",
@@ -2971,12 +2972,13 @@
     },
     "state": {
       "pending": "Pendiente",
-      "published": "Publicado",
-      "rejected": "Devuelto",
+      "published": "Publicada",
+      "rejected": "Devuelta",
       "open": "Abierta",
       "resolved": "Resuelta",
       "dismissed": "Desestimada",
-      "approved": "Aprobada"
+      "approved": "Aprobada",
+      "claimRejected": "Rechazada"
     },
     "operation": {
       "create": "Nueva",
@@ -2993,8 +2995,8 @@
     "batch": "Revisión por lotes",
     "publish": "Publicar",
     "reject": "Devolver",
-    "publishDone": "Publicado.",
-    "rejectDone": "Devuelto.",
+    "publishDone": "Publicada.",
+    "rejectDone": "Devuelta.",
     "publisher": "Cuenta que publica",
     "hashNeeded": "Requiere comprobación",
     "hashMatch": "El hash coincide",
@@ -3003,7 +3005,7 @@
     "reason": "Nota de la decisión",
     "failed": "Sin completar",
     "saved": "Guardado.",
-    "openAsset": "Ver detalles",
+    "openAsset": "Ver voz",
     "resolve": "Resolver",
     "dismiss": "Desestimar",
     "withdrawAsset": "Retirar también esta voz",
@@ -3020,8 +3022,18 @@
     "avatarRemoved": "Avatar quitado.",
     "batchId": "ID del lote de pruebas",
     "preview": "Ver contenido",
-    "inventory": "Contiene {assets} recursos, {submissions} publicaciones y {uploads} archivos subidos.",
+    "inventory": "Contiene {assets} voces, {submissions} publicaciones, {uploads} archivos subidos, {reports} denuncias y {claims} reclamaciones.",
     "cleanup": "Limpiar este lote",
-    "cleaned": "Limpieza completada."
+    "cleaned": "Limpieza completada.",
+    "rejectClaim": "Rechazar",
+    "sourceState": {
+      "source_changed": "Origen modificado",
+      "unavailable": "No se puede descargar",
+      "auth_required": "Requiere iniciar sesión",
+      "rate_limited": "Solicitudes limitadas"
+    },
+    "revokeBadgeText": "Tras revocarla, la cuenta {id} dejará de mostrar la marca de verificación.",
+    "removeAvatarText": "Tras eliminarlo, el avatar de la cuenta {id} dejará de mostrarse.",
+    "cleanupText": "La limpieza elimina los datos de prueba del lote {id}. Esta acción no se puede deshacer."
   }
 }

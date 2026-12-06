@@ -39,14 +39,23 @@ jobs:
         working-directory: app
         run: |
           npm run lint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npx tsc --noEmit -p .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run check:i18n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npx vite build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test the catalog builder
         run: |
           python -m pip install pyyaml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest tests.test_build_catalog
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare the engine payload
+        run: python scripts/prepare_engine_payload.py
       - name: Lint the backend
         working-directory: app/src-tauri
         run: cargo clippy --locked --lib --tests -- -D warnings

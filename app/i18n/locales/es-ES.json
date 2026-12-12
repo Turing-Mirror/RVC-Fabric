@@ -966,7 +966,6 @@
     "59f6a509e7": "Ajusta la ganancia de salida tras la conversión para equilibrar el volumen final.",
     "5abed96e7d": "No listo (requiere instalación)",
     "5acba95590": "Curvas de ajuste predefinidas. Tras elegir una, ajuste con los controles deslizantes.",
-    "5b254c438b": "Volver a la Comunidad",
     "5b422f44dd": "Descargue el conjunto de modelos base correspondiente a la frecuencia de muestreo deseada (uno de tres). Descargue primero los «Recursos del motor» antes que los modelos base.",
     "5b6259b315": "Siguiente voz",
     "5b833d9334": "Aceleración CUDA Graph (solo NVIDIA)",
@@ -2952,9 +2951,9 @@
       "submissions": "Publicaciones",
       "reports": "Denuncias",
       "claims": "Reclamaciones",
-      "sources": "Fuentes de descarga",
+      "sources": "Fuentes",
       "accounts": "Cuentas",
-      "acceptance": "Limpieza de pruebas",
+      "acceptance": "Limpieza",
       "announcements": "Avisos"
     },
     "state": {
@@ -3074,6 +3073,7 @@
       "publish": "Publicar",
       "preview": "Vista previa",
       "discard": "Descartar",
+      "discardText": "Los cambios no se guardarán.",
       "none": "Todavía no hay avisos.",
       "saved": "Guardado.",
       "published": "Publicado.",

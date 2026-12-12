@@ -89,7 +89,7 @@ function ReportDetail({ item, onOpenModel, onDone }: { item: Report; onOpenModel
       <Btn primary busy={busy} disabled={busy || !resolution.trim()} onClick={() => void decide("resolved")}>{t("review.resolve")}</Btn>
       <Btn busy={busy} disabled={busy || !resolution.trim() || withdraw} onClick={() => void decide("dismissed")}>{t("review.dismiss")}</Btn>
     </> : undefined}>
-    <div className="max-w-[var(--page-w-read)] space-y-4 text-[13px]">
+    <div className="space-y-4 text-[13px]">
       <p className="m-0 font-medium">{reasonLabel(item.reason)}</p>
       {item.details && <p className="m-0 whitespace-pre-wrap break-words">{item.details}</p>}
       {item.resolution && <p className="m-0 whitespace-pre-wrap break-words text-[var(--help)]">{item.resolution}</p>}
@@ -128,7 +128,7 @@ function ClaimDetail({ item, onOpenModel, onDone }: { item: Claim; onOpenModel: 
       <Btn primary busy={busy} disabled={busy || !reason.trim()} onClick={() => void decide("approve")}>{t("review.approveClaim")}</Btn>
       <Btn danger busy={busy} disabled={busy || !reason.trim()} onClick={() => void decide("reject")}>{t("review.rejectClaim")}</Btn>
     </> : undefined}>
-    <div className="max-w-[var(--page-w-read)] space-y-4 text-[13px]">
+    <div className="space-y-4 text-[13px]">
       <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
         <dt className="text-[var(--meta)]">{t("review.claimant")}</dt><dd className="m-0 break-all">{item.claimantId}</dd>
       </dl>

@@ -966,7 +966,6 @@
     "59f6a509e7": "Règle le gain de sortie après conversion pour équilibrer le volume final.",
     "5abed96e7d": "Pas prêt (installation requise)",
     "5acba95590": "Courbes de réglage prédéfinies. Après en avoir choisi une, ajustez avec les curseurs.",
-    "5b254c438b": "Retour à la Communauté",
     "5b422f44dd": "Téléchargez le jeu de modèles de base correspondant à la fréquence d'échantillonnage souhaitée (un parmi trois). Téléchargez d'abord les « Ressources moteur » ci-dessus avant les modèles de base.",
     "5b6259b315": "Voix suivante",
     "5b833d9334": "Accélération CUDA Graph (NVIDIA uniquement)",
@@ -2952,9 +2951,9 @@
       "submissions": "Publications",
       "reports": "Signalements",
       "claims": "Revendications",
-      "sources": "Sources de téléchargement",
+      "sources": "Sources",
       "accounts": "Comptes",
-      "acceptance": "Nettoyage des tests",
+      "acceptance": "Nettoyage",
       "announcements": "Annonces"
     },
     "state": {
@@ -3074,6 +3073,7 @@
       "publish": "Publier",
       "preview": "Aperçu",
       "discard": "Abandonner",
+      "discardText": "Vos modifications ne seront pas enregistrées.",
       "none": "Aucune annonce pour l’instant.",
       "saved": "Enregistrée.",
       "published": "Publiée.",

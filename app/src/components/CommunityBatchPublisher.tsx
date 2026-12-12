@@ -277,11 +277,10 @@ export function CommunityBatchPublisher({ auth, sourceLink = "", onBack, onSubmi
   useErrorNoticeEffect(error, { key: "community-batch", feature: "store" });
 
   return <PagePad width="wide">
-    <PageHead title={t("publication.batch")} actions={<>
-      <Btn disabled={Boolean(busy)} onClick={() => void persist(true)}>{uiText("ui.common.back")}</Btn>
+    <PageHead title={t("publication.batch")} back={() => { if (busy) return; if (ready) void persist(true); else onBack(); }} actions={<>
       <Btn disabled={!ready || Boolean(busy)} onClick={() => void persist()}>{t("publication.save")}</Btn>
     </>} />
-    <SegmentControl value={step} options={steps.map((id) => ({ id, label: labels[id], disabled: id !== "source" && !rows.length }))}
+    <SegmentControl className="mt-3" value={step} options={steps.map((id) => ({ id, label: labels[id], disabled: id !== "source" && !rows.length }))}
       onChange={(value) => { if (!busy) setStep(value as Step); }} />
     <Panes value={step} order={steps} transition="slide" className="mt-4" keepScroll>
       <Pane id="source">

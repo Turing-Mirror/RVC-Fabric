@@ -175,7 +175,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
   return (
     <PagePad width="wide">
       <PageHead title={t(metadataOnly ? "publication.editListing" : draft.assetId ? "publication.newVersion" : "publication.title")}
-        back={busy ? undefined : () => onBack(draft)} actions={
+        back={() => { if (!busy) onBack(draft); }} actions={
         <>
           {draft.assetId === undefined && !draft.previousSubmissionId && <Btn disabled={Boolean(busy)} onClick={() => onBatch(draft)}>{t("publication.batch")}</Btn>}
           <Btn disabled={Boolean(busy)} onClick={() => onMySubmissions(draft)}>{t("community.submissions")}</Btn>
@@ -198,7 +198,7 @@ export function CommunityPublisher({ initial, auth, onBack, onSave, onSubmitted,
           </p>}
         </div>
       </div>}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className={`mb-4 flex flex-wrap items-center gap-3 ${previous ? "" : "mt-3"}`}>
         <SegmentControl value={step} onChange={(next) => { setStep(next); setError(""); }}
           options={steps.filter((id) => !metadataOnly || id !== "source").map((id) => ({
             id, label: labels[id],

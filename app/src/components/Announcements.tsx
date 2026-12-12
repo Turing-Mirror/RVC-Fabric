@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Modal, Tag, useLatest } from "trm-ui";
+import { Modal, Tag, useLatest, useNotify } from "trm-ui";
 import { Btn } from "./ui";
 import { Nudge } from "./Nudge";
 import { useI18n } from "../i18n";
+import type { LocaleCode } from "../i18n/types";
 import { openExternal } from "../lib/external";
 import {
   announcementDate,
@@ -11,9 +12,10 @@ import {
   type Announcement,
 } from "../lib/announcements";
 
-function useText(item: Announcement) {
-  const { locale } = useI18n();
-  return announcementText(item, locale);
+/** The text in `locale`, or in the interface language. */
+function useText(item: Announcement, locale?: LocaleCode) {
+  const { locale: uiLocale } = useI18n();
+  return announcementText(item, locale ?? uiLocale);
 }
 
 /** The level mark and the date, on one line under or beside the title. */
@@ -29,7 +31,7 @@ function Meta({ item }: { item: Announcement }) {
 
 function Body({ text, className = "" }: { text: string; className?: string }) {
   return (
-    <div className={`text-[13px] text-[var(--ink-muted)] leading-relaxed space-y-2 ${className}`}>
+    <div className={`text-[13px] text-[var(--ink-muted)] leading-relaxed space-y-2 select-text ${className}`}>
       {paragraphs(text).map((part, i) => (
         <p key={i} className="m-0 whitespace-pre-line [overflow-wrap:anywhere]">{part}</p>
       ))}
@@ -37,35 +39,52 @@ function Body({ text, className = "" }: { text: string; className?: string }) {
   );
 }
 
-function LinkButton({ item, primary = false }: { item: Announcement; primary?: boolean }) {
+function LinkButton({ item, locale, primary = false, onOpened }: {
+  item: Announcement;
+  locale?: LocaleCode;
+  primary?: boolean;
+  onOpened?: () => void;
+}) {
   const { t } = useI18n();
-  const text = useText(item);
+  const { tip } = useNotify();
+  const text = useText(item, locale);
   if (!item.actionUrl) return null;
   const url = item.actionUrl;
   return (
-    <Btn primary={primary} onClick={() => void openExternal(url)}>
+    <Btn primary={primary} onClick={() => {
+      openExternal(url).then(() => onOpened?.(), () => tip(t("community.linkFailed")));
+    }}>
       {text.actionLabel?.trim() || t("announcements.openLink")}
     </Btn>
   );
 }
 
 /** The whole announcement in a dialog: important ones at startup, others from "查看详情". */
-export function AnnouncementDialog({ item, onClose }: { item: Announcement | null; onClose: () => void }) {
-  const { t, locale } = useI18n();
+export function AnnouncementDialog({ item, locale, onClose }: {
+  item: Announcement | null;
+  /** The language to show; defaults to the interface language. */
+  locale?: LocaleCode;
+  onClose: () => void;
+}) {
+  const { t, locale: uiLocale } = useI18n();
   // Keep the content while the dialog plays its closing animation.
   const shown = useLatest(item);
-  const text = shown ? announcementText(shown, locale) : null;
+  const text = shown ? announcementText(shown, locale ?? uiLocale) : null;
   return (
     <Modal open={Boolean(item)} onClose={onClose} label={text?.title ?? ""} width={480}>
       {shown && text ? (
         <div className="p-6" inert={!item}>
-          <h2 className="m-0 text-[15px] font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">{text.title}</h2>
+          <h2 className="m-0 text-[15px] font-semibold text-[var(--ink)] select-text [overflow-wrap:anywhere]">{text.title}</h2>
           <div className="mt-2">
             <Meta item={shown} />
           </div>
-          {text.body ? <Body text={text.body} className="mt-4" /> : null}
+          {text.body ? (
+            <div className="mt-4 max-h-[min(55vh,480px)] overflow-y-auto">
+              <Body text={text.body} />
+            </div>
+          ) : null}
           <div className="mt-6 flex justify-end gap-2 flex-wrap">
-            <LinkButton item={shown} />
+            <LinkButton item={shown} locale={locale} />
             <Btn primary onClick={onClose}>{t("announcements.gotIt")}</Btn>
           </div>
         </div>
@@ -80,21 +99,31 @@ export function AnnouncementDialog({ item, onClose }: { item: Announcement | nul
  */
 export function AnnouncementNudge({
   item,
+  locale,
   onDismiss,
   onDetail,
 }: {
   item: Announcement;
+  /** The language to show; defaults to the interface language. */
+  locale?: LocaleCode;
   onDismiss: () => void;
   onDetail: () => void;
 }) {
   const { t } = useI18n();
-  const text = useText(item);
+  const text = useText(item, locale);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [clipped, setClipped] = useState(false);
   useLayoutEffect(() => {
     const el = bodyRef.current;
+    setClipped(false);
     if (!el) return;
-    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    // Once the body overflows it stays "clipped": the narrower detail button
+    // would otherwise give the text room back and swap the buttons forever.
+    let locked = false;
+    const measure = () => {
+      if (el.scrollHeight > el.clientHeight + 1) locked = true;
+      setClipped(locked);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -109,14 +138,16 @@ export function AnnouncementNudge({
           {clipped ? (
             <Btn primary onClick={onDetail}>{t("announcements.detail")}</Btn>
           ) : (
-            <LinkButton item={item} primary />
+            <LinkButton item={item} locale={locale} primary onOpened={onDismiss} />
           )}
         </>
       }
     >
-      <div ref={bodyRef} className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]">
-        {paragraphs(text.body).join("\n")}
-      </div>
+      {text.body ? (
+        <div ref={bodyRef} className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]">
+          {paragraphs(text.body).join("\n")}
+        </div>
+      ) : null}
     </Nudge>
   );
 }
@@ -127,7 +158,7 @@ export function AnnouncementRow({ item }: { item: Announcement }) {
   return (
     <div className="py-3">
       <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap">
-        <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">{text.title}</span>
+        <span className="text-[15px] font-semibold select-text [overflow-wrap:anywhere]">{text.title}</span>
         <Meta item={item} />
       </div>
       {text.body ? <Body text={text.body} className="mt-2" /> : null}

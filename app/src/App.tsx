@@ -1236,13 +1236,13 @@ export default function App() {
     };
   }, []);
 
-  const startupClear = !showLangGate && !showProvision && !needsMigration && !audioTools.open && !guide.open;
+  const startupClear = langGateChecked && !showLangGate && !showProvision && !needsMigration && !audioTools.open && !guide.open;
   const unseenAnnouncements = announcements.items.filter((item) => !announcements.seen.has(item.id));
   const importantAnnouncement = !announcementShown.important && startupClear
     ? unseenAnnouncements.find((item) => item.level === "important") ?? null
     : null;
   const announcementDialog = announcementDetail ?? importantAnnouncement;
-  const noticeAnnouncement = !announcementShown.notice && !announcementDialog
+  const noticeAnnouncement = !announcementShown.notice && !announcementDialog && startupClear
     ? unseenAnnouncements.find((item) => item.level === "notice") ?? null
     : null;
   const closeAnnouncement = (item: Announcement) => {

@@ -39,11 +39,13 @@ afterEach(() => {
 
 it("saves entry bindings by stable entry id", async () => {
   mounted = mount(<I18nProvider><AudioHotkeyEditor entryId="entry-7" entries={[{ id: "entry-7", name: "片段" }]} /></I18nProvider>);
-  await tick();
-  const add = Array.from(mounted.container.querySelectorAll("button"))
-    .find((button) => button.textContent === "添加快捷键");
-  expect(add).toBeDefined();
-  act(() => add!.click());
+  const container = mounted.container;
+  const add = await vi.waitFor(() => {
+    const button = Array.from(container.querySelectorAll("button")).find((node) => node.textContent === "添加快捷键");
+    expect(button).toBeDefined();
+    return button!;
+  });
+  act(() => add.click());
   await tick();
   expect(bindings).toMatchObject([{ action: "play-entry", target_entry_id: "entry-7", combo: "", scope: "window" }]);
 });

@@ -65,7 +65,7 @@ export function announcementText(item: Announcement, locale: LocaleCode): Announ
 export function sortAnnouncements(items: Announcement[]): Announcement[] {
   return [...items].sort((a, b) => {
     if (a.level !== b.level) return a.level === "important" ? -1 : 1;
-    return b.startsAt.localeCompare(a.startsAt);
+    return Date.parse(b.startsAt) - Date.parse(a.startsAt);
   });
 }
 

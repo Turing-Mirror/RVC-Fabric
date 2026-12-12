@@ -6,10 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, memo, type MouseEven
 import { CoverPlaceholder, SearchBox, ThumbImage, usePageActive } from "trm-ui";
 import { SegmentControl } from "../components/SegmentControl";
 import { Pager } from "../components/Pager";
-import { AdBanner } from "../components/AdBanner";
 import { DspPresetGrid, type DspPreset } from "../components/DspPresetGrid";
 import { DspPresetEditor } from "../components/DspPresetEditor";
-import { openExternal, type PlazaItem } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { tip } from "../lib/glossary";
 import { resolveCover, useCoverCache } from "../lib/cover";
 import {
@@ -73,16 +72,14 @@ type SortKey = "default" | "name" | "index";
 type Kind = "rvc" | "dsp";
 
 export type ModelsPageProps = {
-  /** 跳到广场。社区音色现在住在那儿。 */
-  onOpenPlaza?: () => void;
+  /** 跳到社区页。社区音色在那里。 */
+  onOpenCommunityPage?: () => void;
   /** 从首页进来时直接停在 DSP 预设。 */
   focusKind?: Kind;
   /** 加一就再切一次 focusKind（连点首页入口也要生效）。 */
   focusNonce?: number;
   /** 将手动切换回写给导航层，离开重进时保留用户最新选择。 */
   onKindChange?: (kind: Kind) => void;
-  /** Models-page placement, owned by App so the feed is fetched once. */
-  banner?: PlazaItem | null;
   /** 总控已提交的「使用中」音色身份（modelKey 形式）；空串 = 没有在用的音色。 */
   currentId?: string;
   onVoiceChange?: (info: {
@@ -96,11 +93,10 @@ export type ModelsPageProps = {
 };
 
 function ModelsPageImpl({
-  banner = null,
   currentId = "",
   onVoiceChange,
   onDspChange,
-  onOpenPlaza,
+  onOpenCommunityPage,
   focusKind,
   focusNonce = 0,
   onKindChange,
@@ -499,10 +495,10 @@ function ModelsPageImpl({
         sub={statusSub}
         actions={
           <>
-            {/* 社区音色搬到广场了（那边是整页，放得下封面网格；这里的
+            {/* 社区音色搬到社区页了（那边是整页，放得下封面网格；这里的
                 对话框最宽 720px，只塞得下一列文字行）。入口留着 —— 用户
-                找音色的第一反应是来模型页，不该让他自己猜要去广场。 */}
-            <Btn primary onClick={() => onOpenPlaza?.()}>{t("s.b2be174f0f")}</Btn>
+                找音色的第一反应是来模型页，不该让他自己猜要去社区页。 */}
+            <Btn primary onClick={() => onOpenCommunityPage?.()}>{t("s.b2be174f0f")}</Btn>
             <Btn
               disabled={busy}
               onClick={async () => {
@@ -543,8 +539,6 @@ function ModelsPageImpl({
 
       <ExportVoicePackages key={exportInstance} open={active && exportOpen} onClose={() => setExportOpen(false)}
         voices={models.filter((model) => model.dir && !model.missing).map((model) => ({ id: model.dir, name: model.name }))} />
-
-      <AdBanner banner={banner} />
 
       <Block>
         <div className="flex items-center gap-3 flex-wrap mb-[18px]">

@@ -6,7 +6,7 @@ import {
 import { useI18n } from "../../i18n";
 import { validUrl } from "../../lib/communityPublication";
 import { admin, hashDownload, needsHash, type ReviewResult, type ReviewSubmission } from "../../lib/communityReview";
-import { openExternal } from "../../lib/plaza";
+import { openExternal } from "../../lib/external";
 import { useSubmissionCover } from "../../hooks/useSubmissionCover";
 import { Btn } from "../ui";
 import { Pager } from "../Pager";

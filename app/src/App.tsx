@@ -24,7 +24,7 @@ import { followLinks } from "./lib/links";
 import { QrDialog } from "./components/QrDialog";
 import { WebDialogHost } from "./components/WebDialog";
 import { NativeDialogHint } from "./components/NativeDialogHint";
-import { openExternal } from "./lib/plaza";
+import { openExternal } from "./lib/external";
 import { comboFromEvent, localAudioHotkeyMap, localHotkeyMap, typingInto, type AudioHotkeyBinding } from "./lib/hotkeys";
 import { PageHost } from "./components/PageHost";
 import { ProvisionGate } from "./components/ProvisionGate";
@@ -37,7 +37,10 @@ import { useEngine } from "./hooks/useEngine";
 import { useMobile } from "./hooks/useMobile";
 import { useSlowDiskHint } from "./hooks/useSlowDiskHint";
 import { useModalKeys } from "./hooks/useModalKeys";
-import { usePlaza } from "./hooks/usePlaza";
+import { useChangelog } from "./hooks/useChangelog";
+import { useAnnouncements } from "./hooks/useAnnouncements";
+import { AnnouncementDialog, AnnouncementNudge } from "./components/Announcements";
+import type { Announcement } from "./lib/announcements";
 import { getConfig, onConfigPatch, setConfig, type Config } from "./lib/config";
 import { deactivateDsp, forceKillEngine } from "./lib/engine";
 import type { PageId } from "./lib/nav";
@@ -69,8 +72,8 @@ const ModelsPage = lazy(() =>
 const MorePage = lazy(() =>
   import("./pages/MorePage").then((m) => ({ default: m.MorePage })),
 );
-const PlazaPage = lazy(() =>
-  import("./pages/PlazaPage").then((m) => ({ default: m.PlazaPage })),
+const CommunityPage = lazy(() =>
+  import("./pages/CommunityPage").then((m) => ({ default: m.CommunityPage })),
 );
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
@@ -79,7 +82,7 @@ const SettingsPage = lazy(() =>
 /** 空闲时把其余页面包预取回来：首屏先快，翻页不再等加载（本地 chunk 极快）。 */
 function prefetchPages() {
   void import("./pages/ModelsPage");
-  void import("./pages/PlazaPage");
+  void import("./pages/CommunityPage");
   void import("./pages/SettingsPage");
   void import("./pages/HelpPage");
   void import("./pages/MorePage");
@@ -126,10 +129,10 @@ export default function App() {
   const [extrasReason, setExtrasReason] = useState("");
   const [extrasFilter, setExtrasFilter] = useState<ExtrasFilter>("all");
   const [scrollToDownloads, setScrollToDownloads] = useState(0);
-  // 下载区落点只是一次性导航请求。离开广场后清掉，避免重新进入广场时
+  // 下载区落点只是一次性导航请求。离开社区页后清掉，避免重新进入社区页时
   // 把上一次已经完成的请求当成新请求，再次滚到下载区。
   useEffect(() => {
-    if (page === "plaza") return;
+    if (page === "community") return;
     setScrollToDownloads(0);
     setExtrasReason("");
     setExtrasFilter("all");
@@ -259,7 +262,11 @@ export default function App() {
   // on every heartbeat and forcing the memoised pages to rebuild.
   const engineRef = useRef(engine);
   engineRef.current = engine;
-  const plaza = usePlaza();
+  const changelog = useChangelog();
+  const announcements = useAnnouncements();
+  // 一次启动最多弹一条重要公告、在底部提示一条普通公告，其余等下次启动。
+  const [announcementShown, setAnnouncementShown] = useState({ important: false, notice: false });
+  const [announcementDetail, setAnnouncementDetail] = useState<Announcement | null>(null);
   const { syncParams, refreshProvision, noteSwap } = engine;
 
   // Telemetry consent: ask only after the user has actually got value out of
@@ -670,21 +677,20 @@ export default function App() {
     setHelpFocusNonce((n) => n + 1);
     setPage("help");
   }, []);
-  // 「下载模型」现在住在广场，「其他」页和工具入口都是跳过来。
+  // 「下载模型」现在在社区页，「其他」页和工具入口都是跳过来。
   //
   // 以前它是「其他」页上弹的一个框。同一件事在两个地方各有一份实现，改一个
   // 忘一个是迟早的；而且用户在弹框里下完东西，关掉之后回到的还是「其他」页，
   // 跟他刚做的事没有任何关系。
   const openDownloadModels = useCallback(
     (reason?: string, filter?: ExtrasFilter) => {
-      plaza.markSeen();
-      setPage("plaza");
+      setPage("community");
       setExtrasReason(reason || "");
       setExtrasFilter(filter || "all");
-      // 加一 = 「再滚一次」。广场很长，不滚过去用户看不见自己被带到哪了。
+      // 加一 = 「再滚一次」。社区页很长，不滚过去用户看不见自己被带到哪了。
       setScrollToDownloads((n) => n + 1);
     },
-    [plaza],
+    [],
   );
 
   useEffect(() => {
@@ -730,7 +736,7 @@ export default function App() {
   // 跳过运行时：反馈须知看完之后再问音频组件，两个窗口不叠在一起。
 
   // 工具窗口（人声分离 / 训练音色）点「下载模型」时发过来的。那边是独立的
-  // webview，没有广场可去，只能把主窗口叫到前面再让它跳。
+  // webview，没有社区页可去，只能把主窗口叫到前面再让它跳。
   useEffect(() => {
     let un: (() => void) | undefined;
     void listen<{ reason?: string; filter?: string }>(
@@ -768,8 +774,6 @@ export default function App() {
     void listen("open-audio", () => setPage("audio")).then((f) => { un = f; });
     return () => dropListen(un);
   }, []);
-  // 进广场同时把小红点消掉 —— 和顶栏点「广场」是同一件事，不能只有一条路
-  // 清红点，否则从模型页进来的用户那个点永远亮着。
   const stopDsp = useCallback(() => {
     setDspId("");
     void deactivateDsp()
@@ -795,12 +799,13 @@ export default function App() {
       .catch(() => { });
   }, [syncParams]);
 
-  const openPlaza = useCallback(() => {
-    plaza.markSeen();
-    setPage("plaza");
-  }, [plaza]);
-  const { reload: plazaReload } = plaza;
-  const reloadPlaza = useCallback(() => void plazaReload(), [plazaReload]);
+  const openCommunityPage = useCallback(() => setPage("community"), []);
+  const { reload: changelogReload } = changelog;
+  const { reload: announcementsReload } = announcements;
+  const reloadCommunity = useCallback(() => {
+    void changelogReload();
+    void announcementsReload();
+  }, [changelogReload, announcementsReload]);
 
   // 引擎合约：swapModel 的 resolve/reject 就是「这次请求真正换入/失败」
   // 的全部结论 —— 壳层只在精确 seq+路径 committed 后才放行。不许再用
@@ -1231,6 +1236,21 @@ export default function App() {
     };
   }, []);
 
+  const startupClear = !showLangGate && !showProvision && !needsMigration && !audioTools.open && !guide.open;
+  const unseenAnnouncements = announcements.items.filter((item) => !announcements.seen.has(item.id));
+  const importantAnnouncement = !announcementShown.important && startupClear
+    ? unseenAnnouncements.find((item) => item.level === "important") ?? null
+    : null;
+  const announcementDialog = announcementDetail ?? importantAnnouncement;
+  const noticeAnnouncement = !announcementShown.notice && !announcementDialog
+    ? unseenAnnouncements.find((item) => item.level === "notice") ?? null
+    : null;
+  const closeAnnouncement = (item: Announcement) => {
+    announcements.markSeen(item.id);
+    setAnnouncementShown((shown) => ({ ...shown, [item.level]: true }));
+    setAnnouncementDetail(null);
+  };
+
   return (
     // 根容器不铺底色：底色在 html 上，壁纸层夹在中间。这里再铺一层不透明的
     // --bg 会把壁纸盖死 —— 这正是「背景图设了没反应」的另一半原因。
@@ -1238,9 +1258,6 @@ export default function App() {
       <TitleBar
         page={page}
         onPage={(id) => {
-          // Opening the plaza is what clears its dot — it used to be hardcoded
-          // on, so it meant nothing.
-          if (id === "plaza") plaza.markSeen();
           if (id === "more") {
             // 顶部导航进入「其他」是普通页面导航，应回到页首；社区入口才滚到
             // 社媒区。清除社区请求也避免旧落点在返回时再次触发。
@@ -1249,7 +1266,6 @@ export default function App() {
           }
           setPage(id);
         }}
-        plazaUnread={plaza.unread}
         compactNav={compactNav}
       />
 
@@ -1302,7 +1318,7 @@ export default function App() {
           (showProvision && !showLangGate && !needsMigration && provisionMinimized ? 1 : 0) +
           (audioTools.open && audioToolsMinimized ? 1 : 0)
         }
-        onOpenPlaza={openPlaza}
+        onOpenCommunityPage={openCommunityPage}
         onOpenDownloads={() => openDownloadModels()}
       />
 
@@ -1318,16 +1334,18 @@ export default function App() {
                   onOpenModels={openModels}
                   onOpenDsp={openDsp}
                   onOpenAudio={() => setPage("audio")}
-                  onOpenPlaza={() => setPage("plaza")}
+                  onOpenCommunityPage={openCommunityPage}
                   onVoiceChange={applyVoiceChange}
                 />
               );
-            case "plaza":
+            case "community":
               return (
-                <PlazaPage
-                  feed={plaza.feed}
-                  loading={plaza.loading}
-                  onReload={reloadPlaza}
+                <CommunityPage
+                  changelog={changelog.feed}
+                  loading={changelog.loading}
+                  announcements={announcements.items}
+                  announcementsLoaded={announcements.loaded}
+                  onReload={reloadCommunity}
                   downloadReason={extrasReason}
                   extrasFilter={extrasFilter}
                   scrollToDownloads={scrollToDownloads}
@@ -1338,11 +1356,10 @@ export default function App() {
             case "models":
               return (
                 <ModelsPage
-                  banner={plaza.feed.banner}
                   currentId={voiceId}
                   onVoiceChange={applyVoiceChange}
                   onDspChange={(id) => setDspId(id)}
-                  onOpenPlaza={openPlaza}
+                  onOpenCommunityPage={openCommunityPage}
                   focusKind={modelsKind}
                   focusNonce={modelsKindNonce}
                   onKindChange={setModelsKind}
@@ -1547,6 +1564,12 @@ export default function App() {
           onAccept={() => void acceptUpdate()}
           onDismiss={dismissUpdate}
         />
+      ) : noticeAnnouncement ? (
+        <AnnouncementNudge
+          item={noticeAnnouncement}
+          onDismiss={() => closeAnnouncement(noticeAnnouncement)}
+          onDetail={() => setAnnouncementDetail(noticeAnnouncement)}
+        />
       ) : askTelemetry ? (
         <Nudge
           title={t("s.b9feeeb3a8")}
@@ -1585,6 +1608,11 @@ export default function App() {
           }
         >{t("s.7f3ebfb67b")}</Nudge>
       ) : null}</Leave>
+
+      <AnnouncementDialog
+        item={announcementDialog}
+        onClose={() => { if (announcementDialog) closeAnnouncement(announcementDialog); }}
+      />
 
       <ErrorDialog
         open={Boolean(trouble && classifyTrouble(engine.lastError) !== "voice")}

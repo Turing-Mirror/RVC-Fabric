@@ -2,6 +2,7 @@
 //!
 //! Stages 1–4: window/UI, worker bridge, Runtime provision, voice catalog & store.
 
+mod announcements;
 mod asset_scope;
 mod audio_bus;
 mod audio_distribution;
@@ -53,10 +54,10 @@ mod mirrors;
 mod mobile;
 mod model_versions;
 pub mod paths;
-pub mod plaza;
 mod protocol;
 mod provision;
 mod publication_packs;
+pub mod release_feed;
 mod runtime_migration;
 mod selfcheck;
 mod separate;
@@ -1384,78 +1385,47 @@ fn ui_log(line: String) {
     }
 }
 
-/// Plaza feed + changelog, already filtered for this version and today's date.
-///
-/// `plaza.rs` had no caller at all: the page shipped hardcoded placeholder
-/// cards and a stale 1.2.4 changelog while the parser, the cnb.cool image
-/// restriction and the placement rules all sat unused.
+/// Release notes from the website.
 #[tauri::command]
-async fn plaza_fetch(
+async fn changelog_fetch() -> Result<Value, crate::diagnostics::CommandError> {
+    let result = tauri::async_runtime::spawn_blocking(|| {
+        let (changelog, errors) = match release_feed::fetch_changelog(12) {
+            Ok(rows) => (rows, Vec::new()),
+            Err(e) => (Vec::new(), vec![e]),
+        };
+        json!({
+            "changelog": changelog,
+            "errors": errors,
+            "app_version": update::APP_VERSION,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string());
+    result.map_err(|error| crate::diagnostics::command_error("changelog_fetch", error))
+}
+
+/// Live announcements for this version, plus the ids already seen here.
+#[tauri::command]
+async fn announcements_fetch(
     state: State<'_, Mutex<AppState>>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
         let root = root_clone(&state)?;
-        tauri::async_runtime::spawn_blocking(move || {
-            let (items, changelog, errors) = plaza::fetch(12);
-            let today = plaza::today_yymmdd();
-            let dismissed = config::dismissed_ads(&root);
-            // Plaza placements are never dismissible — that rule lives in the
-            // parser, so an empty `dismissed` list here would be equivalent. Pass
-            // it anyway so the two placements go through one code path.
-            let feed = plaza::visible_items(
-                &items,
-                plaza::PLACEMENT_PLAZA,
-                update::APP_VERSION,
-                &today,
-                &dismissed,
-            );
-            let banner = plaza::pick_models_banner(&items, update::APP_VERSION, &today, &dismissed);
-            // Newest dated row decides the tab dot. Undated rows carry no "new"
-            // signal — otherwise an evergreen sponsor slot would keep the dot lit
-            // forever, which is exactly the old hardcoded behaviour.
-            let newest = feed
-                .iter()
-                .map(|it| it.date.as_str())
-                .filter(|d| !d.is_empty())
-                .max()
-                .unwrap_or("")
-                .to_string();
-            let unread = !newest.is_empty() && newest > config::plaza_seen(&root);
-            Ok(json!({
-                "items": feed,
-                "banner": banner,
-                "changelog": changelog,
-                "errors": errors,
-                "app_version": update::APP_VERSION,
-                "newest": newest,
-                "unread": unread,
-            }))
-        })
-        .await
-        .map_err(|e| e.to_string())?
+        tauri::async_runtime::spawn_blocking(move || announcements::fetch(&root))
+            .await
+            .map_err(|e| e.to_string())?
     }
     .await;
-    result.map_err(|error| crate::diagnostics::command_error("plaza_fetch", error))
+    result.map_err(|error| crate::diagnostics::command_error("announcements_fetch", error))
 }
 
-/// The user opened the plaza — clear the tab dot up to `newest`.
 #[tauri::command]
-fn plaza_mark_seen(
-    state: State<'_, Mutex<AppState>>,
-    newest: String,
-) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| config::set_plaza_seen(&root_clone(&state)?, &newest))();
-    result.map_err(|error| crate::diagnostics::command_error("plaza_mark_seen", error))
-}
-
-/// Remember a dismissed models-page banner so it stays gone across restarts.
-#[tauri::command]
-fn plaza_dismiss(
+fn announcements_mark_seen(
     state: State<'_, Mutex<AppState>>,
     id: String,
 ) -> Result<(), crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| config::dismiss_ad(&root_clone(&state)?, &id))();
-    result.map_err(|error| crate::diagnostics::command_error("plaza_dismiss", error))
+    let result: Result<_, String> = (|| config::mark_announcement_seen(&root_clone(&state)?, &id))();
+    result.map_err(|error| crate::diagnostics::command_error("announcements_mark_seen", error))
 }
 
 /// Open a link in the user's own browser. Restricted to http/https so a feed
@@ -1832,7 +1802,7 @@ fn separate_reveal(path: String) -> Result<(), crate::diagnostics::CommandError>
 
 // --- 离线语音转换 STS（音频 → 目标音色）------------------------------------
 
-/// 工具窗口点「下载模型」：把主窗口叫到前面并跳到广场的下载区。
+/// 工具窗口点「下载模型」：把主窗口叫到前面并跳到社区的下载区。
 #[tauri::command]
 fn tools_open_downloads(
     app: AppHandle,
@@ -4070,9 +4040,9 @@ pub fn run() {
             log_path,
             legacy_open_panel,
             legacy_open_webui,
-            plaza_fetch,
-            plaza_dismiss,
-            plaza_mark_seen,
+            changelog_fetch,
+            announcements_fetch,
+            announcements_mark_seen,
             open_external,
             config_get,
             config_describe,

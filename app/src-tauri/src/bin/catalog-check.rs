@@ -5,17 +5,16 @@
 //! of importing the retired Python shell.
 //!
 //! Usage:
-//!     catalog-check plaza     < plaza.json
 //!     catalog-check changelog < changelog.json
 //!     catalog-check version <a> <b>      # prints -1 / 0 / 1
-//!     catalog-check types                # KNOWN_TYPES / AD_TYPES
+//!     catalog-check runtimes  < index.json
 //!
 //! Output is JSON on stdout; exit code 1 means the payload could not be parsed
 //! at all.
 
 use std::io::Read;
 
-use app_lib::{catalog, plaza, update};
+use app_lib::{catalog, release_feed, update};
 use serde_json::json;
 
 fn read_stdin() -> serde_json::Value {
@@ -31,19 +30,9 @@ fn main() {
     let cmd = args.first().map(String::as_str).unwrap_or("");
 
     let out = match cmd {
-        "plaza" => {
-            let data = read_stdin();
-            let items = plaza::parse_feed(&data);
-            json!({
-                "ok": true,
-                "count": items.len(),
-                "ids": items.iter().map(|i| i.id.clone()).collect::<Vec<_>>(),
-                "items": items,
-            })
-        }
         "changelog" => {
             let data = read_stdin();
-            let rows = plaza::parse_changelog(&data);
+            let rows = release_feed::parse_changelog(&data);
             json!({
                 "ok": true,
                 "count": rows.len(),
@@ -73,14 +62,8 @@ fn main() {
             }
             json!({"ok": true, "runtimes": rows})
         }
-        "types" => json!({
-            "ok": true,
-            "known_types": plaza::KNOWN_TYPES,
-            "ad_types": plaza::AD_TYPES,
-            "app_version": update::APP_VERSION,
-        }),
         _ => {
-            eprintln!("usage: catalog-check <plaza|changelog|version|types>");
+            eprintln!("usage: catalog-check <changelog|version|runtimes>");
             std::process::exit(2);
         }
     };

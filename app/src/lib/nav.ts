@@ -2,18 +2,17 @@
 
 import { tStatic } from "../i18n";
 
-export type PageId = "home" | "plaza" | "audio" | "models" | "settings" | "help" | "more";
+export type PageId = "home" | "community" | "audio" | "models" | "settings" | "help" | "more";
 
 type NavDef = {
   id: PageId;
   /** i18n key under nav.* */
   labelKey: string;
-  badge?: boolean;
 };
 
 const NAV_DEFS: readonly NavDef[] = [
   { id: "home", labelKey: "nav.home" },
-  { id: "plaza", labelKey: "nav.plaza", badge: true },
+  { id: "community", labelKey: "nav.community" },
   { id: "audio", labelKey: "nav.audio" },
   { id: "models", labelKey: "nav.models" },
   { id: "settings", labelKey: "nav.settings" },
@@ -22,11 +21,10 @@ const NAV_DEFS: readonly NavDef[] = [
 ] as const;
 
 /** Resolved labels for the current static locale (call after locale is set). */
-export function navPages(): { id: PageId; label: string; badge?: boolean }[] {
+export function navPages(): { id: PageId; label: string }[] {
   return NAV_DEFS.map((p) => ({
     id: p.id,
     label: tStatic(p.labelKey),
-    ...(p.badge ? { badge: true as const } : {}),
   }));
 }
 
@@ -39,7 +37,6 @@ export const NAV_PAGES = NAV_DEFS.map((p) => ({
   get label() {
     return tStatic(p.labelKey);
   },
-  ...(p.badge ? { badge: true as const } : {}),
 }));
 
 /** Every page id, in navigation order. */

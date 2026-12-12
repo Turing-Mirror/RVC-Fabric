@@ -426,7 +426,7 @@ export function displayVoiceAuthor(
   }
   const single = str(a);
   if (single) return single;
-  // 只有 authors 数组、没有单个 author 字段时，广场/首页也会走到这里。
+  // 只有 authors 数组、没有单个 author 字段时，社区页/首页也会走到这里。
   return formatLocalizedList(
     voiceAuthorList(v).map((x) => x.name),
     loc,

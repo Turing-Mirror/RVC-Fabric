@@ -48,8 +48,8 @@ beforeEach(() => {
   for (const fn of Object.values(calls)) fn.mockReset();
 });
 
-it("lists every download off the plaza, cancels each one separately, and keeps failures", async () => {
-  const onOpenPlaza = vi.fn();
+it("lists every download off the community page, cancels each one separately, and keeps failures", async () => {
+  const onOpenCommunityPage = vi.fn();
   const onOpenDownloads = vi.fn();
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -59,7 +59,7 @@ it("lists every download off the plaza, cancels each one separately, and keeps f
   const renderAt = async (page: string) => {
     await act(async () => {
       root.render(
-        <CommunityDownloadOrb activePage={page} onOpenPlaza={onOpenPlaza} onOpenDownloads={onOpenDownloads} />,
+        <CommunityDownloadOrb activePage={page} onOpenCommunityPage={onOpenCommunityPage} onOpenDownloads={onOpenDownloads} />,
       );
     });
   };
@@ -70,7 +70,7 @@ it("lists every download off the plaza, cancels each one separately, and keeps f
     storeState.prog = { "voice-1": { percent: 40 } };
     extraState.jobs = [job("core", "run", { label: "Engine", percent: 20 }), job("extra:uvr5", "run", { label: "UVR5" })];
 
-    await renderAt("plaza");
+    await renderAt("community");
     expect(orb()).toBeNull();
 
     await renderAt("home");

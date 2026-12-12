@@ -3,7 +3,7 @@ import { Empty, Field, Filters, QueueList, Roll, Switch, TextArea, Workbench, Wo
 import { useI18n } from "../../i18n";
 import { validUrl } from "../../lib/communityPublication";
 import { admin, type Claim, type Report } from "../../lib/communityReview";
-import { openExternal } from "../../lib/plaza";
+import { openExternal } from "../../lib/external";
 import { Btn } from "../ui";
 import { t as translate } from "../../i18n/t";
 import { REPORT_REASONS } from "../CommunityReportDialog";

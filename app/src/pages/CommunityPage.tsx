@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, memo, type ReactNode } from "react";
+import { useEffect, useRef, useState, memo, type ReactNode } from "react";
 import { Block, Btn, Group, PageHead, PagePad } from "../components/ui";
 import { useErrorNoticeEffect } from "../components/ErrorNote";
-import { Pane, Panes, useNotify, usePageActive, usePaneOn } from "trm-ui";
+import { Pane, Panes, useNotify, usePageActive, usePaged, usePaneOn } from "trm-ui";
 import { CommunityActions, useCommunityAccount } from "../components/CommunityActions";
 import { CommunityBatchPublisher } from "../components/CommunityBatchPublisher";
 import { CommunityAuthorModels } from "../components/CommunityModelList";
@@ -16,32 +16,33 @@ import { StoreSection } from "../components/StoreSection";
 import { Pager } from "../components/Pager";
 import { CatalogTransition } from "../components/CatalogTransition";
 import { ExtrasPanel, type ExtrasFilter } from "../components/ExtrasDialog";
-import { PinnedRow } from "../components/PinnedRow";
+import { SegmentControl } from "../components/SegmentControl";
+import { AnnouncementRow } from "../components/Announcements";
 import { t } from "../i18n/t";
-import {
-  formatDate,
-  openExternal,
-  type ChangelogEntry,
-  type PlazaFeed,
-  type PlazaItem,
-} from "../lib/plaza";
+import { formatDate, type ChangelogEntry, type ChangelogFeed } from "../lib/changelog";
+import type { Announcement } from "../lib/announcements";
 import { formatLocalizedList } from "../lib/voiceDisplay";
 import { useI18n } from "../i18n";
 
-/** Community voices, notices, model resources and release notes. */
-/** 更新日志二级页每页几条。够看又不至于把滚动条拉成一条线。 */
+/** 更新日志与公告二级页每页几条。够看又不至于把滚动条拉成一条线。 */
 const PER_PAGE = 5;
 
-type PlazaProps = {
-  feed: PlazaFeed;
+/** The list beside the release notes: release notes or announcements. */
+type UpdatesTab = "changelog" | "announcements";
+const UPDATES_TABS: readonly UpdatesTab[] = ["changelog", "announcements"];
+
+type CommunityProps = {
+  changelog: ChangelogFeed;
   loading?: boolean;
+  announcements: Announcement[];
+  announcementsLoaded: boolean;
   onReload?: () => void;
   downloadReason?: string;
   extrasFilter?: ExtrasFilter;
   scrollToDownloads?: number;
 };
 
-const communityPages = ["catalog", "changelog", "author", "submissions", "submission", "model", "publish", "batch", "review"] as const;
+const communityPages = ["catalog", "updates", "author", "submissions", "submission", "model", "publish", "batch", "review"] as const;
 type CommunityPage = (typeof communityPages)[number];
 type ModelOrigin = "catalog" | "author" | "submissions" | "review";
 
@@ -54,11 +55,12 @@ type OpenModel = {
   management?: { account: string | null; owner: true | string };
 };
 
-function PlazaPageImpl(props: PlazaProps) {
+function CommunityPageImpl(props: CommunityProps) {
   const auth = useCommunityAccount();
   const { t } = useI18n();
   const { tip } = useNotify();
   const [page, setPage] = useState<CommunityPage>("catalog");
+  const [updatesTab, setUpdatesTab] = useState<UpdatesTab>("changelog");
   const [editor, setEditor] = useState<Draft>();
   const [author, setAuthor] = useState("");
   const [authorReturn, setAuthorReturn] = useState<"catalog" | "model" | "submissions">("catalog");
@@ -154,11 +156,14 @@ function PlazaPageImpl(props: PlazaProps) {
             onAuthor={() => { if (ownAuthorId) openAuthor(ownAuthorId); }} />}
           onAuthor={openAuthor}
           onOpenModel={(id, title, versionId) => openModel(id, title, "catalog", versionId)}
-          onChangelog={() => setPage("changelog")}
+          updatesTab={updatesTab}
+          onUpdatesTab={setUpdatesTab}
+          onAllUpdates={() => setPage("updates")}
         />
       </Pane>
-      <Pane id="changelog">
-        <ChangelogPage changelog={props.feed.changelog ?? []} onBack={() => setPage("catalog")} />
+      <Pane id="updates">
+        <UpdatesPage changelog={props.changelog.changelog} announcements={props.announcements}
+          tab={updatesTab} onTab={setUpdatesTab} onBack={() => setPage("catalog")} />
       </Pane>
       <Pane id="publish">
         {editor && (
@@ -212,7 +217,8 @@ function PlazaPageImpl(props: PlazaProps) {
           onEditListing={(detail, version) => editVersion(detail.asset, version, "model", true)} />}
       </Pane>
       <Pane id="review">
-        {auth.permissions?.reviewer && <CommunityReview onBack={() => setPage("catalog")}
+        {auth.permissions && (auth.permissions.reviewer || auth.permissions.announcer) && <CommunityReview
+          permissions={auth.permissions} onBack={() => setPage("catalog")}
           onOpenModel={(id, title) => openModel(id, title, "review")} />}
       </Pane>
       <Pane id="submission">
@@ -243,9 +249,11 @@ function PlazaPageImpl(props: PlazaProps) {
   );
 }
 
-function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasFilter = "all", scrollToDownloads = 0, actions, onChangelog, onAuthor, onOpenModel }: PlazaProps & {
+function Catalog({ changelog: changelogFeed, loading = false, announcements, announcementsLoaded, onReload, downloadReason = "", extrasFilter = "all", scrollToDownloads = 0, actions, updatesTab, onUpdatesTab, onAllUpdates, onAuthor, onOpenModel }: CommunityProps & {
   actions: ReactNode;
-  onChangelog: () => void;
+  updatesTab: UpdatesTab;
+  onUpdatesTab: (tab: UpdatesTab) => void;
+  onAllUpdates: () => void;
   onAuthor: (id: string) => void;
   onOpenModel: (id: string, title: string, versionId?: string) => void;
 }) {
@@ -255,9 +263,6 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
   const active = paneActive && pageActive;
   // 加一就是「再拉一次音色清单」。父组件不需要拿到 StoreSection 的方法。
   const [reloadToken, setReloadToken] = useState(0);
-  // 被置顶卡片点中的那条投放。高亮完就清掉，不是持久状态。
-  const [spotlight, setSpotlight] = useState("");
-  const spotTimer = useRef<number | null>(null);
   // 从别处跳过来找「下载模型」的：这一页很长，不滚过去等于没跳。
   const extrasRef = useRef<HTMLDivElement>(null);
   const lastScroll = useRef(0);
@@ -270,38 +275,11 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
     });
     return () => cancelAnimationFrame(frame);
   }, [active, scrollToDownloads]);
-  useEffect(
-    () => () => {
-      if (spotTimer.current) window.clearTimeout(spotTimer.current);
-    },
-    [],
-  );
 
-  const changelog = feed?.changelog ?? [];
-  const items = feed?.items ?? [];
-  // 后端已经把置顶削到最多五条，这里筛一下就行，不用再 slice。
-  const pinned = items.filter((it) => it.pinned);
-
-  // 点置顶卡 → 滚到下面那条投放，并让它亮一下。
-  //
-  // 只滚不亮不行：投放区可能有十几条，滚过去之后用户还得自己找「刚才点的是
-  // 哪条」。亮一下是**告诉他落点在哪**，所以 1.6 秒后自动灭 —— 一个一直亮着
-  // 的高亮会被当成「选中状态」，而这里没有选中这回事。
-  const pick = useCallback((id: string) => {
-    setSpotlight(id);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(`plaza-item-${id}`)?.scrollIntoView({
-      behavior: reduce ? "auto" : "smooth",
-      block: "center",
-    });
-    if (spotTimer.current) window.clearTimeout(spotTimer.current);
-    spotTimer.current = window.setTimeout(() => setSpotlight(""), 1600);
-  }, []);
-
-  const shown = changelog.slice(0, 1);
-  const feedError = feed?.errors?.length ? formatLocalizedList(feed.errors) : "";
+  const changelog = changelogFeed.changelog;
+  const feedError = changelogFeed.errors.length ? formatLocalizedList(changelogFeed.errors) : "";
   useErrorNoticeEffect(feedError, {
-    key: "plaza-feed",
+    key: "changelog-feed",
     feature: "store",
     active,
     extraAction: onReload ? {
@@ -312,6 +290,12 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
       },
     } : null,
   });
+
+  const onChangelog = updatesTab === "changelog";
+  const total = onChangelog ? changelog.length : announcements.length;
+  const note = onChangelog
+    ? changelog[0]?.version || changelogFeed.app_version
+    : announcements.length ? String(announcements.length) : "";
 
   return (
     <PagePad>
@@ -333,24 +317,9 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
         }
       />
 
-      {/* 置顶排在社区音色之上。它只有一排卡片高，压不住下面的东西，而它指向的
-          就是这一页最该被看到的几条 —— 排在第一屏才有意义。
-          一条都没置顶时整块不出现，不留一个空标题在那儿。 */}
-      {pinned.length ? (
-        <Block title={t("s.7bcf18641f")}>
-          <PinnedRow items={pinned} onPick={pick} />
-        </Block>
-      ) : null}
-
       <Block title={t("s.b2be174f0f")}>
         <StoreSection reloadToken={reloadToken} onAuthor={onAuthor} onOpenModel={onOpenModel} />
       </Block>
-
-      {items.length ? (
-        <Block title={t("s.aff4b0df8a")} note={String(items.length)}>
-          <Group>{items.map((it) => <Feed key={it.id} item={it} spotlight={spotlight === it.id} />)}</Group>
-        </Block>
-      ) : null}
 
       <Block title={t("s.1252c81119")}>
         <div id="download-models" ref={extrasRef} className="scroll-mt-4">
@@ -359,65 +328,98 @@ function Catalog({ feed, loading = false, onReload, downloadReason = "", extrasF
       </Block>
 
       <Block
-        title={t("s.185368440e")}
-        note={changelog[0]?.version || feed?.app_version || ""}
-        action={
-          changelog.length > 1 ? (
-            <Btn
-              onClick={onChangelog}
-            >{t("s.ed2172fd78")}</Btn>
-          ) : undefined
-        }
+        extra={<UpdatesSwitch tab={updatesTab} onTab={onUpdatesTab} />}
+        note={note}
+        action={total > 1 ? <Btn onClick={onAllUpdates}>{t("s.ed2172fd78")}</Btn> : undefined}
       >
-        <Group>
-          {loading && !changelog.length ? (
-            <p className="py-3 m-0 text-[13px] text-[var(--help)]">{t("s.f950213ab7")}</p>
-          ) : shown.length ? (
-            shown.map((e) => <Notes key={e.version} entry={e} />)
-          ) : (
-            <p className="py-3 m-0 text-[13px] text-[var(--help)]">{t("s.0a432092e4")}</p>
-          )}
-        </Group>
+        <CatalogTransition scope={updatesTab} order={UPDATES_TABS}>
+          <Group>
+            {onChangelog ? (
+              loading && !changelog.length ? (
+                <Quiet>{t("s.f950213ab7")}</Quiet>
+              ) : changelog.length ? (
+                <Notes entry={changelog[0]} />
+              ) : (
+                <Quiet>{t("s.0a432092e4")}</Quiet>
+              )
+            ) : !announcementsLoaded ? (
+              <Quiet>{t("s.f950213ab7")}</Quiet>
+            ) : announcements.length ? (
+              <AnnouncementRow item={announcements[0]} />
+            ) : (
+              <Quiet>{t("announcements.empty")}</Quiet>
+            )}
+          </Group>
+        </CatalogTransition>
       </Block>
 
     </PagePad>
   );
 }
 
-function ChangelogPage({ changelog, onBack }: { changelog: ChangelogEntry[]; onBack: () => void }) {
+function UpdatesSwitch({ tab, onTab }: { tab: UpdatesTab; onTab: (tab: UpdatesTab) => void }) {
+  return (
+    <SegmentControl<UpdatesTab>
+      role="tablist"
+      value={tab}
+      onChange={onTab}
+      options={[
+        { id: "changelog", label: t("s.185368440e") },
+        { id: "announcements", label: t("announcements.tab") },
+      ]}
+    />
+  );
+}
+
+function Quiet({ children }: { children: ReactNode }) {
+  return <p className="py-3 m-0 text-[13px] text-[var(--help)]">{children}</p>;
+}
+
+function UpdatesPage({ changelog, announcements, tab, onTab, onBack }: {
+  changelog: ChangelogEntry[];
+  announcements: Announcement[];
+  tab: UpdatesTab;
+  onTab: (tab: UpdatesTab) => void;
+  onBack: () => void;
+}) {
   useI18n();
-  const [pageNo, setPageNo] = useState(0);
+  const onChangelog = tab === "changelog";
+  const changelogPages = usePaged(changelog, PER_PAGE, tab);
+  const announcementPages = usePaged(announcements, PER_PAGE, tab);
+  const paged = onChangelog ? changelogPages : announcementPages;
   function back() {
-    setPageNo(0);
+    changelogPages.setPage(1);
+    announcementPages.setPage(1);
     onBack();
   }
-  const total = Math.max(1, Math.ceil(changelog.length / PER_PAGE));
-  // 数据刷新后条目变少，页码可能已经越界；夹住而不是显示空白页。
-  const cur = Math.min(pageNo, total - 1);
-  const slice = changelog.slice(cur * PER_PAGE, cur * PER_PAGE + PER_PAGE);
   return (
     <PagePad>
       <PageHead
-        title={t("s.185368440e")}
-        sub={t("s.6ca99d2c45", { v0: changelog.length })}
-        actions={
-          <Btn
-            onClick={back}
-          >{t("s.5b254c438b")}</Btn>
-        }
+        title={onChangelog ? t("s.185368440e") : t("announcements.tab")}
+        sub={onChangelog ? t("s.6ca99d2c45", { v0: changelog.length }) : t("announcements.count", { v0: announcements.length })}
+        actions={<Btn onClick={back}>{t("s.5b254c438b")}</Btn>}
       />
-      <Block title={total > 1 ? t("s.pageOf", { cur: cur + 1, total }) : undefined}>
-        <CatalogTransition scope="changelog" page={cur + 1}>
+      <Block
+        extra={<UpdatesSwitch tab={tab} onTab={onTab} />}
+        note={paged.pages > 1 ? t("s.pageOf", { cur: paged.page, total: paged.pages }) : undefined}
+      >
+        <CatalogTransition scope={tab} page={paged.page} order={UPDATES_TABS}>
           <Group>
-            {slice.length ? (
-              slice.map((e) => <Notes key={e.version} entry={e} />)
+            {onChangelog ? (
+              changelogPages.slice.length ? (
+                changelogPages.slice.map((e) => <Notes key={e.version} entry={e} />)
+              ) : (
+                <Quiet>{t("s.0a432092e4")}</Quiet>
+              )
+            ) : announcementPages.slice.length ? (
+              announcementPages.slice.map((item) => <AnnouncementRow key={item.id} item={item} />)
             ) : (
-              <p className="py-3 m-0 text-[13px] text-[var(--help)]">{t("s.0a432092e4")}</p>
+              <Quiet>{t("announcements.empty")}</Quiet>
             )}
           </Group>
         </CatalogTransition>
       </Block>
-      <Pager className="py-5" page={cur + 1} pages={total} onChange={(p) => setPageNo(p - 1)} />
+      <Pager className="py-5" page={paged.page} pages={paged.pages} onChange={paged.setPage} />
     </PagePad>
   );
 }
@@ -450,88 +452,9 @@ function Notes({ entry }: { entry: ChangelogEntry }) {
   );
 }
 
-function Feed({
-  item,
-  spotlight = false,
-}: {
-  item: PlazaItem;
-  /** 刚被上面的置顶卡点中，亮一下。 */
-  spotlight?: boolean;
-}) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const clickable = Boolean(item.url);
-  // Three shapes, decided by the parser: 图灵镜推荐, 商业推广, or both.
-  const tags: { label: string; ad?: boolean }[] = [];
-  if (item.recommended) tags.push({ label: t("s.d077c504cc") });
-  if (item.is_ad) tags.push({ label: t("s.3d13883b98"), ad: true });
-
-  return (
-    <div
-      // 置顶卡片靠这个 id 找到落点。
-      id={`plaza-item-${item.id}`}
-      role={clickable ? "button" : undefined}
-      tabIndex={clickable ? 0 : undefined}
-      onClick={clickable ? () => void openExternal(item.url) : undefined}
-      onKeyDown={
-        clickable
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                void openExternal(item.url);
-              }
-            }
-          : undefined
-      }
-      className={[
-        "flex gap-[18px] items-start py-4 -mx-3.5 px-3.5 rounded-[var(--rs)] transition-colors",
-        clickable
-          ? "cursor-pointer hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-[-2px]"
-          : "",
-        spotlight ? "spotlight" : "",
-      ].join(" ")}
-    >
-      {item.image_url && !imgFailed ? (
-        <img
-          src={item.image_url}
-          alt=""
-          loading="lazy"
-          onError={() => setImgFailed(true)}
-          className="w-[104px] h-16 rounded-[var(--rs)] flex-none object-cover max-[720px]:w-[76px] max-[720px]:h-[50px]"
-        />
-      ) : (
-        <div className="w-[104px] h-16 rounded-[var(--rs)] flex-none bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] max-[720px]:w-[76px] max-[720px]:h-[50px]" />
-      )}
-      <div>
-        <h4 className="m-0 mb-1.5 text-[15px] font-semibold flex items-center gap-2 flex-wrap">
-          {item.title}
-          {tags.map((t) => (
-            <span
-              key={t.label}
-              className={[
-                "text-[11.5px] px-2 py-0.5 rounded-[var(--rs)] whitespace-nowrap shadow-[inset_0_0_0_1px_var(--line)]",
-                t.ad
-                  ? "text-[var(--notify)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--notify)_48%,transparent)]"
-                  : "text-[var(--meta)]",
-              ].join(" ")}
-            >
-              {t.label}
-            </span>
-          ))}
-        </h4>
-        <p className="m-0 text-[12.5px] text-[var(--help)] leading-relaxed">{item.body}</p>
-        {item.sponsor ? (
-          <p className="m-0 mt-1 text-[11.5px] text-[var(--meta)]">
-            {t("s.0b38f69017", { v0: item.sponsor })}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Memoised: App re-renders on every engine status tick (2.5x a second while
  * converting). Without this the whole page tree was rebuilt each time for a
  * mic-level change that only the dock cares about.
  */
-export const PlazaPage = memo(PlazaPageImpl);
+export const CommunityPage = memo(CommunityPageImpl);

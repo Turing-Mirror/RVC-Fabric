@@ -845,32 +845,6 @@ pub fn force_clear_model_paths(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Newest plaza date (`YYMMDD`) the user has actually looked at. Drives the
-/// dot on the 广场 tab, which was previously hardcoded on and therefore never
-/// meant anything.
-const PLAZA_SEEN: &str = "plaza_seen";
-
-pub fn plaza_seen(root: &Path) -> String {
-    read_json(&paths::app_config_path(root))
-        .get(PLAZA_SEEN)
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string()
-}
-
-pub fn set_plaza_seen(root: &Path, newest: &str) -> Result<(), String> {
-    // Only ever move forward: an older feed (a cached response, a rollback)
-    // must not resurrect the dot for content already read.
-    if newest.is_empty() || newest <= plaza_seen(root).as_str() {
-        return Ok(());
-    }
-    let mut saved = read_json(&paths::app_config_path(root));
-    saved.insert(PLAZA_SEEN.into(), json!(newest));
-    let text = serde_json::to_string_pretty(&Value::Object(saved)).map_err(|e| e.to_string())?;
-    write_atomic(&paths::app_config_path(root), &text)
-        .map_err(|e| crate::i18n::te("s.1455f353e7", &(e)))
-}
-
 /// Key holding the folder trained voices are written to. Not a settings key:
 /// it never reaches the engine config — it only widens the voice library scan.
 const TRAIN_OUT_DIR: &str = "train_output_dir";
@@ -909,15 +883,15 @@ pub fn set_train_output_dir(root: &Path, dir: &str) -> Result<(), String> {
         .map_err(|e| crate::i18n::te("s.1455f353e7", &(e)))
 }
 
-/// Key holding dismissed models-page banner ids. Not a settings key: it never
+/// Announcements the user has already seen. Not a settings key: it never
 /// appears in the settings UI and must not reach the engine's config.
-const DISMISSED_ADS: &str = "dismissed_ads";
+const SEEN_ANNOUNCEMENTS: &str = "seen_announcements";
 /// Cap so a long-lived install cannot grow this list without bound.
-const DISMISSED_MAX: usize = 200;
+const SEEN_ANNOUNCEMENTS_MAX: usize = 200;
 
-pub fn dismissed_ads(root: &Path) -> Vec<String> {
+pub fn seen_announcements(root: &Path) -> Vec<String> {
     read_json(&paths::app_config_path(root))
-        .get(DISMISSED_ADS)
+        .get(SEEN_ANNOUNCEMENTS)
         .and_then(|v| v.as_array())
         .map(|a| {
             a.iter()
@@ -927,24 +901,19 @@ pub fn dismissed_ads(root: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn dismiss_ad(root: &Path, id: &str) -> Result<(), String> {
-    if id.is_empty() {
-        return Ok(());
-    }
-    let mut saved = read_json(&paths::app_config_path(root));
-    let mut list = dismissed_ads(root);
-    if list.iter().any(|x| x == id) {
+pub fn mark_announcement_seen(root: &Path, id: &str) -> Result<(), String> {
+    let mut list = seen_announcements(root);
+    if id.is_empty() || list.iter().any(|x| x == id) {
         return Ok(());
     }
     list.push(id.to_string());
-    // Oldest out first: a banner from two years ago will not come back.
-    if list.len() > DISMISSED_MAX {
-        let drop = list.len() - DISMISSED_MAX;
+    if list.len() > SEEN_ANNOUNCEMENTS_MAX {
+        let drop = list.len() - SEEN_ANNOUNCEMENTS_MAX;
         list.drain(..drop);
     }
-    saved.insert(DISMISSED_ADS.into(), json!(list));
+    let mut saved = read_json(&paths::app_config_path(root));
+    saved.insert(SEEN_ANNOUNCEMENTS.into(), json!(list));
     let text = serde_json::to_string_pretty(&Value::Object(saved)).map_err(|e| e.to_string())?;
-    // Deliberately no sync_inuse: this is not an engine key.
     write_atomic(&paths::app_config_path(root), &text)
         .map_err(|e| crate::i18n::te("s.1455f353e7", &(e)))
 }

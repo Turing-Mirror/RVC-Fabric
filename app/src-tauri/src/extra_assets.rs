@@ -1040,7 +1040,7 @@ mod tests {
 
     #[test]
     fn different_keys_can_be_occupied_at_once() {
-        // 广场一次点好几条分离模型，全局一把锁只会让第二条报「已有下载」。
+        // 社区一次点好几条分离模型，全局一把锁只会让第二条报「已有下载」。
         let a = format!("occupy-a-{}", std::process::id());
         let b = format!("occupy-b-{}", std::process::id());
         let ga = begin_download(&a).unwrap();

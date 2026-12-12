@@ -253,7 +253,7 @@ fn parse_voice_entry(d: &Value, force_official: Option<bool>) -> Option<Value> {
         }
     }
     // 上面那张表是**白名单**：没列的字段一律丢掉。清单里的 `name_i18n` /
-    // `tag_i18n` / `description_i18n` 就是这么被吃掉的 —— 广场页拿不到译名，
+    // `tag_i18n` / `description_i18n` 就是这么被吃掉的 —— 社区页拿不到译名，
     // 装到本地的 config.json 里更没有，于是英文界面下载 Chihaya Anon，
     // 模型页显示的还是「千早爱音」。
     //
@@ -1155,7 +1155,7 @@ fn commit_community_voice(
 }
 
 /// Install a local voice_pack zip into User_Data/models/<id>/.
-/// `entry` 是清单里那条（广场下载时有，本地导入 zip 时没有）。它带着
+/// `entry` 是清单里那条（社区下载时有，本地导入 zip 时没有）。它带着
 /// `name_i18n` 之类的多语言字段，装进本地 `config.json` 才能让模型页按当前
 /// 语言显示名字。
 #[allow(clippy::too_many_arguments)]
@@ -1170,7 +1170,7 @@ pub fn install_voice_pack_zip(
     if !zip_path.is_file() {
         return Err(crate::i18n::te("s.760364197e", &(zip_path.display())));
     }
-    // 以前按壳进程 pid 共用一个解压目录。广场允许同时下多个音色（26.8.24
+    // 以前按壳进程 pid 共用一个解压目录。社区允许同时下多个音色（26.8.24
     // 一秒内点了 Serika-JP 和 Serika-ZH），两个 zip 解到同一处、一个装完
     // remove_dir_all 另一个还在写，Windows 就报目录被占用。
     let tmp = unique_voice_extract_dir(root, voice_id);
@@ -1380,7 +1380,7 @@ pub fn install_voice_pack_zip(
                 extra.insert("cover".into(), v);
             }
         }
-        // 多语言字段：清单里那条优先（广场下载走这条），包里自带的兜底
+        // 多语言字段：清单里那条优先（社区下载走这条），包里自带的兜底
         // （第三方 zip 自己写的 config.json）。
         if let Some(e) = entry {
             copy_i18n_fields(e, &mut extra);

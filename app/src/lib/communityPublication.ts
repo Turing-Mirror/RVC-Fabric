@@ -293,7 +293,7 @@ type PublicationRequest =
   | { action: "submission"; id: string }
   | { action: "admin"; method: "GET" | "POST" | "PUT" | "DELETE"; path: string[]; query?: Array<[string, string]>; body?: unknown };
 
-export type Permissions = { reviewer: boolean; avatarId: string | null; avatarUrl?: string };
+export type Permissions = { reviewer: boolean; announcer?: boolean; avatarId: string | null; avatarUrl?: string };
 
 /** Decodes a data URL produced by the crop dialog into bytes for the native command. */
 export function dataUrlBytes(dataUrl: string) {

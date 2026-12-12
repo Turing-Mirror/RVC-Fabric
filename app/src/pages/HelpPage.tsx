@@ -13,7 +13,7 @@ import {
   type AccordionItem,
 } from "../components/ui";
 import { tip, useGlossary, useGlossarySectionTitle } from "../lib/glossary";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { useI18n } from "../i18n";
 import { t } from "../i18n/t";
 import { formatLocalizedList } from "../lib/voiceDisplay";

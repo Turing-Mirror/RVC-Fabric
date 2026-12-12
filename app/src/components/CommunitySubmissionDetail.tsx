@@ -2,7 +2,7 @@ import { Btn, Group, PageHead, PagePad } from "trm-ui";
 import { useI18n } from "../i18n";
 import { useSubmissionCover } from "../hooks/useSubmissionCover";
 import { type Submission, validUrl } from "../lib/communityPublication";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { CommunityThumb } from "./CommunityThumb";
 
 export function CommunitySubmissionDetail({ submission, onBack, onEdit }: {

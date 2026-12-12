@@ -8,7 +8,7 @@ import { editListingDraft, newDraft, newVersionDraft, prepareSubmission, PUBLICA
 import type { StagedVoice, StoreVoice } from "../lib/voices";
 import { registerDialogHandler } from "trm-ui/fabric";
 import { mount, tick, type Mounted } from "../test/dom";
-import { PlazaPage } from "./PlazaPage";
+import { CommunityPage } from "./CommunityPage";
 import { setSubmissionsAccount } from "../lib/submissionsCache";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -16,7 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("../components/ExtrasDialog", () => ({ ExtrasPanel: () => null }));
 
-const feed = { items: [], banner: null, changelog: [], errors: [], app_version: "", newest: "", unread: false };
+const changelog = { changelog: [], errors: [], app_version: "" };
 const guest = { signedIn: false, authorId: null, displayName: null, email: null, offline: false };
 const publisher = { signedIn: true, authorId: "publisher", displayName: "Test publisher", email: "publisher@example.test", offline: false };
 const sourceUrl = "https://modelscope.cn/models/example/voices";
@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 async function openCommunity() {
-  mounted = mount(<I18nProvider><NoticeProvider><PlazaPage feed={feed} /><Notices /></NoticeProvider></I18nProvider>);
+  mounted = mount(<I18nProvider><NoticeProvider><CommunityPage changelog={changelog} announcements={[]} announcementsLoaded /><Notices /></NoticeProvider></I18nProvider>);
   await tick();
   return mounted.container;
 }
@@ -172,6 +172,36 @@ async function fill(scope: HTMLElement, label: string, value: string) {
 function pane(host: ParentNode, id: string) {
   return host.querySelector<HTMLElement>(`[data-trm-pane="${id}"]`)!;
 }
+
+it("switches the block beside the release notes between release notes and announcements", async () => {
+  const announcement = {
+    id: "maintenance",
+    productId: "com.turingmirror.rvcfabric",
+    level: "important" as const,
+    minVersion: null,
+    maxVersion: null,
+    startsAt: "2026-12-10T00:00:00.000Z",
+    endsAt: null,
+    actionUrl: "https://example.test/notice",
+    content: { "zh-CN": { title: "维护通知", body: "第一段\n\n第二段" }, "en-US": { title: "Maintenance", body: "Paragraph one\n\nParagraph two", actionLabel: "Details" } },
+    createdAt: "2026-12-10T00:00:00.000Z",
+    updatedAt: "2026-12-10T00:00:00.000Z",
+  };
+  mounted = mount(<I18nProvider><NoticeProvider><CommunityPage changelog={changelog} announcements={[announcement]} announcementsLoaded /><Notices /></NoticeProvider></I18nProvider>);
+  await tick();
+  const catalog = pane(mounted.container, "catalog");
+  const tab = (label: string) => [...catalog.querySelectorAll<HTMLElement>('[role="tab"]')].find((node) => node.textContent?.trim() === label);
+  expect(tab("Changelog")?.getAttribute("aria-selected")).toBe("true");
+  expect(catalog.textContent).not.toContain("Maintenance");
+  await act(async () => tab("Announcements")!.click());
+  await tick();
+  expect(tab("Announcements")?.getAttribute("aria-selected")).toBe("true");
+  expect(catalog.textContent).toContain("Maintenance");
+  expect(catalog.textContent).toContain("Important");
+  expect(catalog.textContent).toContain("Paragraph two");
+  await click("Details", catalog);
+  expect(invoke).toHaveBeenCalledWith("open_external", { url: "https://example.test/notice" });
+});
 
 it("shows the account menu after sign-in and lets the publisher sign out", async () => {
   const host = await openCommunity();

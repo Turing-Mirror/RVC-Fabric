@@ -200,7 +200,7 @@ export function commandFeature(command: string): Feature {
   if (command.startsWith("provision_") || command.startsWith("runtime_")) return "provision";
   if (command.startsWith("update_")) return "update";
   if (command.startsWith("extra_") || command.startsWith("assets_")) return "download";
-  if (command.startsWith("store_") || command.startsWith("community_") || command.startsWith("plaza_")) return "store";
+  if (command.startsWith("store_") || command.startsWith("community_") || command.startsWith("changelog_") || command.startsWith("announcements_")) return "store";
   if (command.startsWith("voices_") || command.startsWith("ckpt_") || command.startsWith("model_version")) return "importexport";
   if (command.startsWith("config_") || command.startsWith("audio_") || command.startsWith("hotkey")) return "settings";
   return "other";

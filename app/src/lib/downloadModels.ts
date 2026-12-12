@@ -4,7 +4,7 @@
  * 实时变声（rtrvc）与离线工具都依赖 hubert / rmvpe（及 ffmpeg）。
  * 使用功能时检查依赖；模型浏览和下载不要求预先安装引擎资源。
  *
- * - 底栏「开启变声」：Runtime 就绪后，若缺引擎资源 → 跳转广场「下载模型」
+ * - 底栏「开启变声」：Runtime 就绪后，若缺引擎资源 → 跳转社区页「下载模型」
  * - 音频工具入口：同上
  */
 
@@ -37,16 +37,16 @@ export function registerDownloadModelsOpener(fn: ModelsOpener | null): void {
 }
 
 /**
- * 打开「广场 → 下载模型」。
+ * 打开「社区页 → 下载模型」。
  *
- * 主窗口里有注册好的 opener，直接跳广场。工具窗口（人声分离 / 训练音色 /
- * 语音转换）是独立的 webview，没有广场也没有 App —— 那边改成把主窗口叫到
+ * 主窗口里有注册好的 opener，直接跳社区页。工具窗口（人声分离 / 训练音色 /
+ * 语音转换）是独立的 webview，没有社区页也没有 App —— 那边改成把主窗口叫到
  * 前面再跳，而不是就地弹一个塞不下的框。
  */
 export async function openDownloadModels(opts?: OpenDownloadModelsOpts): Promise<void> {
   // 工具窗是独立 webview。以前只要模块里挂过 opener（或 hash 丢了误挂
-  // 整棵 App）就会在小窗里 setPage("plaza")，看起来像旧的「下载分离模型」
-  // 弹窗，主窗口广场根本没动。不是主窗就一律绕回主窗口。
+  // 整棵 App）就会在小窗里 setPage("community")，看起来像旧的「下载分离模型」
+  // 弹窗，主窗口社区页根本没动。不是主窗就一律绕回主窗口。
   let isMain = false;
   try {
     isMain = getCurrentWindow().label === "main";

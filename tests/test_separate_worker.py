@@ -156,7 +156,7 @@ class CatalogLoadTests(unittest.TestCase):
 
 
 class AllExtrasModelsTests(unittest.TestCase):
-    """广场上架的每一份分离模型都要能解析，不能只认 HP3/HP4。"""
+    """社区上架的每一份分离模型都要能解析，不能只认 HP3/HP4。"""
 
     def _extras_basenames(self):
         extras = ROOT / "CNB-GIT-RELEASE" / "catalog-src" / "extras"

@@ -64,7 +64,7 @@ npm run tauri:dev
 - Index panel: bind / use / unbind `.index` (copied next to `.pth`)
 - Profiles: list / switch / save / import / export `.tmvp`
 - Import `.pth` / `.index` / `.zip`; delete / rename / promote legacy
-- Community voices live on the **Plaza** page. The catalog combines approved
+- Community voices live on the **Community** page. The catalog combines approved
   TRM Community releases with `thirdparty_voices` from the existing online
   manifest, with independent caches and concurrent refreshes. Migrated entries
   use the Community version; legacy official packs remain in the starter catalog.
@@ -80,7 +80,7 @@ npm run tauri:dev
   `User_Data/update_cache/runtime`, safe-extract to `Runtime/`, write
   `package_meta.json`. Progress events: `provision-progress`.
 - First-run UI: `LanguageGate` (locale) then `ProvisionGate` (Runtime + VB-Cable pack).
-- **engine-core** (hubert / rmvpe / ffmpeg) is **on-demand** via Plaza → 下载模型
+- **engine-core** (hubert / rmvpe / ffmpeg) is **on-demand** via Community → 下载模型
   (`assets_ensure_engine_core`), not part of the first Runtime gate.
 
 ### Shared downloader (`src-tauri/src/download.rs`)

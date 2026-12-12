@@ -33,8 +33,8 @@ type Props = {
   onOpenModels?: () => void;
   onOpenDsp?: () => void;
   onOpenAudio?: () => void;
-  /** 还没有音色时，首页推荐下面的「查看更多」去广场。 */
-  onOpenPlaza?: () => void;
+  /** 还没有音色时，首页推荐下面的「查看更多」去社区页。 */
+  onOpenCommunityPage?: () => void;
   /** Same payload the models page reports, so the dock agrees either way. */
   onVoiceChange?: (info: {
     model: VoiceModel;
@@ -177,7 +177,7 @@ function useBannerTexts() {
 const STAGE_BG =
   "color-mix(in srgb, var(--stage) calc(var(--banner-opacity, 1) * 100%), transparent)";
 
-function HomePageImpl({ currentId, onOpenModels, onOpenDsp, onOpenAudio, onOpenPlaza, onVoiceChange }: Props) {
+function HomePageImpl({ currentId, onOpenModels, onOpenDsp, onOpenAudio, onOpenCommunityPage, onVoiceChange }: Props) {
   useI18n();
   // 每次回到首页页面都会重新挂载。先用上一次读到的音色库画出来，不能先按「没有音色」
   // 画一帧：那一帧会闪出推荐音色的三张卡片。
@@ -306,7 +306,7 @@ function HomePageImpl({ currentId, onOpenModels, onOpenDsp, onOpenAudio, onOpenP
         <PagePad>
           {/* 没有音色时先给几个官方音色，一键下载；已有 .pth 的从「模型」页导入 */}
           <Block title={t("s.starterTitle")} action={<Btn onClick={onOpenModels}>{t("s.3c12966a8c")}</Btn>}>
-            <StarterVoices onInstalled={reloadAfterInstall} onOpenPlaza={() => onOpenPlaza?.()} />
+            <StarterVoices onInstalled={reloadAfterInstall} onOpenCommunityPage={() => onOpenCommunityPage?.()} />
           </Block>
           <HomeAudioEntries onOpenDsp={onOpenDsp} onOpenAudio={onOpenAudio} />
           <ToolShortcuts />

@@ -8,14 +8,12 @@ import wordmark from "../assets/logo_wordmark.png";
 type Props = {
   page: PageId;
   onPage: (id: PageId) => void;
-  plazaUnread?: boolean;
   compactNav?: boolean;
 };
 
 export function TitleBar({
   page,
   onPage,
-  plazaUnread = true,
   compactNav = false,
 }: Props) {
   const { t, locale } = useI18n();
@@ -33,17 +31,7 @@ export function TitleBar({
 
   const options = pages.map((p) => ({
     id: p.id as PageId,
-    label: (
-      <span className="inline-flex items-center">
-        {p.label}
-        {"badge" in p && p.badge && plazaUnread ? (
-          <span
-            className="inline-block w-[5px] h-[5px] rounded-full bg-[var(--notify)] ml-1.5 align-middle animate-[pulse_2.4s_var(--ease)_infinite]"
-            aria-label={t("nav.newContent")}
-          />
-        ) : null}
-      </span>
-    ),
+    label: p.label,
   }));
 
   // Keep the navigation hit area unchanged and give the title bar a little

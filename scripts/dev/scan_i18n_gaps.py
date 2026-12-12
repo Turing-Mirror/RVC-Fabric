@@ -398,7 +398,6 @@ def main() -> None:
         "| 来源 | 现状 | 建议 |",
         "|---|---|---|",
         "| `CNB-GIT-RELEASE/catalog-src/changelog.yaml` | 仅中文 | 增 `notes_en`/`notes_ja` 或客户端按 locale 选 |",
-        "| `catalog-src/plaza.yaml` 投放 | 仅中文 | 同上 |",
         "| `catalog-src/extras/*.yaml` label/notes | 中文源；壳层已有 `extras.items.*` 覆盖层 | 保持 YAML 中文权威，UI 优先 locale |",
         "| `catalog-src/voices/*` tag/desc | 中文；name_* 已部分多语言 | tag/desc 补 `tag_ja`/`desc_en` 等 |",
         "| 社区第三方音色元数据 | 作者自填 | 显示规则：有多语言字段用字段，否则原文 |",

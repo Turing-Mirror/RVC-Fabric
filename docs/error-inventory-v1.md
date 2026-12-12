@@ -606,25 +606,24 @@
 
 | 编号 / id | zh-CN 原文 | producer：抛出/构造位置 | shown in：渲染位置与方式 | 原因 | 步骤 | 按钮 | 原始透传 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| E456 / s.007e8f085e | 音色包{e} | R/store.rs:901 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
-| E457 / s.0c6c58c683 | 该音色尚未下载完成 | R/store.rs:1816 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E458 / community.refreshBeforeDownload | 请刷新社区后再下载此版本。 | R/community_catalog.rs:248 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 是 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E459 / s.dlReconnect | 连接失败，正在重连（第 {v0} 次）… | R/store.rs:24 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E460 / community.catalogUnavailable | 无法刷新社区目录。 | R/community_catalog.rs:478; R/store.rs:491 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E461 / s.760364197e | 找不到音色包：{a0} | R/store.rs:1183 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E462 / s.41e7454584 | 音色包内没有 .pth 文件 | R/store.rs:1202 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E463 / s.713173a2d7 | 音色包内 .pth 过小，可能损坏 | R/store.rs:1205 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E464 / s.8c8dade1e1 | 复制 pth 失败：{e} | R/store.rs:1304 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
-| E465 / s.40dc667415 | 音色 {id} 缺少有效的 sha256，已拒绝安装 | R/store.rs:1485 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E466 / s.80b25fdbcd | 删除失败：{e} | R/store.rs:1825 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
-| E467 / s.361cb27e7b | 暂存目录里没有可安装的文件 | R/store.rs:1852; R/store.rs:1858 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
-| E468 / s.afcf23635f | 复制模型失败：{e} | R/store.rs:1913 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
-| E469 / s.bea562b0a7 | 浏览器预览无法联网拉取社区内容 | UI/lib/plaza.ts:61 | UI/pages/PlazaPage.tsx:310；UI/components/StoreSection.tsx:518（Warn） | 否 | 否 | 刷新 | 否 |  |
-| E470 / raw.store.io | 【无 app zh-CN 条目】动态：下载/安装/删除失败的 String(e)；下载队列前缀为 {label &#124;&#124; id}： | UI/lib/storeJobs.ts:141; UI/components/StoreSection.tsx:208、447、463; UI/hooks/usePlaza.ts:35 | UI/components/StoreSection.tsx:518、616（正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71；CommunityDownloadOrb.tsx:89（悬浮提示） | 否 | 否 | 重新下载/刷新；下载球跳转错误页面 | 是 |  |
-| E471 / s.a005e42321 | 社区内容：{e} | R/plaza.rs:459 | UI/pages/PlazaPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 否 | 否 | 刷新/重试 | 是 |  |
-| E472 / s.d2620f4b90 | 更新日志：{e} | R/plaza.rs:466 | UI/pages/PlazaPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 否 | 否 | 刷新/重试 | 是 |  |
-| E473 / s.5ca65185f2 | 音色未配置下载地址 | R/store.rs:1583 | UI/pages/PlazaPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 是 | 否 | 刷新/重试 | 否 |  |
-| E474 / s.281cb87781 | 下载的模型文件过小，可能不是有效 .pth | R/store.rs:1631 | UI/pages/PlazaPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 是 | 否 | 刷新/重试 | 否 |  |
+| E456 / s.007e8f085e | 音色包{e} | R/store.rs:901 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
+| E457 / s.0c6c58c683 | 该音色尚未下载完成 | R/store.rs:1816 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E458 / community.refreshBeforeDownload | 请刷新社区后再下载此版本。 | R/community_catalog.rs:248 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 是 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E459 / s.dlReconnect | 连接失败，正在重连（第 {v0} 次）… | R/store.rs:24 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E460 / community.catalogUnavailable | 无法刷新社区目录。 | R/community_catalog.rs:478; R/store.rs:491 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E461 / s.760364197e | 找不到音色包：{a0} | R/store.rs:1183 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E462 / s.41e7454584 | 音色包内没有 .pth 文件 | R/store.rs:1202 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E463 / s.713173a2d7 | 音色包内 .pth 过小，可能损坏 | R/store.rs:1205 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E464 / s.8c8dade1e1 | 复制 pth 失败：{e} | R/store.rs:1304 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
+| E465 / s.40dc667415 | 音色 {id} 缺少有效的 sha256，已拒绝安装 | R/store.rs:1485 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E466 / s.80b25fdbcd | 删除失败：{e} | R/store.rs:1825 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
+| E467 / s.361cb27e7b | 暂存目录里没有可安装的文件 | R/store.rs:1852; R/store.rs:1858 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 是 | 否 | 刷新 / 下载 / 暂存安装重试 | 否 |  |
+| E468 / s.afcf23635f | 复制模型失败：{e} | R/store.rs:1913 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 | 否 | 否 | 刷新 / 下载 / 暂存安装重试 | 是 |  |
+| E469 / s.bea562b0a7 | 浏览器预览无法联网拉取社区内容 | UI/lib/changelog.ts:61 | UI/pages/CommunityPage.tsx:310；UI/components/StoreSection.tsx:518（Warn） | 否 | 否 | 刷新 | 否 |  |
+| E470 / raw.store.io | 【无 app zh-CN 条目】动态：下载/安装/删除失败的 String(e)；下载队列前缀为 {label &#124;&#124; id}： | UI/lib/storeJobs.ts:141; UI/components/StoreSection.tsx:208、447、463; UI/hooks/useChangelog.ts:35 | UI/components/StoreSection.tsx:518、616（正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71；CommunityDownloadOrb.tsx:89（悬浮提示） | 否 | 否 | 重新下载/刷新；下载球跳转错误页面 | 是 |  |
+| E472 / s.d2620f4b90 | 更新日志：{e} | R/release_feed.rs:466 | UI/pages/CommunityPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 否 | 否 | 刷新/重试 | 是 |  |
+| E473 / s.5ca65185f2 | 音色未配置下载地址 | R/store.rs:1583 | UI/pages/CommunityPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 是 | 否 | 刷新/重试 | 否 |  |
+| E474 / s.281cb87781 | 下载的模型文件过小，可能不是有效 .pth | R/store.rs:1631 | UI/pages/CommunityPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） | 是 | 否 | 刷新/重试 | 否 |  |
 
 ### 更新
 
@@ -711,8 +710,8 @@
 | E533 / publication.packReadError | 无法读取或导出模型包。 | UI/components/CommunityBatchPublisher.tsx:174; UI/components/ExportVoicePackages.tsx:60 | UI/components/CommunityBatchPublisher.tsx:272（Warn）；UI/components/ExportVoicePackages.tsx:71（Warn） | 否 | 否 | 重试导出失败项 | 否 |  |
 | E534 / publication.packFailed | 无法导出 {v0}。 | UI/components/ExportVoicePackages.tsx:80 | UI/components/ExportVoicePackages.tsx:80（条目标题） | 否 | 否 | 重试导出失败项 | 否 |  |
 | E535 / publication.coverError | 无法打开这张图片。 | UI/components/CommunityCover.tsx:56 | UI/components/CommunityCover.tsx:56（Warn / toast / 行内校验；批量错误在 CommunityBatchPublisher.tsx:385） | 否 | 否 | none | 否 |  |
-| E536 / publication.saveFailed | 无法在本机保存草稿。 | UI/components/CommunityBatchPublisher.tsx:77; UI/components/CommunityBatchPublisher.tsx:184; UI/pages/PlazaPage.tsx:84 | UI/components/CommunityBatchPublisher.tsx:272（Warn）；UI/pages/PlazaPage.tsx:84（toast） | 否 | 否 | 保存草稿 | 否 |  |
-| E537 / publication.noFiles | 没有符合条件的 ZIP 文件。 | UI/components/CommunityBatchPublisher.tsx:305; UI/components/CommunityPublisher.tsx:231; UI/pages/PlazaPage.tsx:120 | UI/components/CommunityBatchPublisher.tsx:305; UI/components/CommunityPublisher.tsx:231; UI/pages/PlazaPage.tsx:120（Warn / toast / 行内校验；批量错误在 CommunityBatchPublisher.tsx:385） | 是 | 否 | none | 否 |  |
+| E536 / publication.saveFailed | 无法在本机保存草稿。 | UI/components/CommunityBatchPublisher.tsx:77; UI/components/CommunityBatchPublisher.tsx:184; UI/pages/CommunityPage.tsx:84 | UI/components/CommunityBatchPublisher.tsx:272（Warn）；UI/pages/CommunityPage.tsx:84（toast） | 否 | 否 | 保存草稿 | 否 |  |
+| E537 / publication.noFiles | 没有符合条件的 ZIP 文件。 | UI/components/CommunityBatchPublisher.tsx:305; UI/components/CommunityPublisher.tsx:231; UI/pages/CommunityPage.tsx:120 | UI/components/CommunityBatchPublisher.tsx:305; UI/components/CommunityPublisher.tsx:231; UI/pages/CommunityPage.tsx:120（Warn / toast / 行内校验；批量错误在 CommunityBatchPublisher.tsx:385） | 是 | 否 | none | 否 |  |
 | E538 / publication.hashMismatch | 文件与 SHA-256 校验值不一致。 | UI/components/CommunityBatchPublisher.tsx:159 | UI/components/CommunityBatchPublisher.tsx:272（Warn） | 是 | 否 | none | 否 |  |
 | E539 / publication.unchangedPackage | 当前版本已使用此 ZIP。请选择更新后的 ZIP。 | UI/components/CommunityPublisher.tsx:243 | UI/components/CommunityPublisher.tsx:243（Warn / toast / 行内校验；批量错误在 CommunityBatchPublisher.tsx:385） | 是 | 是 | none | 否 |  |
 | E540 / publication.unchangedVersion | 请填写与当前版本不同的版本号。 | UI/components/CommunityPublisher.tsx:270 | UI/components/CommunityPublisher.tsx:270（Warn / toast / 行内校验；批量错误在 CommunityBatchPublisher.tsx:385） | 否 | 是 | none | 否 |  |
@@ -859,7 +858,7 @@
 | E621 / legacy.start | 【无 app zh-CN 条目】启动音频转换失败<br><br>{type(e).__name__}: {e}<br><br>常见原因：模型路径无效、显存不足、声卡占用、index 损坏。无 index 文件时可把 Index Rate 设为 0。 | gui_v1.py:913 | gui_v1.py:913（PySimpleGUI popup_error） | 是 | 是 | 关闭 | 是 |  |
 | E622 / legacy.check.dsp | 【无 app zh-CN 条目】请先选用一个 DSP 预设 | gui_v1.py:1103 | gui_v1.py:1046（popup）；worker 模式同时至 Dock.tsx:217 | 是 | 是 | 关闭 | 否 |  |
 | E623 / legacy.check.voice | 【无 app zh-CN 条目】请选择音色，或先选用一个 DSP 预设 | gui_v1.py:1111 | gui_v1.py:1046（popup）；worker 模式同时至 Dock.tsx:217 | 是 | 是 | 关闭 | 否 |  |
-| E624 / legacy.check.core | 【无 app zh-CN 条目】实时变声需要引擎资源。请到广场下载模型，或先选用一个 DSP 预设。 | gui_v1.py:1118 | gui_v1.py:1046（popup）；worker 模式同时至 Dock.tsx:217 | 是 | 是 | 关闭 | 否 |  |
+| E624 / legacy.check.core | 【无 app zh-CN 条目】实时变声需要引擎资源。请到社区页下载模型，或先选用一个 DSP 预设。 | gui_v1.py:1118 | gui_v1.py:1046（popup）；worker 模式同时至 Dock.tsx:217 | 是 | 是 | 关闭 | 否 |  |
 | E625 / legacy.check.pth | 【无 app zh-CN 条目】pth文件不存在<br>{path} | gui_v1.py:1162 | gui_v1.py:1046（popup）；worker 模式同时至 Dock.tsx:217 | 是 | 否 | 关闭 | 否 |  |
 | E626 / legacy.check.device | 【无 app zh-CN 条目】设备无效: {e} | gui_v1.py:1169 | gui_v1.py:1046（popup）；worker 模式同时至 Dock.tsx:217 | 否 | 否 | 关闭 | 是 |  |
 
@@ -1077,13 +1076,12 @@
 | E453 / s.vcrCancelled | R/vcredist.rs:64 | UI/components/ProvisionGate.tsx:335（compact ErrorNote） |
 | E454 / s.vcrBusy | R/vcredist.rs:65 | UI/components/ProvisionGate.tsx:335（compact ErrorNote） |
 | E455 / s.vcrFailed | R/vcredist.rs:66; R/vcredist.rs:168 | UI/components/ProvisionGate.tsx:335（compact ErrorNote） |
-| E456 / s.007e8f085e | R/store.rs:901 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E464 / s.8c8dade1e1 | R/store.rs:1304 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E466 / s.80b25fdbcd | R/store.rs:1825 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E468 / s.afcf23635f | R/store.rs:1913 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E470 / raw.store.io | UI/lib/storeJobs.ts:141; UI/components/StoreSection.tsx:208、447、463; UI/hooks/usePlaza.ts:35 | UI/components/StoreSection.tsx:518、616（正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71；CommunityDownloadOrb.tsx:89（悬浮提示） |
-| E471 / s.a005e42321 | R/plaza.rs:459 | UI/pages/PlazaPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） |
-| E472 / s.d2620f4b90 | R/plaza.rs:466 | UI/pages/PlazaPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） |
+| E456 / s.007e8f085e | R/store.rs:901 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E464 / s.8c8dade1e1 | R/store.rs:1304 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E466 / s.80b25fdbcd | R/store.rs:1825 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E468 / s.afcf23635f | R/store.rs:1913 | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E470 / raw.store.io | UI/lib/storeJobs.ts:141; UI/components/StoreSection.tsx:208、447、463; UI/hooks/useChangelog.ts:35 | UI/components/StoreSection.tsx:518、616（正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71；CommunityDownloadOrb.tsx:89（悬浮提示） |
+| E472 / s.d2620f4b90 | R/release_feed.rs:466 | UI/pages/CommunityPage.tsx:310（Warn）；StoreSection.tsx:518、616（正文） |
 | E479 / s.acc7dfe816 | R/update.rs:247 | UI/components/UpdateNudge.tsx:72（Nudge）；UI/pages/SettingsPage.tsx:1177（更新状态行） |
 | E480 / s.0350fdf3a0 | R/update.rs:251 | UI/components/UpdateNudge.tsx:72（Nudge）；UI/pages/SettingsPage.tsx:1177（更新状态行） |
 | E481 / s.a9fa441818 | R/update.rs:264 | UI/components/UpdateNudge.tsx:72（Nudge）；UI/pages/SettingsPage.tsx:1177（更新状态行） |
@@ -1264,11 +1262,11 @@
 | E444 / s.vbcableFailedCode | 安装失败（错误码 {e}） | UI/components/AudioToolsDialog.tsx:129 / ProvisionGate.tsx:335（compact ErrorNote）；UI/pages/HelpPage.tsx:461、UI/components/SetupGuide.tsx:238（驱动状态）；ExtrasDialog.tsx:379（资源错误） |
 | E445 / s.23220ab448 | 启动安装程序失败：{e} | UI/components/AudioToolsDialog.tsx:129 / ProvisionGate.tsx:335（compact ErrorNote）；UI/pages/HelpPage.tsx:461、UI/components/SetupGuide.tsx:238（驱动状态）；ExtrasDialog.tsx:379（资源错误） |
 | E455 / s.vcrFailed | 运行库安装失败（代码 {e}） | UI/components/ProvisionGate.tsx:335（compact ErrorNote） |
-| E459 / s.dlReconnect | 连接失败，正在重连（第 {v0} 次）… | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E464 / s.8c8dade1e1 | 复制 pth 失败：{e} | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E466 / s.80b25fdbcd | 删除失败：{e} | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E468 / s.afcf23635f | 复制模型失败：{e} | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
-| E470 / raw.store.io | 动态：下载/安装/删除失败的 String(e)；下载队列前缀为 {label &#124;&#124; id}： | UI/components/StoreSection.tsx:518、616（正文）；UI/pages/PlazaPage.tsx:310（Warn）；StarterVoices.tsx:71；CommunityDownloadOrb.tsx:89（悬浮提示） |
+| E459 / s.dlReconnect | 连接失败，正在重连（第 {v0} 次）… | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E464 / s.8c8dade1e1 | 复制 pth 失败：{e} | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E466 / s.80b25fdbcd | 删除失败：{e} | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E468 / s.afcf23635f | 复制模型失败：{e} | UI/components/StoreSection.tsx:518、616（Warn/正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71（alert）；CommunityDownloadOrb.tsx:89 |
+| E470 / raw.store.io | 动态：下载/安装/删除失败的 String(e)；下载队列前缀为 {label &#124;&#124; id}： | UI/components/StoreSection.tsx:518、616（正文）；UI/pages/CommunityPage.tsx:310（Warn）；StarterVoices.tsx:71；CommunityDownloadOrb.tsx:89（悬浮提示） |
 | E479 / s.acc7dfe816 | 下载更新失败：{e} | UI/components/UpdateNudge.tsx:72（Nudge）；UI/pages/SettingsPage.tsx:1177（更新状态行） |
 | E480 / s.0350fdf3a0 | 解压更新失败：{e} | UI/components/UpdateNudge.tsx:72（Nudge）；UI/pages/SettingsPage.tsx:1177（更新状态行） |
 | E481 / s.a9fa441818 | 备份旧界面失败：{e} | UI/components/UpdateNudge.tsx:72（Nudge）；UI/pages/SettingsPage.tsx:1177（更新状态行） |

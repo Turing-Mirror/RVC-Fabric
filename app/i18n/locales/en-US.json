@@ -966,7 +966,6 @@
     "59f6a509e7": "Adjusts the output gain after conversion to balance the final volume.",
     "5abed96e7d": "Not ready (setup required)",
     "5acba95590": "Preset tone curves. After choosing one, drag the sliders to fine-tune.",
-    "5b254c438b": "Back to Community",
     "5b422f44dd": "Download the base model set matching your target sample rate (choose one of three). Download “Engine resources” above before downloading base models.",
     "5b6259b315": "Next voice",
     "5b833d9334": "CUDA Graph acceleration (NVIDIA only)",
@@ -2952,9 +2951,9 @@
       "submissions": "Submissions",
       "reports": "Reports",
       "claims": "Claims",
-      "sources": "Download sources",
+      "sources": "Sources",
       "accounts": "Accounts",
-      "acceptance": "Acceptance cleanup",
+      "acceptance": "Test cleanup",
       "announcements": "Announcements"
     },
     "state": {
@@ -3074,6 +3073,7 @@
       "publish": "Publish",
       "preview": "Preview",
       "discard": "Discard",
+      "discardText": "Your changes will not be saved.",
       "none": "No announcements yet.",
       "saved": "Saved.",
       "published": "Published.",

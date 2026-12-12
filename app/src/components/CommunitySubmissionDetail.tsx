@@ -22,7 +22,7 @@ export function CommunitySubmissionDetail({ submission, onBack, onEdit }: {
   }[submission.state]);
   const source = version.files[0]?.sources[0];
 
-  return <PagePad width="wide">
+  return <PagePad width="read">
     <PageHead title={asset.title} back={onBack} actions={editable && <Btn primary onClick={onEdit}>{t("publication.edit")}</Btn>} />
     <div className="mt-4 space-y-6">
       <Group>

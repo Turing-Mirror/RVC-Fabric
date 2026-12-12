@@ -128,7 +128,7 @@ export function AnnouncementNudge({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [text.body]);
+  }, [text.body, text.actionLabel, item.actionUrl]);
   return (
     <Nudge
       title={text.title}

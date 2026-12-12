@@ -82,7 +82,7 @@ export function ReviewAccounts() {
     ? t("review.removeAvatarText", { id: pending.userId })
     : t("review.revokeBadgeText", { id: pending?.userId ?? "" });
 
-  return <div className="max-w-[var(--page-w-read)] space-y-6">
+  return <div className="space-y-6">
     <Group>
       <div className="space-y-4 py-4">
         <Field label={t("review.accountId")} control={<TextInput aria-label={t("review.accountId")} value={userId} onChange={setUserId} maxLength={200} disabled={Boolean(busy)} />} />
@@ -159,7 +159,7 @@ export function ReviewAcceptance() {
     }
   }
 
-  return <div className="max-w-[var(--page-w-read)]">
+  return <div>
     <Group>
       <div className="space-y-4 py-4">
         <Field label={t("review.batchId")} control={<TextInput aria-label={t("review.batchId")} value={batch}

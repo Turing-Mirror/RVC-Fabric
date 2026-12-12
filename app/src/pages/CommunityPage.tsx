@@ -390,11 +390,11 @@ function UpdatesPage({ changelog, announcements, announcementsLoaded, tab, onTab
     onBack();
   }
   return (
-    <PagePad>
+    <PagePad width="read">
       <PageHead
         title={onChangelog ? t("s.185368440e") : t("announcements.tab")}
         sub={onChangelog ? t("s.6ca99d2c45", { v0: changelog.length }) : t("announcements.count", { v0: announcements.length })}
-        actions={<Btn onClick={back}>{t("s.5b254c438b")}</Btn>}
+        back={back}
       />
       <Block
         extra={<UpdatesSwitch tab={tab} onTab={onTab} />}

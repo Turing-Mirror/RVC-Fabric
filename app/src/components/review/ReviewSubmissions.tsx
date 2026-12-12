@@ -104,7 +104,7 @@ function SubmissionDetail({ item, title, onDone }: { item: ReviewSubmission; tit
       </Btn>
       <Btn danger busy={busy === "reject"} disabled={Boolean(busy) || !reason.trim()} onClick={() => void decide("reject")}>{t("review.reject")}</Btn>
     </> : undefined}>
-    <div className="max-w-[var(--page-w-read)] space-y-4 text-[13px]">
+    <div className="space-y-4 text-[13px]">
       {cover && <img src={cover} alt="" draggable={false} className="w-full max-w-[280px] aspect-[4/3] rounded-[var(--rs)] object-cover" />}
       <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
         <dt className="text-[var(--meta)]">{t("publication.author")}</dt><dd className="m-0 break-words">{item.asset.originalAuthor}</dd>

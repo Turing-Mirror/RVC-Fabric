@@ -18,7 +18,7 @@ import { useCableCheck } from "../lib/cableCheck";
 import { buildRoutes, detectRoutes, deviceNames, useVbCable } from "../lib/routes";
 import { formatLocalizedList } from "../lib/voiceDisplay";
 import { issueLink, qqGroupLink } from "../lib/links";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import type { PageId } from "../lib/nav";
 
 /**
@@ -274,7 +274,7 @@ function VoiceStep({ done, onNavigate }: { done: boolean; onNavigate: (p: PageId
       <Lead>{t("s.guide.voice.body")}</Lead>
       {done ? <div className="mb-4 text-[13px] text-[var(--ink)]">{t("s.guide.voice.done")}</div> : null}
       <div className="flex items-center gap-2 flex-wrap">
-        <Btn primary={!done} onClick={() => onNavigate("plaza")}>{t("s.guide.voice.plaza")}</Btn>
+        <Btn primary={!done} onClick={() => onNavigate("community")}>{t("s.guide.voice.community")}</Btn>
         <Btn onClick={() => onNavigate("models")}>{t("s.guide.voice.import")}</Btn>
         <Btn onClick={() => onNavigate("home")}>{t("s.guide.voice.dsp")}</Btn>
       </div>

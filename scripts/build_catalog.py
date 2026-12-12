@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""CNB 在线清单编译器 — YAML 源文件 → index / snippet / bundled / plaza / changelog.
+"""CNB 在线清单编译器 — YAML 源文件 → index / snippet / bundled / changelog.
 
 维护者只改 ``CNB-GIT-RELEASE/catalog-src/`` 下的 YAML（每音色一个文件，
 只写人话字段与制品相对路径）；sha256 / size_bytes / pack_url / cover_url /
@@ -8,11 +8,10 @@ sha256_urls 全部由本脚本从本地制品自动补全。JSON 产物为**生�
     CNB-GIT-RELEASE/index.json                          主索引（schema 2）
     CNB-GIT-RELEASE/catalog/online_catalog.snippet.json 兼容清单（schema 1）
     configs/online_catalog.json                         app 内置兜底（schema 1）
-    CNB-GIT-RELEASE/plaza.json                          广场 feed（独立管线）
     CNB-GIT-RELEASE/changelog.json                      壳层更新日志（独立管线）
 
-广场 ``catalog-src/plaza.yaml``、更新日志 ``catalog-src/changelog.yaml`` 均可选。
-有 changelog 条目时：最新条写入 ``app.gui.notes``；默认仍派生 plaza release 资讯。
+更新日志 ``catalog-src/changelog.yaml`` 可选。
+有 changelog 条目时：最新条写入 ``app.gui.notes``。
 
 用法（仓库根目录，宿主 Python，需 PyYAML）::
 
@@ -39,7 +38,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import parse_qs, urlencode, urlparse, urlsplit, urlunsplit
+import urllib.parse
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
@@ -99,7 +98,6 @@ class Paths:
         self.cnb = Path(cnb) if cnb else default_cnb_dir()
         self.src = self.cnb / "catalog-src"
         self.index_out = self.cnb / "index.json"
-        self.plaza_out = self.cnb / "plaza.json"
         self.changelog_out = self.cnb / "changelog.json"
         self.snippet_out = self.cnb / "catalog" / "online_catalog.snippet.json"
         self.bundled_out = (
@@ -601,15 +599,6 @@ def load_sources(paths: Paths, rep: Report) -> dict:
                 out[key] = _load_yaml(p)
             except Exception as e:
                 rep.error(f"catalog-src/{fname}: 解析失败: {e}")
-
-    # plaza.yaml 是可选源：不存在/为空 = {}，plaza.json 仍会生成（自动派生条目）
-    out["plaza"] = {}
-    p = src / "plaza.yaml"
-    if p.is_file():
-        try:
-            out["plaza"] = _load_yaml(p)
-        except Exception as e:
-            rep.error(f"catalog-src/plaza.yaml: 解析失败: {e}")
 
     # changelog.yaml 可选：壳层更新日志单一源 → changelog.json + gui.notes
     out["changelog"] = {}
@@ -1369,7 +1358,7 @@ def _compile_gui(app: dict, paths: Paths, rep: Report) -> dict:
 def compile_catalog(
     src: dict, paths: Paths, rep: Report, covers: Optional[dict] = None
 ) -> Optional[dict]:
-    """源字典 → {index, snippet, bundled} 产物 dict（广场/日志走独立管线）。"""
+    """源字典 → {index, snippet, bundled} 产物 dict（更新日志走独立管线）。"""
     if rep.errors:
         return None
     meta = src.get("meta") or {}
@@ -1592,61 +1581,7 @@ def compile_catalog(
     return {"index": index, "snippet": snippet, "bundled": bundled}
 
 
-# -------------------------------------------------------------------- plaza
-#
-# 广场 feed 是独立管线：plaza.yaml（可选）+ app.yaml 自动派生 → plaza.json。
-# 不进 index.json；客户端契约见 launcher/online/plaza.py。
-
-_PLAZA_KNOWN_TYPES = ("news", "notice", "banner", "ad", "sponsor")
-_PLAZA_AD_TYPES = ("ad", "sponsor")
-_PLAZA_BODY_CAP = 220  # 自动派生资讯正文截断长度
-# 广场置顶区最多几条。必须和客户端 `plaza::MAX_PINNED` 一致 ——
-# 那边是硬削，这边只警告，两个数对不上的话警告就成了假消息。
-_PLAZA_MAX_PINNED = 5
-
-_PLAZA_YAML_TEMPLATE = """\
-# 广场 feed 源文件（可选）— 编译产物为 CNB 根目录 plaza.json，独立于 index.json。
-# 本文件不存在或为空时，plaza.json 仍会生成（内容 = 自动派生的版本资讯）。
-# 编译: python scripts/build_catalog.py build --diff
-
-# true（默认）= 自动从 app.yaml 派生一条版本资讯：
-#   id=release-<version>，title="RVC Fabric v<version> 发布"，body=notes 截断 220 字，
-#   date=released，priority=50。显示顺序只由 pinned/priority/date 决定
-#   （自动条目 priority=50，手写条目想压过它就写更高 priority 或 pinned）；
-#   手写了同 id 条目则不再自动生成。
-auto_release_news: true
-
-# 条目字段（仅 id/title 必填）：
-#   id            全局唯一；用户按 id 永久关闭，想重新曝光就换新 id
-#   type          news | notice | banner | ad | sponsor（ad/sponsor 强制可关闭 + 「广告」角标）
-#   title / body  标题 / 正文
-#   image         官网 releases/rvc-fabric/ 下的相对路径，如 images/a.webp；外部图床禁止
-#   url           点击跳转链接，仅 http(s)
-#   action_label  按钮文案（如「查看详情」）
-#   date          YYMMDD；start / end 为投放窗口（含当天）
-#   priority      数字越大越靠前（默认 0）
-#   pinned: true  同时进广场顶部「置顶」那一排（封面 + 一行标题，点了滚到本条并高亮）
-#                 最多五条 —— 那一排一行放五张卡，多的客户端会削掉，编译时先警告
-#   pin_title     只在 pinned 时有用：置顶卡上单独写的短标题（不写就用 title）
-#                 投放标题按整行排，十几二十字塞进一张卡只能截断，所以留这个口子
-#                 封面和跳转目标共用同一条内容 —— 一条内容，两处展示
-#   dismissible   是否可关闭（资讯默认 false；ad/sponsor 编译时强制 true）
-#   placements    [plaza] 和/或 [models_page]（模型页至多显示一条且必须可关闭）
-#   min_app_version / max_app_version  版本门槛（含 -partN 语义）
-#   sponsor       广告主名（非空即按广告处理）
-#   utm: true     给 url 追加 utm_source/utm_medium/utm_campaign（ad/sponsor 一律自动追加）
-items:
-#   - id: notice-260801-maintenance
-#     type: notice
-#     title: 下载源维护公告
-#     body: CNB 下载源 8 月 1 日 02:00-04:00 维护，期间社区下载可能失败。
-#     url: https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases
-#     date: 260801
-#     image: ch-banner/example.jpg   # 置顶卡要有封面，没有就只剩四个字的占位
-#     pinned: true
-#     pin_title: 下载源维护          # 置顶卡上那一行；不写就用上面的 title
-#     utm: true
-"""
+# -------------------------------------------------------------------- changelog
 
 _CHANGELOG_YAML_TEMPLATE = """\
 # 壳层更新日志（唯一维护源）— 编译产物 CNB 根目录 changelog.json
@@ -1656,7 +1591,7 @@ _CHANGELOG_YAML_TEMPLATE = """\
 # version     必填 X.Y.Z（稳定通道；历史 -hotfixN 勿新发）
 # date        可选 YYMMDD
 # title       可选
-# highlights  可选短要点（广场主卡摘要）
+# highlights  可选短要点
 # body        建议填写；gui.notes 取最新条 body（无则 highlights 拼接）
 entries:
 #   - version: 1.2.3
@@ -1667,140 +1602,6 @@ entries:
 #     body: >
 #       完整说明……
 """
-
-
-def _plaza_types() -> tuple[tuple, tuple]:
-    """KNOWN_TYPES/AD_TYPES 以客户端为准；launcher 不可导入时用本地兜底。"""
-    r = _client_call(["types"])
-    if r:
-        return tuple(r.get("known_types") or ()), tuple(r.get("ad_types") or ())
-    return _PLAZA_KNOWN_TYPES, _PLAZA_AD_TYPES
-
-
-def _stamp_utm(url: str, *, medium: str, campaign: str) -> str:
-    """给 url 追加 utm 参数；已含 utm_source 则原样返回。"""
-    parts = urlsplit(url)
-    if "utm_source" in parse_qs(parts.query):
-        return url
-    extra = urlencode(
-        {
-            "utm_source": "rvc_fabric",
-            "utm_medium": medium,
-            "utm_campaign": campaign,
-        }
-    )
-    query = f"{parts.query}&{extra}" if parts.query else extra
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
-
-
-def _compile_plaza_item(
-    raw: Any, paths: Paths, rep: Report, *, who: str, known: tuple, ads: tuple
-) -> Optional[dict]:
-    """单条 plaza.yaml 条目 → feed 行；不可用返回 None（错误已进 rep）。"""
-    if not isinstance(raw, dict):
-        rep.error(f"{who}: 条目必须是映射（mapping）")
-        return None
-    item_id = str(raw.get("id") or "").strip()
-    title = str(raw.get("title") or "").strip()
-    if not item_id:
-        rep.error(f"{who}: 缺 id")
-    if not title:
-        rep.error(f"{who}: 缺 title")
-    if not item_id or not title:
-        return None
-
-    typ = str(raw.get("type") or "news").strip().lower()
-    if typ not in known:
-        rep.warn(f"{who}: 未知 type={typ}（前向兼容允许，但旧客户端不会显示此条）")
-    sponsor = str(raw.get("sponsor") or "").strip()
-    is_ad = typ in ads or bool(sponsor)
-
-    placements = raw.get("placements") or ["plaza"]
-    if isinstance(placements, str):
-        placements = [placements]
-    if not isinstance(placements, list):
-        rep.error(f"{who}: placements 必须是列表或字符串")
-        placements = ["plaza"]
-    placements = [str(p).strip() for p in placements if str(p).strip()] or ["plaza"]
-
-    image = str(raw.get("image") or "").strip().replace("\\", "/")
-    if image:
-        if image.lower().startswith(("http://", "https://")):
-            rep.error(f"{who}: image 只能写官网上的相对路径（客户端会丢弃外链）: {image}")
-
-    url = str(raw.get("url") or "").strip()
-    if url and not url.lower().startswith(("http://", "https://")):
-        rep.error(f"{who}: url 必须是 http(s): {url}")
-        url = ""
-    # utm 盖章：广告一律；其他条目仅当源里 utm: true。utm 字段本身不进产物。
-    if url and (is_ad or bool(raw.get("utm"))):
-        url = _stamp_utm(url, medium=placements[0], campaign=item_id)
-
-    row: dict[str, Any] = {"id": item_id, "type": typ, "title": title}
-    body = str(raw.get("body") or "").strip()
-    if body:
-        row["body"] = body
-    if image:
-        row["image"] = image
-    if url:
-        row["url"] = url
-    action = str(raw.get("action_label") or "").strip()
-    if action:
-        row["action_label"] = action
-    date = _yymmdd(raw.get("date"))
-    if raw.get("date") and not date:
-        rep.warn(f"{who}: date 无法解析为 YYMMDD: {raw.get('date')}")
-    if date:
-        row["date"] = date
-    try:
-        priority = int(raw.get("priority") or 0)
-    except (TypeError, ValueError):
-        rep.warn(f"{who}: priority 不是整数，按 0 处理: {raw.get('priority')}")
-        priority = 0
-    if priority:
-        row["priority"] = priority
-    if raw.get("pinned"):
-        row["pinned"] = True
-        # 置顶卡片上单独写的短标题。封面和跳转目标仍然共用同一条内容，
-        # 只是卡片那一行字可以另写 —— 投放标题按整行排，塞进卡片会截断。
-        pin_title = str(raw.get("pin_title") or "").strip()
-        if pin_title:
-            row["pin_title"] = pin_title
-    elif str(raw.get("pin_title") or "").strip():
-        # 写了短标题却没置顶 = 这条永远不会出现在置顶区，那行字白写了。
-        rep.warn(f"{who}: 写了 pin_title 但没有 pinned: true，该标题不会被用到")
-    # 广告必须可关闭——编译时强制写 true，feed 无权关掉这个开关
-    if bool(raw.get("dismissible", False)) or is_ad:
-        row["dismissible"] = True
-    # 模型页横幅契约：客户端 pick_models_banner 只接受可关闭条目。
-    # 忘写 dismissible 的 models_page 条目会在所有界面静默隐身——编译期拦下。
-    if "models_page" in placements and not row.get("dismissible"):
-        rep.error(
-            f"{who}: placements 含 models_page 的条目必须 dismissible: true"
-            "（模型页横幅强制可关闭，否则客户端不会展示该条目）"
-        )
-    row["placements"] = placements
-    for key in ("start", "end"):
-        v = _yymmdd(raw.get(key))
-        if raw.get(key) and not v:
-            rep.warn(f"{who}: {key} 无法解析为 YYMMDD: {raw.get(key)}")
-        if v:
-            row[key] = v
-    for key in ("min_app_version", "max_app_version"):
-        v = str(raw.get(key) or "").strip()
-        if v:
-            row[key] = v
-    if sponsor:
-        row["sponsor"] = sponsor
-    _attach_i18n_fields(
-        raw,
-        row,
-        ["title", "body", "pin_title", "action_label", "sponsor"],
-    )
-    return row
-
-
-
 
 
 def compile_changelog(src: dict, rep: Report) -> dict:
@@ -1922,94 +1723,6 @@ def _apply_changelog_notes(app_src: dict, changelog: dict, rep: Report) -> None:
     app_src["notes"] = notes
 
 
-def _auto_release_news(
-    app_src: dict, changelog: Optional[dict] = None
-) -> Optional[dict]:
-    """从 changelog 最新条（优先）或 app.yaml 派生版本资讯 id=release-<version>。"""
-    entries = (changelog or {}).get("entries") if isinstance(changelog, dict) else None
-    if entries:
-        latest = entries[0]
-        version = str(latest.get("version") or "").strip()
-        body = _notes_from_changelog_row(latest)
-        date = _yymmdd(latest.get("date")) or _yymmdd(app_src.get("released"))
-        # Fixed wording for old clients; changelog has its own display_title
-        title = f"RVC Fabric v{version} 发布" if version else ""
-    else:
-        version = str(app_src.get("version") or "").strip()
-        gui = app_src.get("gui") if isinstance(app_src.get("gui"), dict) else {}
-        body = str(app_src.get("notes") or gui.get("notes") or "").strip()
-        date = _yymmdd(app_src.get("released"))
-        title = f"RVC Fabric v{version} 发布" if version else ""
-    if not version:
-        return None
-    if len(body) > _PLAZA_BODY_CAP:
-        body = body[:_PLAZA_BODY_CAP] + "……"
-    row: dict[str, Any] = {
-        "id": f"release-{version}",
-        "type": "news",
-        "title": title or f"RVC Fabric v{version} 发布",
-    }
-    if body:
-        row["body"] = body
-    if date:
-        row["date"] = date
-    row["priority"] = 50
-    row["placements"] = ["plaza"]
-    return row
-
-
-def compile_plaza(src: dict, paths: Paths, rep: Report) -> dict:
-    """plaza.yaml（可选）+ changelog/app 派生 → plaza.json payload（schema 1）。"""
-    plaza_src = src.get("plaza") or {}
-    known, ads = _plaza_types()
-    changelog = src.get("_changelog_compiled") or compile_changelog(src, rep)
-
-    rows_src = plaza_src.get("items") or []
-    if not isinstance(rows_src, list):
-        rep.error("plaza: items 必须是列表")
-        rows_src = []
-
-    items: list[dict] = []
-    seen: set[str] = set()
-    for i, raw in enumerate(rows_src):
-        row = _compile_plaza_item(
-            raw, paths, rep, who=f"plaza.items[{i}]", known=known, ads=ads
-        )
-        if row is None:
-            continue
-        if row["id"] in seen:
-            rep.error(f"plaza: id 重复: {row['id']}")
-            continue
-        seen.add(row["id"])
-        items.append(row)
-
-    # 置顶最多五条 —— 广场置顶区一行五张卡，第六张会换行，那一排就从横幅变成
-    # 了第二个投放列表。客户端 `plaza::MAX_PINNED` 会把多出来的削掉（内容照常
-    # 留在「投放」里），所以这里只是警告：发布的人应该知道自己标多了。
-    pinned_ids = [r["id"] for r in items if r.get("pinned")]
-    if len(pinned_ids) > _PLAZA_MAX_PINNED:
-        dropped = pinned_ids[_PLAZA_MAX_PINNED:]
-        rep.warn(
-            f"plaza: 标了 {len(pinned_ids)} 条 pinned，客户端只展示前 "
-            f"{_PLAZA_MAX_PINNED} 条（按 priority / 日期排序）；"
-            f"这几条不会出现在置顶区: {', '.join(dropped)}"
-        )
-
-    # 自动派生版本资讯（changelog 优先）。
-    #
-    # 默认关掉了：这条本来是给「没有更新日志区块」的老客户端用的，现在广场
-    # 自己就有更新日志，再派生一条「RVC Fabric vX 发布」等于把同一件事说两遍，
-    # 而且它会落进「投放」区 —— 版本发布不是投放内容。真要单独投放某次发布，
-    # 在 plaza.yaml 里手写一条，别靠自动派生。
-    if plaza_src.get("auto_release_news", False):
-        auto = _auto_release_news(src.get("app") or {}, changelog)
-        if auto and auto["id"] not in seen:
-            seen.add(auto["id"])
-            items.append(auto)
-
-    return {"schema": 1, "items": items}
-
-
 def _changelog_roundtrip(payload: dict, rep: Report) -> None:
     """回环：产物可被客户端 parse_changelog 解析。"""
     r = _client_call(["changelog"], json.loads(json.dumps(payload)))
@@ -2026,37 +1739,6 @@ def _changelog_roundtrip(payload: dict, rep: Report) -> None:
             f"回环[changelog]: 客户端解析 {len(parsed)}/{len(rows)} 条"
             f"（丢弃: {', '.join(lost) or '?'}）"
         )
-
-
-def _plaza_roundtrip(payload: dict, rep: Report) -> None:
-    """回环[C]: 产物喂给真实客户端 plaza 解析器 — 防 schema 手滑让内容隐身。"""
-    r = _client_call(["plaza"], json.loads(json.dumps(payload)))
-    if r is None:
-        rep.warn("回环[C]跳过（客户端解析器不可用；装 Rust 工具链后重跑）")
-        return
-    rows = payload.get("items") or []
-    parsed = r.get("items") or []  # dicts from the Rust parser
-    want_ids = {str(x.get("id")) for x in rows}
-    got_ids = {str(x.get("id")) for x in parsed}
-    if len(parsed) != len(rows) or want_ids != got_ids:
-        lost = sorted(want_ids - got_ids)
-        rep.error(
-            f"回环[C]: 客户端只解析出 {len(parsed)}/{len(rows)} 条"
-            f"（被静默丢弃: {', '.join(lost) or '?'}）"
-        )
-
-    _, ad_types = _plaza_types()
-    for it in parsed:
-        is_adish = it.get("type") in ad_types or it.get("sponsor")
-        if is_adish and not it.get("is_ad"):
-            rep.error(f"回环[C]: 广告条目未标记 is_ad: {it.get('id')}")
-        # 可关闭性由投放位置决定：广场位不可关闭（广场就是拿来投放的），
-        # 模型页横幅必须可关闭。
-        on_models = "models_page" in (it.get("placements") or [])
-        if on_models and not it.get("dismissible"):
-            rep.error(f"回环[C]: 模型页横幅必须可关闭: {it.get('id')}")
-        if is_adish and not on_models and it.get("dismissible"):
-            rep.warn(f"回环[C]: 广场位广告被标成可关闭: {it.get('id')}")
 
 
 def _roundtrip_check(outputs: dict, src: dict, rep: Report) -> None:
@@ -2369,7 +2051,6 @@ def cmd_init(paths: Paths, *, force: bool = False) -> int:
         )
         _dump_yaml(paths.src / "voices" / f"{vid}.yaml", data, hdr)
 
-    (paths.src / "plaza.yaml").write_text(_PLAZA_YAML_TEMPLATE, encoding="utf-8")
     (paths.src / "changelog.yaml").write_text(
         _CHANGELOG_YAML_TEMPLATE, encoding="utf-8"
     )
@@ -2397,9 +2078,7 @@ def _compile_all(paths: Paths) -> tuple[Optional[dict], Report]:
         outputs["changelog"] = src.get("_changelog_compiled") or compile_changelog(
             src, rep
         )
-        outputs["plaza"] = compile_plaza(src, paths, rep)
         if len(rep.errors) == n_err:  # 编译干净才回环，避免级联报错
-            _plaza_roundtrip(outputs["plaza"], rep)
             _changelog_roundtrip(outputs["changelog"], rep)
     return outputs, rep
 
@@ -2475,7 +2154,7 @@ def cmd_check(paths: Paths, *, strict: bool = False, urls: bool = False) -> int:
     n_cl = len((outputs.get("changelog") or {}).get("entries") or [])
     print(
         f"check 通过（警告 {len(rep.warnings)}，音色 {len(outputs['index']['voices'])} 个，"
-        f"广场 {len(outputs['plaza']['items'])} 条，更新日志 {n_cl} 条）"
+        f"更新日志 {n_cl} 条）"
     )
     return 0
 
@@ -2519,22 +2198,7 @@ def cmd_build(paths: Paths, *, strict: bool = False, show_diff: bool = False) ->
             print("  （无变化）")
         print("---")
 
-    plaza = outputs["plaza"]
     changelog = outputs.get("changelog") or {"schema": 1, "entries": []}
-    if show_diff and paths.plaza_out.is_file():
-        old_plaza: dict = {}
-        try:
-            old_plaza = json.loads(paths.plaza_out.read_text(encoding="utf-8"))
-        except Exception:
-            old_plaza = {}
-        lines = _semantic_diff(old_plaza, plaza)
-        print("--- plaza.json 语义 diff ---")
-        if lines:
-            for ln in lines:
-                print(" ", ln)
-        else:
-            print("  （无变化）")
-        print("---")
     if show_diff and paths.changelog_out.is_file():
         old_cl: dict = {}
         try:
@@ -2553,14 +2217,13 @@ def cmd_build(paths: Paths, *, strict: bool = False, show_diff: bool = False) ->
     _write_json(paths.index_out, index)
     _write_json(paths.snippet_out, outputs["snippet"])
     _write_json(paths.bundled_out, outputs["bundled"])
-    _write_json(paths.plaza_out, plaza)
     _write_json(paths.changelog_out, changelog)
     print(
         f"已写出:\n  {paths.index_out}\n  {paths.snippet_out}\n"
-        f"  {paths.bundled_out}\n  {paths.plaza_out}\n  {paths.changelog_out}"
+        f"  {paths.bundled_out}\n  {paths.changelog_out}"
     )
     print(
-        f"（音色 {len(index['voices'])} 个，广场 {len(plaza['items'])} 条，"
+        f"（音色 {len(index['voices'])} 个，"
         f"更新日志 {len(changelog.get('entries') or [])} 条，警告 {len(rep.warnings)}）"
     )
     return 0

@@ -312,82 +312,6 @@ class BuildOutputsTests(unittest.TestCase):
             cl = json.loads(paths.changelog_out.read_text(encoding="utf-8"))
             self.assertEqual(len(cl["entries"]), 1)
             self.assertEqual(cl["entries"][0]["version"], "1.2.0")
-            # 版本资讯默认**不再**派生：广场自己有更新日志区块，再派生一条
-            # 「RVC Fabric vX 发布」是同一件事说两遍，而且会落进「投放」区。
-            plaza = json.loads(paths.plaza_out.read_text(encoding="utf-8"))
-            release_ids = [
-                it["id"] for it in plaza["items"] if str(it["id"]).startswith("release-")
-            ]
-            self.assertEqual(release_ids, [])
-
-    def test_auto_release_news_can_still_be_opted_into(self):
-        """默认关，但要能开 —— 万一哪次发布真想单独投放一条。"""
-        with tempfile.TemporaryDirectory() as td:
-            paths = make_fixture(Path(td))
-            _y(paths.src / "plaza.yaml", {"auto_release_news": True, "items": []})
-            _y(
-                paths.src / "changelog.yaml",
-                {
-                    "entries": [
-                        {"version": "1.2.0", "date": "260723",
-                         "highlights": ["h1"], "body": "b"}
-                    ]
-                },
-            )
-            self.assertEqual(bc.cmd_build(paths), 0)
-            plaza = json.loads(paths.plaza_out.read_text(encoding="utf-8"))
-            ids = [it["id"] for it in plaza["items"]]
-            self.assertIn("release-1.2.0", ids)
-
-    def test_pin_title_rides_along_and_only_five_pins_are_useful(self):
-        """置顶：短标题要进产物，标超过五条要先警告一次。
-
-        客户端 `plaza::MAX_PINNED` 是硬削（第六条起 pinned 变 false，内容仍留在
-        「投放」里）。编译期不拦，只提醒——发布的人应该知道自己标多了，而不是
-        等发出去之后才发现有两条没露脸。
-        """
-        with tempfile.TemporaryDirectory() as td:
-            paths = make_fixture(Path(td))
-            _y(
-                paths.src / "plaza.yaml",
-                {
-                    "auto_release_news": False,
-                    "items": [
-                        {
-                            "id": f"p{i}",
-                            "title": f"一条排一整行都嫌挤的投放标题 {i}",
-                            "pinned": True,
-                            "pin_title": f"短{i}",
-                            "priority": 100 - i,
-                        }
-                        for i in range(7)
-                    ],
-                },
-            )
-            self.assertEqual(bc.cmd_build(paths), 0)
-            plaza = json.loads(paths.plaza_out.read_text(encoding="utf-8"))
-            rows = {it["id"]: it for it in plaza["items"]}
-            self.assertEqual(len(rows), 7, "多标的条目不能被丢掉，只是不置顶")
-            self.assertEqual(rows["p0"]["pin_title"], "短0")
-            self.assertTrue(all(rows[f"p{i}"]["pinned"] for i in range(7)))
-
-    def test_pin_title_without_pinned_is_flagged(self):
-        """写了短标题却没置顶 = 那行字永远不会被用到，得说一声。"""
-        rep = bc.Report()
-        row = bc._compile_plaza_item(
-            {"id": "a", "title": "t", "pin_title": "短"},
-            make_fixture(Path(tempfile.mkdtemp())),
-            rep,
-            who="plaza.items[0]",
-            known=("news",),
-            ads=("ad",),
-        )
-        self.assertIsNotNone(row)
-        self.assertNotIn("pin_title", row)
-        self.assertTrue(
-            any("pin_title" in w for w in rep.warnings),
-            f"应该警告，实际: {rep.warnings}",
-        )
 
     def test_roundtrip_real_client_parsers(self):
         """产物必须能被真实客户端解析器读出来。
@@ -403,17 +327,17 @@ class BuildOutputsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             paths = make_fixture(Path(td))
             self.assertEqual(bc.cmd_build(paths), 0)
-            plaza = json.loads(paths.plaza_out.read_text(encoding="utf-8"))
+            changelog = json.loads(paths.changelog_out.read_text(encoding="utf-8"))
         out = subprocess.run(
-            [str(exe), "plaza"],
-            input=json.dumps(plaza),
+            [str(exe), "changelog"],
+            input=json.dumps(changelog),
             capture_output=True,
             text=True,
             encoding="utf-8",
         )
         self.assertEqual(out.returncode, 0, out.stderr)
         parsed = json.loads(out.stdout)
-        self.assertEqual(parsed["count"], len(plaza.get("items") or []))
+        self.assertEqual(parsed["count"], len(changelog.get("entries") or []))
 
     def test_build_idempotent(self):
         with tempfile.TemporaryDirectory() as td:

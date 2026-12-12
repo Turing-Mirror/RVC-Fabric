@@ -2,7 +2,7 @@ import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n as useUiI18n, Avatar, SearchBox, useMenu, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
 import { useI18n } from "../i18n";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { PUBLICATION_PAGE_SIZE, publication, publicationError, validUrl, type CatalogModel } from "../lib/communityPublication";
 import { Btn, PageHead } from "./ui";
 import { CatalogTransition } from "./CatalogTransition";

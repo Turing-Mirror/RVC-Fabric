@@ -6,7 +6,7 @@ import { invoke, invokeFor } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { CatalogTransition } from "../components/CatalogTransition";
 import { Block, Btn, Group, ListItem, PageHead, PagePad, Warn } from "../components/ui";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { CREDITS } from "../lib/credits";
 import { Field, Select, Slider, Toggle } from "../components/controls";
 import { MicTest } from "../components/MicTest";

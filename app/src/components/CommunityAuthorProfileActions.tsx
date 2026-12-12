@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useI18n as useUiI18n, Field, Modal, TextInput, useNotify } from "trm-ui";
 import { useI18n } from "../i18n";
 import { AUTHOR_URL_LABEL_LIMIT, authorLinkName, validUrl } from "../lib/communityPublication";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { useErrorNotice } from "./ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
 import { Btn } from "./ui";

@@ -13,7 +13,7 @@ const nav = { direction: navDirection };
  * 每一页离开后都留着输入、筛选和滚动位置。
  * 社区页照常运行：下载和编辑在离开后继续。其余的页停掉监听和轮询，回来时重新读取。
  */
-const keepPage = (id: PageId) => (id === "plaza" ? true : "paused");
+const keepPage = (id: PageId) => (id === "community" ? true : "paused");
 
 /**
  * 按导航顺序整页推移，动效由 TRM UI 的 PageHost 提供：

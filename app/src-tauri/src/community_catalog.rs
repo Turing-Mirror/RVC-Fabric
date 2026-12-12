@@ -109,6 +109,13 @@ fn request(client: &Client, url: Url) -> Result<Value, String> {
     serde_json::from_str(&body).map_err(|e| e.to_string())
 }
 
+/// Anonymous GET of a public Community list for this product.
+pub(crate) fn public_list(segment: &str) -> Result<Value, String> {
+    let mut url = endpoint(&api_base()?, &[segment]);
+    url.query_pairs_mut().append_pair("productId", PRODUCT_ID);
+    request(&client()?, url)
+}
+
 fn field<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
@@ -501,7 +508,7 @@ pub(crate) fn catalog(root: &Path, prefer_remote: bool) -> Value {
 
     annotate_installed(root, &mut entries);
     for entry in &mut entries {
-        entry["origin_label"] = json!(crate::i18n::t("nav.plaza"));
+        entry["origin_label"] = json!(crate::i18n::t("nav.community"));
         entry["size_label"] = json!(crate::store::format_size(
             entry["size_bytes"].as_u64().unwrap_or_default()
         ));

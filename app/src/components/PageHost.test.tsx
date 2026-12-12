@@ -11,7 +11,7 @@ import { mount, type Mounted } from "../test/dom";
 import { usePageActive } from "trm-ui";
 import { PageHost } from "./PageHost";
 
-const pages: PageId[] = ["home", "models", "plaza", "more", "settings", "help"];
+const pages: PageId[] = ["home", "models", "community", "more", "settings", "help"];
 
 function Stub({ id }: { id: PageId }) {
   const active = usePageActive();
@@ -97,10 +97,10 @@ describe("PageHost lifecycle (C-01)", () => {
     const lastPage = pages[99 % pages.length];
     for (const id of pages) {
       const count = mountCounts().get(`page:${id}`)!;
-      expect(count.mounts - count.unmounts).toBe(id === "plaza" || id === lastPage ? 1 : 0);
+      expect(count.mounts - count.unmounts).toBe(id === "community" || id === lastPage ? 1 : 0);
     }
     // 社区页露面后一直运行，没有重启过。
-    expect(mountCounts().get("page:plaza")).toEqual({ mounts: 1, unmounts: 0 });
+    expect(mountCounts().get("page:community")).toEqual({ mounts: 1, unmounts: 0 });
   });
 
   it("every page keeps its node and state across 100 switches", async () => {
@@ -127,7 +127,7 @@ describe("PageHost lifecycle (C-01)", () => {
         expect(pane.parentElement?.getAttribute("aria-hidden")).toBe(id === next ? null : "true");
         expect(pane.querySelector("button")?.textContent).toBe("Voice draft");
         // 停用副作用的页由 React 藏起来；社区页照常运行，只是不可见。
-        expect(pane.style.display).toBe(id === next || id === "plaza" ? "" : "none");
+        expect(pane.style.display).toBe(id === next || id === "community" ? "" : "none");
       }
     }
   });

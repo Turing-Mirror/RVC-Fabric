@@ -71,6 +71,6 @@ POSIX 终端使用 `export CNB_TOKEN='<token>'`。运行日志与报告不得包
 
 在官网仓库运行 `npm run sync:releases -- rvc-fabric X.Y.Z`，构建后推送 `main`，Cloudflare Pages 自动部署。部署完成后确认 `https://www.turingmirror.com/releases/rvc-fabric/updater.json` 是新版本，下载按钮拿到的也是新版安装包。
 
-## 社区公告和图片
+## 软件公告
 
-在官网仓库编辑 `public/releases/rvc-fabric/plaza.json`，将配图放在同目录的 `images/` 下。公告里填 `images/文件名.webp` 即可。运行 `npm run build` 后，把改过的源文件和对应的 `dist/` 文件一起推送到 `main`。
+软件公告不随发版发布。在软件里打开社区页的审核区，在“公告”页发布、修改或撤回。做法见 [announcements-v1.md](announcements-v1.md)。

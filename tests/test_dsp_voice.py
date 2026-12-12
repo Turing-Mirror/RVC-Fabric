@@ -507,8 +507,8 @@ class ShellContractTests(unittest.TestCase):
         self.assertIn('filter: "train"', train)
         self.assertNotIn("ExtrasDialog", train)
 
-    def test_plaza_does_not_host_dsp(self):
-        src = (ROOT / "app" / "src" / "pages" / "PlazaPage.tsx").read_text(
+    def test_community_page_does_not_host_dsp(self):
+        src = (ROOT / "app" / "src" / "pages" / "CommunityPage.tsx").read_text(
             encoding="utf-8"
         )
         self.assertNotIn("DspPlazaSection", src)

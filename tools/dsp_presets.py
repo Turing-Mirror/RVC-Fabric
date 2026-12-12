@@ -2,7 +2,7 @@
 """内置 DSP 变声预设，以及用户预设的读写。
 
 预设就是一份 `{效果器: {参数: 值}}`，几百字节的 JSON —— 对比 55MB 的 .pth，
-广场上点一下就下完了。
+社区里点一下就下完了。
 
 内置的放 `configs/dsp_presets/`，用户存的放 `User_Data/dsp_presets/`，
 同名时用户的优先（这样用户可以覆盖内置预设而不必改安装目录）。
@@ -268,7 +268,7 @@ def is_valid_id(pid: str) -> bool:
 def _sanitize(raw: Dict[str, Any], pid: str, source: str) -> Optional[Dict[str, Any]]:
     """把一份来路不明的预设收成规整形状，收不了就返回 None。
 
-    预设可以手写、可以从广场下载，所以参数一律过 dsp_voice.clamp_params 钳一遍。
+    预设可以手写、可以从社区下载，所以参数一律过 dsp_voice.clamp_params 钳一遍。
     """
     if not isinstance(raw, dict):
         return None
@@ -316,7 +316,7 @@ def _read_dir(d: Path, source: str) -> Dict[str, Dict[str, Any]]:
 
 
 def list_presets(root: Optional[Path] = None) -> List[Dict[str, Any]]:
-    """内置 + 广场下载 + 用户自存，同 id 时用户的覆盖内置。"""
+    """内置 + 社区下载 + 用户自存，同 id 时用户的覆盖内置。"""
     base = root or ROOT
     out: Dict[str, Dict[str, Any]] = {}
     for item in BUILTIN:

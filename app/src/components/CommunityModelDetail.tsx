@@ -4,7 +4,7 @@ import { Btn, Group, PageHead, PagePad, copyText, useMenu, useNotify, usePageAct
 import { CommunityReportDialog, type ReportKind } from "./CommunityReportDialog";
 import { useI18n } from "../i18n";
 import { firstPackage, publication, publicationError, validUrl, type ModelDetail, type PublishedVersion } from "../lib/communityPublication";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { CatalogTransition } from "./CatalogTransition";
 import { StoreSection } from "./StoreSection";
 

@@ -9,14 +9,14 @@ import { cancelStoreJob, enqueueStoreDownload, useStoreJobs } from "../lib/store
 import { stagger } from "./Motion";
 import { joinClauses } from "../lib/text";
 
-/** 首页推荐几个。取广场清单里排在最前的官方音色：清单的顺序由维护者编排，排在前面的就是推荐的。 */
+/** 首页推荐几个。取社区页清单里排在最前的官方音色：清单的顺序由维护者编排，排在前面的就是推荐的。 */
 const STARTER_COUNT = 3;
 
 /**
- * 还没有音色时，首页直接给出几个官方音色，点一下就下载安装，不必先去广场找。
- * 下载走广场同一条队列：离开首页也不中断，装好后首页随之刷新。
+ * 还没有音色时，首页直接给出几个官方音色，点一下就下载安装，不必先去社区页找。
+ * 下载走社区页同一条队列：离开首页也不中断，装好后首页随之刷新。
  */
-export function StarterVoices({ onInstalled, onOpenPlaza }: { onInstalled: () => void; onOpenPlaza: () => void }) {
+export function StarterVoices({ onInstalled, onOpenCommunityPage }: { onInstalled: () => void; onOpenCommunityPage: () => void }) {
   const { locale } = useI18n();
   const [voices, setVoices] = useState<StoreVoice[] | null>(null);
   const jobs = useStoreJobs();
@@ -72,7 +72,7 @@ export function StarterVoices({ onInstalled, onOpenPlaza }: { onInstalled: () =>
         })}
       </div>
       <div className="mt-3 text-center">
-        <button type="button" onClick={onOpenPlaza} className="bg-transparent border-0 cursor-pointer text-[12.5px] text-[var(--accent-text)] hover:underline underline-offset-2">
+        <button type="button" onClick={onOpenCommunityPage} className="bg-transparent border-0 cursor-pointer text-[12.5px] text-[var(--accent-text)] hover:underline underline-offset-2">
           {t("s.starterMore")}
         </button>
       </div>

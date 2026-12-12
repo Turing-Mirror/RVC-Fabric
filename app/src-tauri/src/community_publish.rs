@@ -126,7 +126,8 @@ pub enum AdminMethod {
 }
 
 /// Reviewer areas the app opens; anything else is refused before a request is made.
-const ADMIN_AREAS: [&str; 7] = [
+const ADMIN_AREAS: [&str; 8] = [
+    "announcements",
     "submissions",
     "reports",
     "claims",

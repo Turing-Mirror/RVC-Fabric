@@ -11,7 +11,7 @@
 //!   would under-count DAU systematically. We report *which days this install
 //!   launched*, so catching up later is accurate rather than a guess.
 //! * No behaviour events, no IP stored client-side, endpoint hard-coded (never
-//!   read from plaza.json or any other editable feed).
+//!   read from any editable feed).
 
 use std::path::Path;
 

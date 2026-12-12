@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { Btn } from "./ui";
 import { t } from "../i18n/t";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import type { VoiceAuthor } from "../lib/voices";
 import { Modal } from "./Modal";
 
 /**
  * 多作者时问一声「打开哪一位的主页」。居中卡片，跟关闭询问同一套样式；
- * 点遮罩或 Esc 关闭。模型页和广场的音色卡共用。
+ * 点遮罩或 Esc 关闭。模型页和社区页的音色卡共用。
  */
 export function AuthorsDialog({
   authors,

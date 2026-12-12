@@ -1,7 +1,7 @@
 /**
- * Extra-asset and engine-core downloads, kept off the plaza page.
+ * Extra-asset and engine-core downloads, kept off the community page.
  *
- * Same reason as storeJobs: leaving the plaza unmounts ExtrasPanel, and a
+ * Same reason as storeJobs: leaving the community page unmounts ExtrasPanel, and a
  * download that only exists in that component looks cancelled even though
  * Rust is still writing the file.
  */

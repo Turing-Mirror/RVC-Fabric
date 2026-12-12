@@ -24,7 +24,7 @@ const UA: &str = concat!(
 
 /// 全下载共用的多线程 runtime。
 ///
-/// 以前每个 `download_request` 都 build 一个再丢掉：音色广场连下几个包，
+/// 以前每个 `download_request` 都 build 一个再丢掉：社区连下几个包，
 /// 就是几次「起线程池 → 用几秒 → 拆线程池」。并发下载共用一个池才是正
 /// 常形态。约束不变：调用方仍然不许在 tokio 的异步上下文里进
 /// `block_on`（那会 panic），这条限制对旧写法同样成立，没有变严。

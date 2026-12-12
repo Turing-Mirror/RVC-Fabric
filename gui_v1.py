@@ -1120,7 +1120,7 @@ if __name__ == "__main__":
             elif not core_ok:
                 self._notify(
                     i18n(
-                        "实时变声需要引擎资源。请到广场下载模型，或先选用一个 DSP 预设。"
+                        "实时变声需要引擎资源。请到社区页下载模型，或先选用一个 DSP 预设。"
                     ),
                     VC_NEED_MODEL,
                 )
@@ -3141,7 +3141,7 @@ if __name__ == "__main__":
             RVC 建起来太贵，而 torch.load 出来的 cpt["config"][-1] 就是它。
 
             weights_only=True 是硬性的：.pth 是 pickle，允许它执行代码等于
-            让任何一个从广场下下来的音色包在用户机器上跑任意程序。
+            让任何一个从社区下下来的音色包在用户机器上跑任意程序。
             """
             try:
                 from infer.lib.safe_load import safe_torch_load

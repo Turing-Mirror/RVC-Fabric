@@ -18,7 +18,7 @@ type Action = {
   run: () => Promise<unknown>;
 };
 
-/** 去主窗口广场的下载区，带上分组筛选。工具窗里也管用（会把主窗口叫到前面）。 */
+/** 去主窗口社区页的下载区，带上分组筛选。工具窗里也管用（会把主窗口叫到前面）。 */
 function toDownloads(reason: string, filter: ExtrasFilter): () => Promise<unknown> {
   return () => openDownloadModels({ reason, filter });
 }
@@ -29,7 +29,7 @@ function toHelp(section: string): () => Promise<unknown> {
 }
 
 const CODE_ACTIONS: Record<string, Action> = {
-  // 训练缺件：三样都住在广场的下载区。
+  // 训练缺件：三样都住在社区页的下载区。
   "train.pretrained_missing": {
     labelKey: "s.errActDownload",
     run: toDownloads("train.pretrained_missing", "train"),

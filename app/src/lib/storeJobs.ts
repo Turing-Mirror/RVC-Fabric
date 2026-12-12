@@ -1,6 +1,6 @@
 import { errorWithTitle } from "./diagnostics";
 /**
- * Plaza voice downloads live here, not in StoreSection.
+ * Community voice downloads live here, not in StoreSection.
  *
  * The queue and the in-flight invoke belong to the app. Rust keeps transferring
  * while the user changes pages; this module keeps the corresponding frontend

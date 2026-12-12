@@ -7,7 +7,7 @@ import { Block, Btn, Group, ListItem, PageHead, PagePad } from "../components/ui
 import { openOverlay, openTool } from "../components/ToolWindow";
 import { QrDialog } from "../components/QrDialog";
 import { MainGpuPicker, MAIN_GPU_AUTO, mainGpuTip } from "../components/MainGpuPicker";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { allLinks } from "../lib/links";
 import { tip } from "../lib/glossary";
 import {
@@ -40,7 +40,7 @@ type Props = {
   provision?: ProvisionStatus;
   onForceKill?: () => void | Promise<void>;
   onOpenProvision?: () => void;
-  /** 「下载模型」住在广场，这里只有一个跳过去的入口。 */
+  /** 「下载模型」住在社区页，这里只有一个跳过去的入口。 */
   onOpenDownloadModels?: (reason?: string) => void;
   /**
    * 别处点「用不了？联系社区」跳过来时滚到「仓库与社媒」。
@@ -438,7 +438,7 @@ export function MorePage({
             titleTip={t("s.ba7bd6e071")}
             right={<Btn onClick={() => openTool("tts")}>{t("s.65fc81e161")}</Btn>}
           />
-          {/* 入口留着（老用户是从这儿找它的），功能已经搬去广场了。 */}
+          {/* 入口留着（老用户是从这儿找它的），功能已经搬去社区页了。 */}
           <ListItem
             title={t("s.1252c81119")}
             titleTip={t("s.e197a257da")}

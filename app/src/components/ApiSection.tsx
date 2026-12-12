@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "../lib/invoke";
-import { openExternal } from "../lib/plaza";
+import { openExternal } from "../lib/external";
 import { Block, Btn, Group, ListItem } from "./ui";
 import { t } from "../i18n/t";
 

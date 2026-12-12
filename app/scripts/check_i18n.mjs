@@ -146,7 +146,7 @@ function stripComments(src) {
 // s.350261fb86（下载进度条那句）就是走 tn 才躲过第一版校验的。
 const REF = /\b(?:t|tStatic|te|tn|t2|t_vars)\(\s*["'`]([\w.\-]+)["'`]/g;
 // 数据文件里的 key 是普通字符串值，只认我们自己的命名空间。
-const DATA_REF = /"((?:s|msg|home|dock|settings|engine|train|models|tray|nav|plaza|extras|glossary|locale|meta|crop|overlay|onboarding|social|window|store|dialog)\.[\w.\-]+)"/g;
+const DATA_REF = /"((?:s|msg|home|dock|settings|engine|train|models|tray|nav|extras|glossary|locale|meta|crop|overlay|onboarding|social|window|store|dialog)\.[\w.\-]+)"/g;
 
 const files = [...DATA_FILES];
 for (const dir of SCAN_DIRS) walk(dir, files);
@@ -190,6 +190,7 @@ const DYNAMIC_PREFIXES = [
   // Community report reasons and review page labels, keyed by server values.
   "community.reason.",
   "review.area.",
+  "announcements.status.",
   "review.state.",
   "review.operation.",
   "review.badge.",

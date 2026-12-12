@@ -162,7 +162,7 @@ function CommunityPageImpl(props: CommunityProps) {
         />
       </Pane>
       <Pane id="updates">
-        <UpdatesPage changelog={props.changelog.changelog} announcements={props.announcements}
+        <UpdatesPage changelog={props.changelog.changelog} announcements={props.announcements} announcementsLoaded={props.announcementsLoaded}
           tab={updatesTab} onTab={setUpdatesTab} onBack={() => setPage("catalog")} />
       </Pane>
       <Pane id="publish">
@@ -218,7 +218,7 @@ function CommunityPageImpl(props: CommunityProps) {
       </Pane>
       <Pane id="review">
         {auth.permissions && (auth.permissions.reviewer || auth.permissions.announcer) && <CommunityReview
-          permissions={auth.permissions} onBack={() => setPage("catalog")}
+          permissions={auth.permissions} onBack={() => setPage("catalog")} onAnnouncementsChanged={props.onReload}
           onOpenModel={(id, title) => openModel(id, title, "review")} />}
       </Pane>
       <Pane id="submission">
@@ -293,9 +293,6 @@ function Catalog({ changelog: changelogFeed, loading = false, announcements, ann
 
   const onChangelog = updatesTab === "changelog";
   const total = onChangelog ? changelog.length : announcements.length;
-  const note = onChangelog
-    ? changelog[0]?.version || changelogFeed.app_version
-    : announcements.length ? String(announcements.length) : "";
 
   return (
     <PagePad>
@@ -329,7 +326,6 @@ function Catalog({ changelog: changelogFeed, loading = false, announcements, ann
 
       <Block
         extra={<UpdatesSwitch tab={updatesTab} onTab={onUpdatesTab} />}
-        note={note}
         action={total > 1 ? <Btn onClick={onAllUpdates}>{t("s.ed2172fd78")}</Btn> : undefined}
       >
         <CatalogTransition scope={updatesTab} order={UPDATES_TABS}>
@@ -375,9 +371,10 @@ function Quiet({ children }: { children: ReactNode }) {
   return <p className="py-3 m-0 text-[13px] text-[var(--help)]">{children}</p>;
 }
 
-function UpdatesPage({ changelog, announcements, tab, onTab, onBack }: {
+function UpdatesPage({ changelog, announcements, announcementsLoaded, tab, onTab, onBack }: {
   changelog: ChangelogEntry[];
   announcements: Announcement[];
+  announcementsLoaded: boolean;
   tab: UpdatesTab;
   onTab: (tab: UpdatesTab) => void;
   onBack: () => void;
@@ -401,7 +398,6 @@ function UpdatesPage({ changelog, announcements, tab, onTab, onBack }: {
       />
       <Block
         extra={<UpdatesSwitch tab={tab} onTab={onTab} />}
-        note={paged.pages > 1 ? t("s.pageOf", { cur: paged.page, total: paged.pages }) : undefined}
       >
         <CatalogTransition scope={tab} page={paged.page} order={UPDATES_TABS}>
           <Group>
@@ -411,6 +407,8 @@ function UpdatesPage({ changelog, announcements, tab, onTab, onBack }: {
               ) : (
                 <Quiet>{t("s.0a432092e4")}</Quiet>
               )
+            ) : !announcementsLoaded ? (
+              <Quiet>{t("s.f950213ab7")}</Quiet>
             ) : announcementPages.slice.length ? (
               announcementPages.slice.map((item) => <AnnouncementRow key={item.id} item={item} />)
             ) : (

@@ -14,8 +14,9 @@ const AREAS = [...REVIEW_AREAS, "announcements"] as const;
 type Area = (typeof AREAS)[number];
 
 /** The reviewer workspace. Reviewers see the review areas, announcers the announcements. */
-export function CommunityReview({ permissions, onBack, onOpenModel }: {
+export function CommunityReview({ permissions, onBack, onOpenModel, onAnnouncementsChanged }: {
   permissions: Permissions;
+  onAnnouncementsChanged?: () => void;
   onBack: () => void;
   onOpenModel: (id: string, title: string) => void;
 }) {
@@ -24,7 +25,7 @@ export function CommunityReview({ permissions, onBack, onOpenModel }: {
   const [picked, setArea] = useState<Area>(areas[0] ?? "submissions");
   const area = areas.includes(picked) ? picked : areas[0];
   return <PagePad width="wide">
-    <PageHead title={t("community.review")} back={onBack} />
+    <PageHead title={areas.length === 1 ? t(`review.area.${area}`) : t("community.review")} back={onBack} />
     {areas.length > 1 ? <div className="mb-4 mt-3">
       <Tabs value={area} onChange={setArea} options={areas.map((id) => ({ id, label: t(`review.area.${id}`) }))} />
     </div> : null}
@@ -34,7 +35,7 @@ export function CommunityReview({ permissions, onBack, onOpenModel }: {
       {area === "sources" && <ReviewSources onOpenModel={onOpenModel} />}
       {area === "accounts" && <ReviewAccounts />}
       {area === "acceptance" && <ReviewAcceptance />}
-      {area === "announcements" && <ReviewAnnouncements />}
+      {area === "announcements" && <ReviewAnnouncements onChanged={onAnnouncementsChanged} />}
     </CatalogTransition>
   </PagePad>;
 }

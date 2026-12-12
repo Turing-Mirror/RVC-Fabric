@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { Calendar, ConfirmDialog, Field, Group, SegmentControl, Select, Tag, TextArea, TextInput, Toggle, dayKey, useAnchoredPop, useNotify } from "trm-ui";
+import { useRef, useState } from "react";
+import { Calendar, ConfirmDialog, Field, Group, Popover, PopupSelect, SegmentControl, Tag, TextArea, TextInput, Toggle, anchorOf, dayKey, useLatest, useNotify, usePresence, type Anchor } from "trm-ui";
 import { useI18n } from "../../i18n";
 import { LOCALES, type LocaleCode } from "../../i18n/types";
 import { admin } from "../../lib/communityReview";
+import { validUrl } from "../../lib/communityPublication";
 import {
   ANNOUNCEMENT_PRODUCTS,
   OWN_PRODUCT,
@@ -37,6 +38,8 @@ type Draft = {
   /** Local days, `YYYY-MM-DD`; null starts now and never ends. */
   startDay: string | null;
   endDay: string | null;
+  /** The saved start of the announcement being edited, kept when its day is not changed. */
+  savedStart: string | null;
 };
 
 const emptyDraft = (): Draft => ({
@@ -49,9 +52,13 @@ const emptyDraft = (): Draft => ({
   maxVersion: "",
   startDay: null,
   endDay: null,
+  savedStart: null,
 });
 
+const today = () => dayKey(new Date());
+
 function draftOf(item: AdminAnnouncement, copy: boolean): Draft {
+  const endDay = item.endsAt ? dayKey(item.endsAt) : null;
   return {
     id: copy ? null : item.id,
     level: item.level,
@@ -61,12 +68,15 @@ function draftOf(item: AdminAnnouncement, copy: boolean): Draft {
     minVersion: item.minVersion ?? "",
     maxVersion: item.maxVersion ?? "",
     startDay: copy ? null : dayKey(item.startsAt),
-    endDay: item.endsAt ? dayKey(item.endsAt) : null,
+    // A copy of an ended announcement would end before it starts.
+    endDay: copy && endDay && endDay < today() ? null : endDay,
+    savedStart: copy ? null : item.startsAt,
   };
 }
 
 const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString();
 const endOfDay = (day: string) => new Date(`${day}T23:59:59`).toISOString();
+const hasText = (text?: AnnouncementText) => Boolean(text && (text.title.trim() || text.body.trim() || text.actionLabel?.trim()));
 
 /** Locales with a title; empty ones are left out of the request. */
 function filledContent(content: Draft["content"]) {
@@ -81,35 +91,49 @@ function filledContent(content: Draft["content"]) {
   );
 }
 
-/** The first problem in the draft, as a translation key; empty when it can be published. */
-function problem(draft: Draft): string {
-  if (!draft.content["zh-CN"]?.title.trim()) return "announcements.editor.needTitle";
+type Problems = { text?: string; link?: string; versions?: string; days?: string };
+
+/** Every problem in the draft, by the field it belongs to. */
+function problemsOf(draft: Draft, t: (key: string, vars?: Record<string, string>) => string): Problems {
+  const problems: Problems = {};
+  const untitled = LOCALES.filter((l) => hasText(draft.content[l.id]) && !draft.content[l.id]?.title.trim());
+  if (!draft.content["zh-CN"]?.title.trim()) problems.text = t("announcements.editor.needTitle");
+  else if (untitled.length) {
+    problems.text = t("announcements.editor.needLocaleTitle", {
+      list: untitled.map((l) => t(l.labelKey)).join(t("announcements.editor.listSeparator")),
+    });
+  }
   const url = draft.actionUrl.trim();
-  if (url && !/^https:\/\/[^\s/]+/.test(url)) return "announcements.editor.badUrl";
+  if (url && !validUrl(url)) problems.link = t("announcements.editor.badUrl");
   const min = draft.minVersion.trim();
   const max = draft.maxVersion.trim();
-  if ((min && !VERSION_PATTERN.test(min)) || (max && !VERSION_PATTERN.test(max))) return "announcements.editor.badVersion";
-  if (min && max && compareVersions(min, max) > 0) return "announcements.editor.versionOrder";
-  if (draft.startDay && draft.endDay && draft.endDay < draft.startDay) return "announcements.editor.dayOrder";
-  return "";
+  if (draft.products.length === 1) {
+    if ((min && !VERSION_PATTERN.test(min)) || (max && !VERSION_PATTERN.test(max))) problems.versions = t("announcements.editor.badVersion");
+    else if (min && max && compareVersions(min, max) > 0) problems.versions = t("announcements.editor.versionOrder");
+  }
+  if (draft.endDay && draft.endDay < (draft.startDay ?? today())) {
+    problems.days = t(draft.startDay ? "announcements.editor.dayOrder" : "announcements.editor.endPast");
+  }
+  return problems;
 }
 
 /** The request body shared by publishing and editing. */
 function payload(draft: Draft) {
   const single = draft.products.length === 1;
+  const keepStart = draft.savedStart && draft.startDay === dayKey(draft.savedStart);
   return {
     level: draft.level,
     content: filledContent(draft.content),
     actionUrl: draft.actionUrl.trim() || null,
     minVersion: single ? draft.minVersion.trim() || null : null,
     maxVersion: single ? draft.maxVersion.trim() || null : null,
-    startsAt: draft.startDay ? startOfDay(draft.startDay) : null,
+    startsAt: keepStart ? draft.savedStart : draft.startDay ? startOfDay(draft.startDay) : null,
     endsAt: draft.endDay ? endOfDay(draft.endDay) : null,
   };
 }
 
-/** What the draft looks like to a user, in the language being edited. */
-function previewOf(draft: Draft, locale: LocaleCode): Announcement {
+/** What the draft looks like to a user. */
+function previewOf(draft: Draft): Announcement {
   const now = new Date().toISOString();
   return {
     id: "preview",
@@ -120,7 +144,7 @@ function previewOf(draft: Draft, locale: LocaleCode): Announcement {
     startsAt: draft.startDay ? startOfDay(draft.startDay) : now,
     endsAt: null,
     actionUrl: draft.actionUrl.trim() || null,
-    content: { [locale]: draft.content[locale] ?? draft.content["zh-CN"] ?? { title: "", body: "" } },
+    content: { "zh-CN": { title: "", body: "" }, ...draft.content },
     createdAt: now,
     updatedAt: now,
   };
@@ -134,13 +158,15 @@ const STATUS_TONE: Record<AnnouncementStatus, "ok" | "accent" | "muted"> = {
 };
 
 /** Publish, edit and withdraw announcements. Only accounts with the announcer role see this area. */
-export function ReviewAnnouncements() {
+export function ReviewAnnouncements({ onChanged }: { onChanged?: () => void }) {
   const { t, locale: uiLocale } = useI18n();
   const { tip } = useNotify();
   const fail = useCommunityError();
+  const editorRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [locale, setLocale] = useState<LocaleCode>("zh-CN");
   const [preview, setPreview] = useState<"notice" | "dialog">();
+  const [viewing, setViewing] = useState<AdminAnnouncement | null>(null);
   const [busy, setBusy] = useState<"save" | "withdraw">();
   const [withdrawing, setWithdrawing] = useState<AdminAnnouncement>();
   const [product, setProduct] = useState<string>(OWN_PRODUCT);
@@ -148,7 +174,10 @@ export function ReviewAnnouncements() {
 
   const text = draft.content[locale] ?? { title: "", body: "" };
   const single = draft.products.length === 1;
-  const issue = problem(draft);
+  const problems = problemsOf(draft, t);
+  const blocked = Object.values(problems).some(Boolean);
+  const touched = JSON.stringify(draft) !== JSON.stringify(emptyDraft());
+  const shown = (message?: string) => (touched ? message : undefined);
   const filled = LOCALES.filter((l) => draft.content[l.id]?.title.trim()).map((l) => t(l.labelKey));
   const update = (next: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...next }));
@@ -158,16 +187,23 @@ export function ReviewAnnouncements() {
     update({ content: { ...draft.content, [locale]: { ...text, ...next } } });
   const toggleProduct = (id: string, on: boolean) => {
     const products = on ? [...draft.products, id] : draft.products.filter((p) => p !== id);
-    if (products.length) update({ products, ...(products.length > 1 ? { minVersion: "", maxVersion: "" } : {}) });
+    if (products.length) update({ products });
   };
   const reset = () => {
     setDraft(emptyDraft());
     setLocale("zh-CN");
     setPreview(undefined);
   };
+  const load = (next: Draft) => {
+    setDraft(next);
+    setLocale("zh-CN");
+    setPreview(undefined);
+    editorRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 
   async function save() {
     setBusy("save");
+    const done: string[] = [];
     try {
       if (draft.id) {
         await admin("PUT", ["announcements", draft.id], { body: payload(draft) });
@@ -175,12 +211,21 @@ export function ReviewAnnouncements() {
         // One app per request; the second app is only tried after the first succeeds.
         for (const productId of draft.products) {
           await admin("POST", ["announcements"], { body: { productId, ...payload(draft) } });
+          done.push(productId);
         }
       }
       tip(t(draft.id ? "announcements.editor.saved" : "announcements.editor.published"));
+      if (!draft.products.includes(product)) setProduct(draft.products[0]);
       reset();
       list.refresh();
+      onChanged?.();
     } catch (error) {
+      // A retry must not publish again to the apps that already have it.
+      if (done.length) {
+        setDraft((current) => ({ ...current, products: current.products.filter((p) => !done.includes(p)) }));
+        list.refresh();
+        onChanged?.();
+      }
       fail(error);
     } finally {
       setBusy(undefined);
@@ -195,6 +240,7 @@ export function ReviewAnnouncements() {
       setWithdrawing(undefined);
       if (draft.id === item.id) reset();
       list.refresh();
+      onChanged?.();
     } catch (error) {
       fail(error);
     } finally {
@@ -202,67 +248,80 @@ export function ReviewAnnouncements() {
     }
   }
 
-  const sample = previewOf(draft, locale);
+  const sample = previewOf(draft);
+  const dialogItem = viewing ?? (preview === "dialog" ? sample : null);
   return <div className="max-w-[var(--page-w-read)] space-y-6">
-    <Group>
-      <div className="space-y-4 py-4">
-        {draft.id ? <p className="m-0 text-[13px] text-[var(--help)]">{t("announcements.editor.editing")}</p> : null}
-        <Field label={t("announcements.editor.level")} control={<SegmentControl<AnnouncementLevel> value={draft.level}
-          onChange={(level) => update({ level })}
-          options={[
-            { id: "notice", label: t("announcements.editor.notice") },
-            { id: "important", label: t("announcements.editor.importantLevel") },
-          ]} />}
-          desc={t(draft.level === "notice" ? "announcements.editor.noticeDesc" : "announcements.editor.importantDesc")} />
-        <Field label={t("announcements.editor.products")} control={<div className="flex flex-wrap gap-x-5 gap-y-2">
-          {ANNOUNCEMENT_PRODUCTS.map((p) => <Toggle key={p.id} label={p.name} checked={draft.products.includes(p.id)}
-            disabled={Boolean(draft.id) || Boolean(busy)} onChange={(on) => toggleProduct(p.id, on)} />)}
-        </div>} />
-        <Field label={t("announcements.editor.language")}
-          note={filled.length ? t("announcements.editor.filled", { list: filled.join(t("announcements.editor.listSeparator")) }) : undefined}
-          control={<Select value={locale} onChange={(code) => { setLocale(code as LocaleCode); setPreview(undefined); }}
-            ariaLabel={t("announcements.editor.language")}
-            options={LOCALES.map((l) => ({ id: l.id, label: t(l.labelKey) }))} />} />
-        <Field label={t("announcements.editor.title")} control={<TextInput aria-label={t("announcements.editor.title")}
-          value={text.title} onChange={(title) => updateText({ title })} maxLength={TITLE_MAX} disabled={Boolean(busy)} />} />
-        <Field label={t("announcements.editor.body")} desc={t("announcements.editor.bodyDesc")} control={<TextArea
-          aria-label={t("announcements.editor.body")} value={text.body} onChange={(body) => updateText({ body })}
-          rows={6} maxLength={BODY_MAX} disabled={Boolean(busy)} />} />
-        <Field label={t("announcements.editor.link")} control={<TextInput aria-label={t("announcements.editor.link")}
-          value={draft.actionUrl} onChange={(actionUrl) => update({ actionUrl })} placeholder="https://" maxLength={2000} disabled={Boolean(busy)} />} />
-        {draft.actionUrl.trim() ? <Field label={t("announcements.editor.linkLabel")} control={<TextInput
-          aria-label={t("announcements.editor.linkLabel")} value={text.actionLabel ?? ""} onChange={(actionLabel) => updateText({ actionLabel })}
-          placeholder={t("announcements.openLink")} maxLength={LABEL_MAX} disabled={Boolean(busy)} />} /> : null}
-        <Field label={t("announcements.editor.versions")}
-          desc={t(single ? "announcements.editor.versionsDesc" : "announcements.editor.versionsBoth")}
-          control={<div className="flex flex-wrap items-center gap-2">
-            <TextInput aria-label={t("announcements.editor.minVersion")} placeholder={t("announcements.editor.minVersion")} fit
-              value={draft.minVersion} onChange={(minVersion) => update({ minVersion })} maxLength={20} disabled={!single || Boolean(busy)} />
-            <TextInput aria-label={t("announcements.editor.maxVersion")} placeholder={t("announcements.editor.maxVersion")} fit
-              value={draft.maxVersion} onChange={(maxVersion) => update({ maxVersion })} maxLength={20} disabled={!single || Boolean(busy)} />
+    <div ref={editorRef} className="scroll-mt-4 space-y-4">
+      {draft.id ? <p className="m-0 text-[13px] text-[var(--help)]">{t("announcements.editor.editing")}</p> : null}
+      <Group>
+        <div className="space-y-4 py-4">
+          <Field label={t("announcements.editor.level")} control={<SegmentControl<AnnouncementLevel> value={draft.level}
+            onChange={(level) => update({ level })}
+            options={[
+              { id: "notice", label: t("announcements.editor.notice") },
+              { id: "important", label: t("announcements.editor.importantLevel") },
+            ]} />}
+            desc={t(draft.level === "notice" ? "announcements.editor.noticeDesc" : "announcements.editor.importantDesc")} />
+          <Field label={t("announcements.editor.products")} control={<div className="flex flex-wrap gap-x-5 gap-y-2">
+            {ANNOUNCEMENT_PRODUCTS.map((p) => {
+              const checked = draft.products.includes(p.id);
+              return <Toggle key={p.id} label={p.name} checked={checked}
+                disabled={Boolean(draft.id) || Boolean(busy) || (checked && single)} onChange={(on) => toggleProduct(p.id, on)} />;
+            })}
           </div>} />
-        <Field label={t("announcements.editor.days")} control={<div className="flex flex-wrap items-center gap-2">
-          <DayField label={t("announcements.editor.start")} empty={t("announcements.editor.startNow")} value={draft.startDay}
-            onChange={(startDay) => update({ startDay })} disabled={Boolean(busy)} />
-          <DayField label={t("announcements.editor.end")} empty={t("announcements.editor.noEnd")} value={draft.endDay}
-            onChange={(endDay) => update({ endDay })} disabled={Boolean(busy)} />
-        </div>} />
-        {issue && (text.title || draft.content["zh-CN"]) ? <p className="m-0 text-[12.5px] text-[var(--warn-ink)]">{t(issue)}</p> : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <Btn primary busy={busy === "save"} disabled={Boolean(busy) || Boolean(issue)} onClick={() => void save()}>
-            {t(draft.id ? "announcements.editor.save" : "announcements.editor.publish")}
-          </Btn>
-          <Btn disabled={!text.title.trim() && !draft.content["zh-CN"]?.title.trim()}
-            onClick={() => setPreview(draft.level === "important" ? "dialog" : preview === "notice" ? undefined : "notice")}>
-            {t("announcements.editor.preview")}
-          </Btn>
-          {draft.id || draft.content["zh-CN"] ? <Btn text disabled={Boolean(busy)} onClick={reset}>{t("announcements.editor.discard")}</Btn> : null}
+          <Field label={t("announcements.editor.link")} error={shown(problems.link)} control={<TextInput aria-label={t("announcements.editor.link")}
+            value={draft.actionUrl} onChange={(actionUrl) => update({ actionUrl })} placeholder="https://" maxLength={2000}
+            invalid={Boolean(shown(problems.link))} disabled={Boolean(busy)} />} />
+          <Field label={t("announcements.editor.versions")} error={shown(problems.versions)}
+            desc={t(single ? "announcements.editor.versionsDesc" : "announcements.editor.versionsBoth")}
+            control={<div className="flex flex-wrap items-center gap-2">
+              <TextInput aria-label={t("announcements.editor.minVersion")} placeholder={t("announcements.editor.minVersion")} fit
+                value={draft.minVersion} onChange={(minVersion) => update({ minVersion })} maxLength={20}
+                invalid={Boolean(shown(problems.versions))} disabled={!single || Boolean(busy)} />
+              <TextInput aria-label={t("announcements.editor.maxVersion")} placeholder={t("announcements.editor.maxVersion")} fit
+                value={draft.maxVersion} onChange={(maxVersion) => update({ maxVersion })} maxLength={20}
+                invalid={Boolean(shown(problems.versions))} disabled={!single || Boolean(busy)} />
+            </div>} />
+          <Field label={t("announcements.editor.days")} error={shown(problems.days)} control={<div className="flex flex-wrap items-center gap-2">
+            <DayField label={t("announcements.editor.start")} empty={t("announcements.editor.startNow")} value={draft.startDay}
+              onChange={(startDay) => update({ startDay })} disabled={Boolean(busy)} />
+            <DayField label={t("announcements.editor.end")} empty={t("announcements.editor.noEnd")} value={draft.endDay}
+              onChange={(endDay) => update({ endDay })} disabled={Boolean(busy)} />
+          </div>} />
         </div>
-        {preview === "notice" ? <div className="-mx-[30px] max-[720px]:-mx-4">
-          <AnnouncementNudge item={sample} onDismiss={() => setPreview(undefined)} onDetail={() => setPreview("dialog")} />
-        </div> : null}
+      </Group>
+      <Group>
+        <div className="space-y-4 py-4">
+          <Field label={t("announcements.editor.language")} error={shown(problems.text)}
+            note={filled.length ? t("announcements.editor.filled", { list: filled.join(t("announcements.editor.listSeparator")) }) : undefined}
+            control={<PopupSelect value={locale} onChange={(code) => { setLocale(code as LocaleCode); setPreview(undefined); }}
+              ariaLabel={t("announcements.editor.language")} disabled={Boolean(busy)}
+              options={LOCALES.map((l) => ({ id: l.id, label: t(l.labelKey) }))} />} />
+          <Field label={t("announcements.editor.title")} control={<TextInput aria-label={t("announcements.editor.title")}
+            value={text.title} onChange={(title) => updateText({ title })} maxLength={TITLE_MAX} disabled={Boolean(busy)} />} />
+          <Field label={t("announcements.editor.body")} desc={t("announcements.editor.bodyDesc")} control={<TextArea
+            aria-label={t("announcements.editor.body")} value={text.body} onChange={(body) => updateText({ body })}
+            rows={6} maxLength={BODY_MAX} disabled={Boolean(busy)} />} />
+          {draft.actionUrl.trim() ? <Field label={t("announcements.editor.linkLabel")} control={<TextInput
+            aria-label={t("announcements.editor.linkLabel")} value={text.actionLabel ?? ""} onChange={(actionLabel) => updateText({ actionLabel })}
+            placeholder={t("announcements.openLink")} maxLength={LABEL_MAX} disabled={Boolean(busy)} />} /> : null}
+        </div>
+      </Group>
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn primary busy={busy === "save"} disabled={Boolean(busy) || blocked} onClick={() => void save()}>
+          {t(draft.id ? "announcements.editor.save" : "announcements.editor.publish")}
+        </Btn>
+        <Btn disabled={!draft.content["zh-CN"]?.title.trim()}
+          onClick={() => setPreview(draft.level === "important" ? "dialog" : preview === "notice" ? undefined : "notice")}>
+          {t("announcements.editor.preview")}
+        </Btn>
+        {touched ? <Btn text disabled={Boolean(busy)} onClick={reset}>{t("announcements.editor.discard")}</Btn> : null}
       </div>
-    </Group>
+      {preview === "notice" ? <div className="-mx-[30px] max-[720px]:-mx-4">
+        <AnnouncementNudge item={sample} locale={locale}
+          onDismiss={() => setPreview(undefined)} onDetail={() => setPreview("dialog")} />
+      </div> : null}
+    </div>
 
     <div className="flex flex-wrap items-center gap-3">
       <SegmentControl<string> value={product} onChange={setProduct}
@@ -271,39 +330,45 @@ export function ReviewAnnouncements() {
     </div>
     {list.shown ? <Group>
       <div className="divide-y divide-[var(--hairline)]">
-        {list.items.map((item) => <Row key={item.id} item={item} locale={uiLocale}
-          onEdit={() => { setDraft(draftOf(item, false)); setLocale("zh-CN"); setPreview(undefined); }}
-          onCopy={() => { setDraft(draftOf(item, true)); setLocale("zh-CN"); setPreview(undefined); }}
+        {list.items.map((item) => <Row key={item.id} item={item} locale={uiLocale} editing={draft.id === item.id}
+          onView={() => setViewing(item)}
+          onEdit={() => load(draftOf(item, false))}
+          onCopy={() => load(draftOf(item, true))}
           onWithdraw={() => setWithdrawing(item)} />)}
         {!list.items.length ? <p className="py-3 m-0 text-[13px] text-[var(--help)]">{t("announcements.editor.none")}</p> : null}
       </div>
     </Group> : null}
     {(list.shown?.data.totalPages ?? 1) > 1 ? <Pager page={list.shown?.page ?? 1} pages={list.shown?.data.totalPages ?? 1} onChange={list.setPage} /> : null}
 
-    <AnnouncementDialog item={preview === "dialog" ? sample : null} onClose={() => setPreview(undefined)} />
+    <AnnouncementDialog item={dialogItem} locale={viewing ? uiLocale : locale}
+      onClose={() => { setViewing(null); setPreview(undefined); }} />
     <ConfirmDialog open={Boolean(withdrawing)} title={t("announcements.editor.withdraw")}
-      text={t("announcements.editor.withdrawText", { title: withdrawing ? announcementText(withdrawing, "zh-CN").title : "" })}
+      text={t("announcements.editor.withdrawText", { title: withdrawing ? announcementText(withdrawing, uiLocale).title : "" })}
       danger busy={busy === "withdraw"} confirm={t("announcements.editor.withdraw")}
       onClose={() => setWithdrawing(undefined)} onConfirm={() => { if (withdrawing) void withdraw(withdrawing); }} />
   </div>;
 }
 
-function Row({ item, locale, onEdit, onCopy, onWithdraw }: {
+function Row({ item, locale, editing, onView, onEdit, onCopy, onWithdraw }: {
   item: AdminAnnouncement;
   locale: LocaleCode;
+  editing: boolean;
+  onView: () => void;
   onEdit: () => void;
   onCopy: () => void;
   onWithdraw: () => void;
 }) {
   const { t } = useI18n();
   const live = item.state === "published" && item.status !== "expired";
+  const title = announcementText(item, locale).title;
   const range = [
     item.minVersion ? t("announcements.editor.fromVersion", { v: item.minVersion }) : "",
     item.maxVersion ? t("announcements.editor.toVersion", { v: item.maxVersion }) : "",
   ].filter(Boolean);
   return <div className="py-3 text-[13px]">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <strong className="min-w-0 flex-1 truncate">{announcementText(item, locale).title}</strong>
+      <strong className="min-w-0 flex-1 truncate" title={title}>{title}</strong>
+      {editing ? <Tag tone="accent">{t("announcements.editor.editingTag")}</Tag> : null}
       {item.level === "important" ? <Tag tone="warn">{t("announcements.important")}</Tag> : null}
       <Tag tone={STATUS_TONE[item.status]}>{t(`announcements.status.${item.status}`)}</Tag>
     </div>
@@ -313,6 +378,7 @@ function Row({ item, locale, onEdit, onCopy, onWithdraw }: {
         : t("announcements.editor.since", { from: announcementDate(item.startsAt) })}</span>
       {range.length ? <span>{range.join(t("announcements.editor.listSeparator"))}</span> : null}
       <span className="ml-auto flex gap-1">
+        <Btn text onClick={onView}>{t("announcements.editor.view")}</Btn>
         {live ? <Btn text onClick={onEdit}>{t("announcements.editor.edit")}</Btn> : null}
         <Btn text onClick={onCopy}>{t("announcements.editor.copy")}</Btn>
         {live ? <Btn text danger onClick={onWithdraw}>{t("announcements.editor.withdraw")}</Btn> : null}
@@ -330,16 +396,24 @@ function DayField({ label, empty, value, onChange, disabled }: {
   disabled: boolean;
 }) {
   const { t } = useI18n();
-  const pop = useAnchoredPop();
-  return <div ref={pop.box} className="relative inline-flex items-center gap-1">
-    <Btn disabled={disabled} onClick={() => pop.setOpen(!pop.open)}>
-      {`${label}：${value ?? empty}`}
+  const [pop, setPop] = useState<{ anchor: Anchor; trigger: HTMLElement } | null>(null);
+  const presence = usePresence(Boolean(pop));
+  const popShown = useLatest(pop);
+  const pick = (day: string | null) => {
+    onChange(day);
+    setPop(null);
+  };
+  return <>
+    <Btn disabled={disabled} on={Boolean(pop)}
+      onClick={(event) => setPop(pop ? null : { anchor: anchorOf(event.currentTarget), trigger: event.currentTarget })}>
+      {t("announcements.editor.dayValue", { label, value: value ?? empty })}
     </Btn>
-    {pop.mounted ? <div className={`absolute left-0 top-full mt-1.5 z-10 rounded-[var(--r)] bg-[var(--surface)] shadow-[var(--pop-shadow)] ${pop.leaving ? "pop-out" : "pop-in"}`}>
-      <Calendar value={value} onChange={(day) => { onChange(day); pop.setOpen(false); }} />
+    {presence.mounted && popShown ? <Popover anchor={popShown.anchor} trigger={popShown.trigger} leaving={!pop}
+      label={label} onClose={() => setPop(null)}>
+      <Calendar value={value} onChange={pick} />
       {value ? <div className="px-3 pb-3 flex justify-end">
-        <Btn text onClick={() => { onChange(null); pop.setOpen(false); }}>{t("announcements.editor.clearDay")}</Btn>
+        <Btn text onClick={() => pick(null)}>{t("announcements.editor.clearDay")}</Btn>
       </div> : null}
-    </div> : null}
-  </div>;
+    </Popover> : null}
+  </>;
 }

@@ -684,7 +684,7 @@ describe("useEngine 麦克风桥接失败", () => {
         case "provision_status":
           return { runtime_ready: true };
         case "engine_status": {
-          if (stopped) return { state: "idle", worker_alive: true };
+          if (stopped) return { state: "idle", worker_alive: true, message: "after stop" };
           if (!stops()) return failing;
           const reply = deferred();
           late.push(reply);
@@ -710,7 +710,8 @@ describe("useEngine 麦克风桥接失败", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {
-      for (const reply of late) reply.resolve(failing);
+      late[0].reject(new Error("late error"));
+      for (const reply of late.slice(1)) reply.resolve(failing);
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(h.result.current.lastError).toContain("audio.microphoneBridgeStopped");
@@ -719,7 +720,8 @@ describe("useEngine 麦克风桥接失败", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(h.result.current.status.state).toBe("idle");
+    expect(h.result.current.status.message).toBe("after stop");
+    expect(h.result.current.lastError).toContain("audio.microphoneBridgeStopped");
     expect(stops()).toBe(1);
   });
 

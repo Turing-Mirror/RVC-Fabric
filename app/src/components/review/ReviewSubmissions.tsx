@@ -30,7 +30,7 @@ export function ReviewSubmissions({ family }: { family: string }) {
   const title = (item: ReviewSubmission) => item.asset.metadata?.nameI18n?.[locale] || item.asset.title || t("publication.untitled");
   const done = (id: string) => { setSelected((value) => (value === id ? null : value)); list.refresh(); };
 
-  return <div className="h-[min(720px,calc(100dvh-210px))] min-h-[420px]">
+  return <div className="h-full">
     <Workbench selected={current ? current.id : null} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
       empty={<Empty icon="check" title={t("review.choose")} />}
       listHead={<>

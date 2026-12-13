@@ -35,7 +35,7 @@ export function ReviewModeration({ kind, onOpenModel }: { kind: Kind; onOpenMode
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const done = (id: string) => { setSelected((value) => (value === id ? null : value)); list.refresh(); };
 
-  return <div className="h-[min(720px,calc(100dvh-210px))] min-h-[420px]">
+  return <div className="h-full">
     <Workbench selected={current ? current.id : null} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
       empty={<Empty icon="check" title={t("review.choose")} />}
       listHead={<>

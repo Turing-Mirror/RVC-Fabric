@@ -673,6 +673,49 @@ describe("useEngine 麦克风桥接失败", () => {
     expect(h.result.current.lastError).toContain("audio.microphoneBridgeStopped");
   });
 
+  it("自动停止落定前发出的旧状态晚到：不把提示改回手动停止", async () => {
+    const failing = { state: "running", worker_alive: true, mic_bridge_error: true };
+    const stop = deferred();
+    const late: ReturnType<typeof deferred>[] = [];
+    let stopped = false;
+    tauri.invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      tauri.calls.push({ cmd, args });
+      switch (cmd) {
+        case "provision_status":
+          return { runtime_ready: true };
+        case "engine_status": {
+          if (stopped) return { state: "idle", worker_alive: true };
+          if (!stops()) return failing;
+          const reply = deferred();
+          late.push(reply);
+          return reply.promise;
+        }
+        case "engine_stop_vc":
+          return stop.promise;
+        default:
+          return { state: "idle", worker_alive: true };
+      }
+    });
+    const h = mountHook(() => useEngine());
+    mounts.push(h);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(stops()).toBe(1);
+    expect(late.length).toBeGreaterThan(0);
+    await act(async () => {
+      stopped = true;
+      stop.resolve({ state: "idle", worker_alive: true });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      for (const reply of late) reply.resolve(failing);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(h.result.current.lastError).toContain("audio.microphoneBridgeStopped");
+    expect(stops()).toBe(1);
+  });
+
   it("自动停止失败：不反复重试，提示手动停止并重新开启", async () => {
     const status: Record<string, unknown> = { state: "running", worker_alive: true, mic_bridge_error: true };
     tauri.invoke.mockImplementation(async (cmd: string, args?: unknown) => {

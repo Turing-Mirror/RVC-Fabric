@@ -3247,6 +3247,8 @@ if __name__ == "__main__":
                             "index_path": idx,
                             "index_rate": rate,
                             "dsp_enabled": False,
+                            "dsp_preset": "",
+                            "dsp_params": {},
                             "function": "vc",
                         },
                     )

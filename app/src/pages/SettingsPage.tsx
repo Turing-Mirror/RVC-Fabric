@@ -408,6 +408,7 @@ function SettingsPageImpl({
 
         {/* 分类按标签顺序左右切换，表单更新保留当前内容。 */}
         <CatalogTransition scope={needle ? "search" : tab} order={needle ? undefined : TAB_KEYS}>
+        <>
         <div className="settings-results">
         {c.loaded && shown("device") ? (
           <Section label={tabLabels.device} needle={needle}>
@@ -1272,12 +1273,13 @@ function SettingsPageImpl({
           </Section>
         ) : null}
         </div>
-        </CatalogTransition>
         {needle ? (
           <p className="hidden [.settings-results:not(:has([data-setting]))+&]:block text-[13px] text-[var(--ink-muted)] mt-6 mb-0">
             {t("settings.searchNoHit")}
           </p>
         ) : null}
+        </>
+        </CatalogTransition>
     </PagePad>
   );
 }

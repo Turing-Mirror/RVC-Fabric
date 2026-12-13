@@ -1250,17 +1250,9 @@ pub fn unbind_index(root: &Path, model_dir: &str, index_path: &str) -> Result<Va
                 .collect()
         })
         .unwrap_or_default();
+    // The index in use may come from the folder scan rather than the sidecar.
+    let cleared = resolve_active_index(&md, &side) == target;
     side.insert("index_files".into(), json!(files));
-    let active = side
-        .get("index")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let active_r = PathBuf::from(&active)
-        .canonicalize()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or(active);
-    let cleared = active_r == target;
     if cleared {
         // The unbound file stays in the folder; without the flag the folder scan picks it again.
         side.insert("index".into(), json!(""));

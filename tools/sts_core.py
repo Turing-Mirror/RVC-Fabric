@@ -441,6 +441,9 @@ def model_index_path(model: str) -> str | None:
             side = {}
         if not isinstance(side, dict):
             side = {}
+        # The user chose no index for this voice; the folder scan below must not undo that.
+        if side.get("index_disabled") is True:
+            return None
         bound = str(side.get("index") or "").strip()
         if bound and Path(bound).is_file():
             local = folder / Path(bound).name

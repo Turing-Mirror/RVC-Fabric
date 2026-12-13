@@ -30,6 +30,8 @@ const MIC_BUFFER_SECONDS: f64 = 0.5;
 /// so a slower local clock never turns into growing monitor delay.
 const MONITOR_MAX_LAG_SECONDS: f64 = 0.06;
 const SWAP_TIMEOUT: Duration = Duration::from_millis(750);
+/// Consecutive bad bridge reads, 2 ms apart, before the microphone bridge counts as failed.
+const BRIDGE_READ_ATTEMPTS: u32 = 5;
 /// Start, pause, stop and replacement ramp over this long instead of clicking.
 const FADE_SECONDS: f64 = 0.008;
 const FADE_TIMEOUT: Duration = Duration::from_millis(120);
@@ -296,6 +298,8 @@ impl VoiceBus {
             .spawn(move || {
                 let mut mapping = mapping;
                 let mut samples = vec![0f32; 1024 * channels];
+                let mut bad_reads = 0u32;
+                let mut last_bad = String::new();
                 while !stopping.load(Ordering::Acquire) {
                     let free = producer.slots();
                     let queued = producer.buffer().capacity() - free;
@@ -304,10 +308,17 @@ impl VoiceBus {
                         std::thread::sleep(Duration::from_millis(2));
                         continue;
                     }
-                    match mapping.read_into(
+                    let read = mapping.read_into(
                         &mut samples[..free_frames * channels],
                         buffering.max_lag_frames,
-                    ) {
+                    );
+                    if read.is_ok() && bad_reads > 0 {
+                        crate::logging::shell_log!(
+                            "microphone bridge: recovered after {bad_reads} bad reads, last {last_bad}"
+                        );
+                        bad_reads = 0;
+                    }
+                    match read {
                         Ok(0) => std::thread::sleep(Duration::from_millis(2)),
                         Ok(frames) => {
                             let block = &mut samples[..frames * channels];
@@ -324,7 +335,15 @@ impl VoiceBus {
                                 tee.push(block);
                             }
                         }
-                        Err(_) => {
+                        // A single bad cursor can be a read that raced the writer; read again
+                        // before giving up the bridge for the rest of the session.
+                        Err(error) if bad_reads + 1 < BRIDGE_READ_ATTEMPTS => {
+                            bad_reads += 1;
+                            last_bad = error;
+                            std::thread::sleep(Duration::from_millis(2));
+                        }
+                        Err(error) => {
+                            crate::logging::shell_log!("microphone bridge failed: {error}");
                             failure.store(true, Ordering::Release);
                             break;
                         }

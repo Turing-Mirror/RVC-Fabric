@@ -458,12 +458,18 @@ pub fn sync_inuse(root: &Path, cfg: &Map<String, Value>) -> Result<(), String> {
         .get("dsp_enabled")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
+    // A model chosen without an index must clear the old index.
+    let has_model = cfg
+        .get("pth_path")
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| !s.is_empty());
     for k in engine_keys() {
         let Some(v) = cfg.get(k) else { continue };
         // Never let an empty model path overwrite one that is already set:
         // losing pth_path means the worker starts with no model at all.
+        // The index is only protected the same way when no model comes with it.
         // DSP 模式除外：二选一就是要把音色路径清掉。
-        if matches!(k, "pth_path" | "index_path")
+        if (k == "pth_path" || (k == "index_path" && !has_model))
             && v.as_str().map(str::is_empty).unwrap_or(false)
             && !dsp_on
             && out.get(k).and_then(|x| x.as_str()).map(|s| !s.is_empty()) == Some(true)
@@ -1199,6 +1205,28 @@ mod tests {
             "empty default must not clear the selected model"
         );
         assert_eq!(after["pitch"], json!(5), "other keys still sync");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_model_without_an_index_clears_the_old_index() {
+        let root = crate::testutil::scratch("inuse-index");
+        let inuse = root.join("configs").join("inuse");
+        std::fs::create_dir_all(&inuse).unwrap();
+        std::fs::write(
+            inuse.join("config.json"),
+            r#"{"pth_path":"User_Data/models/old/old.pth","index_path":"old.index"}"#,
+        )
+        .unwrap();
+
+        let mut cfg = defaults();
+        cfg.insert("pth_path".into(), json!("User_Data/models/new/new.pth"));
+        cfg.insert("index_path".into(), json!(""));
+        sync_inuse(&root, &cfg).unwrap();
+
+        let after = read_json(&paths::inuse_config_path(&root));
+        assert_eq!(after["pth_path"], json!("User_Data/models/new/new.pth"));
+        assert_eq!(after["index_path"], json!(""), "the old index must not stay with the new model");
         let _ = std::fs::remove_dir_all(&root);
     }
 

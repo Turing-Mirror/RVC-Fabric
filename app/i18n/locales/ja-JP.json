@@ -179,6 +179,7 @@
     "voiceStopBeforeEngine": "音声を通話へ出力中です。停止してからボイスチェンジを開始してください。",
     "voicePlaybackFailed": "通話への出力が中断されました。機器を確認して再試行してください。",
     "microphoneBridgeFailed": "オーディオミキサーとの接続が中断されました。ボイスチェンジを停止してから再開してください。",
+    "microphoneBridgeStopped": "オーディオミキサーとの接続が中断されたため、ボイスチェンジを停止しました。もう一度開始してください。",
     "playbackCancelled": "今回の再生をキャンセルしました。",
     "hotkeySection": "音声ショートカット",
     "hotkeyAdd": "ショートカットを追加",

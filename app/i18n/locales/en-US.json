@@ -179,6 +179,7 @@
     "voiceStopBeforeEngine": "Audio is playing to voice output. Stop it before starting voice conversion.",
     "voicePlaybackFailed": "Voice output was interrupted. Check the device and try again.",
     "microphoneBridgeFailed": "The audio mixer connection was interrupted. Stop and restart voice conversion.",
+    "microphoneBridgeStopped": "The audio mixer connection was interrupted, and voice conversion has stopped. Start voice conversion again.",
     "playbackCancelled": "Playback cancelled.",
     "hotkeySection": "Audio shortcuts",
     "hotkeyAdd": "Add shortcut",

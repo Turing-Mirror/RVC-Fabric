@@ -262,6 +262,7 @@ class RVC:
             if last_rvc is not None and hasattr(last_rvc, "model_fcpe"):
                 self.device_fcpe = last_rvc.device_fcpe
                 self.model_fcpe = last_rvc.model_fcpe
+            self._drop_mismatched_index()
         except Exception as e:
             from infer.lib.safe_load import UnsafeCheckpointError
             if isinstance(e, UnsafeCheckpointError):
@@ -281,12 +282,21 @@ class RVC:
 
     def change_index_rate(self, new_index_rate):
         if new_index_rate != 0 and self.index_rate == 0:
-            if self.index_path and os.path.isfile(self.index_path):
+            if self.index_path and self.index_path == getattr(self, "_unfit_index_path", None):
+                # Already found not to fit this model; do not load it again on every change.
+                new_index_rate = 0
+            elif self.index_path and os.path.isfile(self.index_path):
                 try:
-                    self.index = read_index(self.index_path)
-                    self.big_npy = self.index.reconstruct_n(0, self.index.ntotal)
-                    printt("Index search enabled")
-                    self._init_index_bank()
+                    index = read_index(self.index_path)
+                    big_npy = index.reconstruct_n(0, index.ntotal)
+                    # Checked before it is published: the audio thread reads these fields.
+                    if self._index_fits(big_npy):
+                        self.index = index
+                        self.big_npy = big_npy
+                        printt("Index search enabled")
+                        self._init_index_bank()
+                    else:
+                        new_index_rate = 0
                 except Exception as e:
                     printt("Index load failed: %s", e)
                     new_index_rate = 0
@@ -294,6 +304,31 @@ class RVC:
                 printt("Index file missing: %s", self.index_path)
                 new_index_rate = 0
         self.index_rate = new_index_rate
+
+    def _index_fits(self, big):
+        """Whether the index feature size fits the model (v1 256, v2 768); logs when it does not."""
+        if big is None or getattr(big, "ndim", 0) != 2:
+            return True
+        version = getattr(self, "version", "v1")
+        expected = 256 if version == "v1" else 768
+        if int(big.shape[1]) == expected:
+            return True
+        self._unfit_index_path = self.index_path
+        printt(
+            "Index does not fit the model (%s features, model %s needs %s), continue without index: %s",
+            int(big.shape[1]), version, expected, self.index_path,
+        )
+        return False
+
+    def _drop_mismatched_index(self):
+        """Turn the loaded index off when it does not fit the model."""
+        if not getattr(self, "index_rate", 0) or self._index_fits(getattr(self, "big_npy", None)):
+            return
+        self.index_rate = 0
+        self.index = None
+        self.big_npy = None
+        self._index_bank = None
+        self._index_bank_sq = None
 
     # Block geometry is fixed while a stream runs, so the small control tensors
     # passed to hubert / net_g are identical every block — rebuilding them costs

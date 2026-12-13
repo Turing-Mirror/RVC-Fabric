@@ -185,6 +185,7 @@
     "voiceStopBeforeEngine": "音频正在语音输出中。请先停止音频，再开启变声。",
     "voicePlaybackFailed": "语音输出已中断。请检查设备后重试。",
     "microphoneBridgeFailed": "音频与变声的混音已中断。请停止并重新开启变声。",
+    "microphoneBridgeStopped": "音频与变声的混音已中断，变声已停止。请重新开启变声。",
     "playbackCancelled": "已取消本次播放。",
     "hotkeySection": "音频快捷键",
     "hotkeyAdd": "添加快捷键",

@@ -1,6 +1,8 @@
 """Bounded, independent output workers. Slow sinks drop old blocks."""
 import queue
+import sys
 import threading
+import traceback
 
 import numpy as np
 
@@ -43,6 +45,11 @@ class OutputDestination:
             except Exception as error:
                 self.error = error
                 self.stopped.set()
+                # This destination stops for good; leave the reason in the worker log.
+                # stderr, because the DSP worker does not keep stdout.
+                print("output destination %s stopped" % self.name, file=sys.stderr, flush=True)
+                traceback.print_exc(file=sys.stderr)
+                sys.stderr.flush()
 
     def close(self):
         self.stopped.set()

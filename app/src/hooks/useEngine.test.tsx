@@ -699,7 +699,8 @@ describe("useEngine 麦克风桥接失败", () => {
     const h = mountHook(() => useEngine());
     mounts.push(h);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
+      // The first poll comes at 1 s while the engine still looks idle; later ones every 400 ms.
+      await vi.advanceTimersByTimeAsync(3000);
     });
     expect(stops()).toBe(1);
     expect(late.length).toBeGreaterThan(0);

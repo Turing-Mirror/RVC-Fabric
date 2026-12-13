@@ -66,6 +66,8 @@ export function useEngine() {
   const bridgeStopRef = useRef<Promise<void> | null>(null);
   /** One automatic stop per bridge failure; cleared once the failure is gone. */
   const bridgeLatchRef = useRef(false);
+  /** Bumped when the automatic stop lands; status replies asked for before it are stale. */
+  const statusGenRef = useRef(0);
 
   /**
    * 落定一次用户启动：幂等 —— 取消/卸载先行结算过的 op，迟到的 start
@@ -142,7 +144,9 @@ export function useEngine() {
       void refreshProvision();
     }
     try {
+      const gen = statusGenRef.current;
       const raw = await getEngineStatus();
+      if (gen !== statusGenRef.current) return;
       const state = String(raw.state || "idle");
       // 假启动：后端已把 starting 摊成 idle，前端 startingRef 也要松掉，
       // 否则底栏主按钮仍显示「启动中」且点不动。
@@ -175,7 +179,12 @@ export function useEngine() {
           bridgeStopRef.current = stopVc(false)
             .then(
               (stopped) => {
-                if (startOpRef.current == null) setStatus(stopped);
+                statusGenRef.current += 1;
+                bridgeLatchRef.current = false;
+                if (startOpRef.current == null) {
+                  stateRef.current = String(stopped.state || "idle");
+                  setStatus(stopped);
+                }
                 setLastError(errorWithTitle("", "audio.microphoneBridgeStopped", "realtimevoicechange"));
               },
               () => setLastError(errorWithTitle("", "audio.microphoneBridgeFailed", "realtimevoicechange")),

@@ -390,7 +390,13 @@ fn ensure_index_in_model_dir(model_dir: &Path, index_src: &Path) -> Result<Strin
 // list
 // ---------------------------------------------------------------------------
 
+/// Sidecar key set when the user chose not to use an index; no local file is picked then.
+const INDEX_DISABLED: &str = "index_disabled";
+
 fn resolve_active_index(model_dir: &Path, side: &Map<String, Value>) -> String {
+    if side.get(INDEX_DISABLED).and_then(|v| v.as_bool()) == Some(true) {
+        return String::new();
+    }
     // Prefer config index if file exists
     if let Some(idx) = side.get("index").and_then(|v| v.as_str()) {
         let p = PathBuf::from(idx.trim());
@@ -1143,16 +1149,22 @@ pub(crate) fn guard_model_dir(root: &Path, md: &Path) -> Result<(), String> {
 }
 
 /// When `md` holds the selected voice, its active index goes to the engine config too.
+/// Not while DSP is on: DSP keeps the voice selected but runs without its model.
 fn sync_selected_index(root: &Path, md: &Path, index: &str) {
     let cfg = load_app_config(root);
+    if crate::config::wants_dsp(&cfg) {
+        return;
+    }
     let selected = cfg
         .get("last_model_path")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let pth = find_pth(md)
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    if !selected.is_empty() && selected == pth {
+    let Some(pth) = find_pth(md) else { return };
+    let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    };
+    if !selected.is_empty() && same(Path::new(selected), &pth) {
         let _ = sync_inuse_model(root, selected, index);
     }
 }
@@ -1163,6 +1175,7 @@ pub fn set_active_index(root: &Path, model_dir: &str, index_path: &str) -> Resul
     let mut side = read_sidecar(&md);
     if index_path.trim().is_empty() {
         side.insert("index".into(), json!(""));
+        side.insert(INDEX_DISABLED.into(), json!(true));
         write_sidecar(&md, &side)?;
         sync_selected_index(root, &md, "");
         return list_index_bindings(root, model_dir);
@@ -1182,6 +1195,7 @@ pub fn set_active_index(root: &Path, model_dir: &str, index_path: &str) -> Resul
     }
     side.insert("index_files".into(), json!(files));
     side.insert("index".into(), json!(local));
+    side.remove(INDEX_DISABLED);
     write_sidecar(&md, &side)?;
     sync_selected_index(root, &md, &local);
     list_index_bindings(root, model_dir)
@@ -1206,6 +1220,7 @@ pub fn bind_index_file(root: &Path, model_dir: &str, index_src: &str) -> Result<
     }
     side.insert("index_files".into(), json!(files));
     side.insert("index".into(), json!(local));
+    side.remove(INDEX_DISABLED);
     write_sidecar(&md, &side)?;
     sync_selected_index(root, &md, &local);
     list_index_bindings(root, model_dir)
@@ -1247,7 +1262,9 @@ pub fn unbind_index(root: &Path, model_dir: &str, index_path: &str) -> Result<Va
         .unwrap_or(active);
     let cleared = active_r == target;
     if cleared {
+        // The unbound file stays in the folder; without the flag the folder scan picks it again.
         side.insert("index".into(), json!(""));
+        side.insert(INDEX_DISABLED.into(), json!(true));
     }
     write_sidecar(&md, &side)?;
     if cleared {
@@ -1876,7 +1893,9 @@ pub fn import_files(
                                 files.push(local.clone());
                             }
                             side.insert("index_files".into(), json!(files));
+                            side.remove(INDEX_DISABLED);
                             let _ = write_sidecar(&md, &side);
+                            sync_selected_index(root, &md, &local);
                             indices.push(json!({"path": local, "model_dir": md.to_string_lossy()}));
                         }
                         Err(e) => errors.push(json!({"path": p, "error": e})),
@@ -2683,6 +2702,23 @@ pub fn current_selection_summary(root: &Path) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn choosing_no_index_is_not_undone_by_a_local_index_file() {
+        let dir = crate::testutil::scratch("no-index");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("voice.index"), b"x").unwrap();
+
+        let mut side = Map::new();
+        side.insert("index".into(), json!(""));
+        assert!(
+            resolve_active_index(&dir, &side).ends_with("voice.index"),
+            "without a choice the local index is used"
+        );
+        side.insert(INDEX_DISABLED.into(), json!(true));
+        assert_eq!(resolve_active_index(&dir, &side), "", "the choice of no index stays");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn model(name: &str, file: &str, path: &str) -> Value {
         json!({"name": name, "file": file, "path": path})

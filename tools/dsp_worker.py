@@ -453,7 +453,10 @@ def main() -> None:
             writer = bridge_writer
             bridge_writer = None
             if writer is not None:
-                writer.close()
+                try:
+                    writer.close()
+                except Exception:
+                    traceback.print_exc()
         proc = audio_proc
         if proc is None:
             return

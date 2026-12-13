@@ -51,11 +51,13 @@ class PcmBridgeWriter:
             self.sample_rate = sample_rate
             self.channels = channels
             self.epoch = epoch
-            self._cursors = _counters(buffer)
             # close() runs on the stream thread while publish() may still run on the output thread.
-            # The view points straight into the mapping, so it must not be used after the unmap.
+            # The view points straight into the mapping, so it is only used under this lock,
+            # and never kept in a local that could outlive it.
             self._lock = threading.Lock()
+            self._cursors = _counters(buffer)
         except Exception:
+            self._cursors = None
             self.shm.close()
             raise
 
@@ -96,11 +98,10 @@ class PcmBridgeWriter:
         raw = memoryview(pcm).cast("B")
         frame_bytes = self.channels * 4
         with self._lock:
-            cursors = self._cursors
-            if cursors is None or int(cursors[0]) != self.epoch:
+            if self._cursors is None or int(self._cursors[0]) != self.epoch:
                 return False
-            read = int(cursors[2])
-            write = int(cursors[1])
+            read = int(self._cursors[2])
+            write = int(self._cursors[1])
             if write < read or write - read > self.capacity:
                 raise ValueError("invalid_pcm_bridge_cursor")
             if frames > self.capacity - (write - read):
@@ -114,5 +115,5 @@ class PcmBridgeWriter:
             if first < frames:
                 tail = (frames - first) * frame_bytes
                 data[HEADER_BYTES:HEADER_BYTES + tail] = raw[first_bytes:]
-            cursors[1] = write + frames
+            self._cursors[1] = write + frames
         return True

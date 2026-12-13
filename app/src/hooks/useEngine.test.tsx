@@ -714,6 +714,12 @@ describe("useEngine 麦克风桥接失败", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(h.result.current.lastError).toContain("audio.microphoneBridgeStopped");
+    expect(h.result.current.running).toBe(false);
+    // Polls asked for after the stop still apply.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(h.result.current.status.state).toBe("idle");
     expect(stops()).toBe(1);
   });
 

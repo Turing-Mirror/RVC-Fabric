@@ -143,8 +143,8 @@ export function useEngine() {
     if (runtimeReadyRef.current === false) {
       void refreshProvision();
     }
+    const gen = statusGenRef.current;
     try {
-      const gen = statusGenRef.current;
       const raw = await getEngineStatus();
       if (gen !== statusGenRef.current) return;
       const state = String(raw.state || "idle");
@@ -204,6 +204,7 @@ export function useEngine() {
       // idle 不要清 lastError：start 失败后 worker 可能马上被一条 set
       // 写回 idle，这里一清底栏就变回「引擎就绪」，像没点过。
     } catch (e) {
+      if (gen !== statusGenRef.current) return;
       setLastError(String(e));
     }
   }, [refreshProvision]);

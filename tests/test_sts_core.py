@@ -640,6 +640,9 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(model_index_path(str(model)), str(outside.resolve()))
             outside.unlink()
             self.assertEqual(model_index_path(str(model)), str(first.resolve()))
+            side.write_text(json.dumps({"index": "", "index_disabled": True}), encoding="utf-8")
+            self.assertIsNone(model_index_path(str(model)))
+            side.write_text(json.dumps({"index": ""}), encoding="utf-8")
             first.unlink()
             self.assertIsNone(model_index_path(str(model)))
             # 外部 pth 即使旁边有 index，也不属于音色库绑定。

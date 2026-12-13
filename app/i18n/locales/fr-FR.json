@@ -179,6 +179,7 @@
     "voiceStopBeforeEngine": "Un audio est lu vers la sortie vocale. Arrêtez-le avant de démarrer la conversion vocale.",
     "voicePlaybackFailed": "La sortie vocale a été interrompue. Vérifiez le périphérique et réessayez.",
     "microphoneBridgeFailed": "La connexion au mélangeur audio a été interrompue. Arrêtez puis redémarrez la conversion vocale.",
+    "microphoneBridgeStopped": "La connexion au mélangeur audio a été interrompue et la conversion vocale s’est arrêtée. Relancez la conversion vocale.",
     "playbackCancelled": "Lecture annulée.",
     "hotkeySection": "Raccourcis audio",
     "hotkeyAdd": "Ajouter un raccourci",

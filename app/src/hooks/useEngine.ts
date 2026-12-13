@@ -62,6 +62,10 @@ export function useEngine() {
   const [startPending, setStartPending] = useState(false);
   const [swapHint, setSwapHint] = useState(false);
   const progressRef = useRef<number | null>(null);
+  /** The stop started because the microphone bridge failed, while it runs. */
+  const bridgeStopRef = useRef<Promise<void> | null>(null);
+  /** One automatic stop per bridge failure; cleared once the failure is gone. */
+  const bridgeLatchRef = useRef(false);
 
   /**
    * 落定一次用户启动：幂等 —— 取消/卸载先行结算过的 op，迟到的 start
@@ -162,8 +166,24 @@ export function useEngine() {
         setSwapHint(false);
       }
       setStatus(st);
+      if (st.mic_bridge_error !== true) bridgeLatchRef.current = false;
       if (st.mic_bridge_error === true) {
-        setLastError(errorWithTitle("", "audio.microphoneBridgeFailed", "realtimevoicechange"));
+        // The voice no longer reaches the output while the engine keeps running.
+        // Stop it once, so the dock does not keep saying that voice changing is on.
+        if (st.state === "running" && !bridgeLatchRef.current && !startOpRef.current) {
+          bridgeLatchRef.current = true;
+          bridgeStopRef.current = stopVc(false)
+            .then(
+              (stopped) => {
+                if (startOpRef.current == null) setStatus(stopped);
+                setLastError(errorWithTitle("", "audio.microphoneBridgeStopped", "realtimevoicechange"));
+              },
+              () => setLastError(errorWithTitle("", "audio.microphoneBridgeFailed", "realtimevoicechange")),
+            )
+            .finally(() => { bridgeStopRef.current = null; });
+        } else if (!bridgeStopRef.current && !startOpRef.current) {
+          setLastError(errorWithTitle("", "audio.microphoneBridgeFailed", "realtimevoicechange"));
+        }
       } else if (st.state === "error" && st.error) {
         setLastError(errorText(st.diagnostic ?? st.error));
       } else if (st.state === "running") {
@@ -305,6 +325,11 @@ export function useEngine() {
       setLastError(
         String(provision.message || t("s.6aa0d5bedd")),
       );
+      return;
+    }
+    // The automatic stop after a bridge failure is already doing what this click asks for.
+    if (bridgeStopRef.current) {
+      await bridgeStopRef.current;
       return;
     }
     // 开机导入推理库时 status 也会是 starting。那一下点按钮必须是「开启」，

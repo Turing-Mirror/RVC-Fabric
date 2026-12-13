@@ -624,3 +624,76 @@ describe("useEngine 用户启动在途", () => {
     expect(settled.state).toBe("idle");
   });
 });
+
+describe("useEngine 麦克风桥接失败", () => {
+  const mounts: Mounted[] = [];
+
+  beforeEach(() => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    tauri.calls.length = 0;
+    tauri.invoke.mockReset();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+    vi.useRealTimers();
+    while (mounts.length) mounts.pop()?.unmount();
+  });
+
+  const engine = (stop: () => Promise<unknown>) => {
+    let status: Record<string, unknown> = { state: "running", worker_alive: true, mic_bridge_error: true };
+    tauri.invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      tauri.calls.push({ cmd, args });
+      switch (cmd) {
+        case "provision_status":
+          return { runtime_ready: true };
+        case "engine_status":
+          return status;
+        case "engine_stop_vc": {
+          const result = await stop();
+          status = { state: "idle", worker_alive: true };
+          return result;
+        }
+        default:
+          return { state: "idle", worker_alive: true };
+      }
+    });
+  };
+  const stops = () => tauri.calls.filter((c) => c.cmd === "engine_stop_vc").length;
+
+  it("运行中桥接断开：自动停止一次，停下后提示变声已停止", async () => {
+    engine(async () => ({ state: "idle", worker_alive: true }));
+    const h = mountHook(() => useEngine());
+    mounts.push(h);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(stops()).toBe(1);
+    expect(h.result.current.lastError).toContain("audio.microphoneBridgeStopped");
+  });
+
+  it("自动停止失败：不反复重试，提示手动停止并重新开启", async () => {
+    const status: Record<string, unknown> = { state: "running", worker_alive: true, mic_bridge_error: true };
+    tauri.invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      tauri.calls.push({ cmd, args });
+      switch (cmd) {
+        case "provision_status":
+          return { runtime_ready: true };
+        case "engine_status":
+          return status;
+        case "engine_stop_vc":
+          throw new Error("stop failed");
+        default:
+          return status;
+      }
+    });
+    const h = mountHook(() => useEngine());
+    mounts.push(h);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(stops()).toBe(1);
+    expect(h.result.current.lastError).toContain("audio.microphoneBridgeFailed");
+  });
+});

@@ -6,6 +6,7 @@ complete frames; it never opens an output audio device.
 
 import math
 import struct
+import threading
 from multiprocessing.shared_memory import SharedMemory
 
 import numpy as np
@@ -14,20 +15,19 @@ import numpy as np
 MAGIC = b"FABPCM01"
 VERSION = 1
 HEADER_BYTES = 64
-WRITE_FRAME_OFFSET = 32
-READ_FRAME_OFFSET = 40
+# The epoch, write cursor and read cursor follow each other from here, 8 bytes each.
+EPOCH_OFFSET = 24
 
 
-# 说明：InterlockedExchange64 / InterlockedCompareExchange64 在 x64 Windows 上
-# 是编译器内联指令，kernel32 并不导出，ctypes 会取不到而 AttributeError。
-# 两个计数器都在 64 字节头内按 8 字节对齐：x64 上对齐的 8 字节读写天然原子，
-# 且写计数器单生产者、读计数器单消费者（Rust 端），直接用 struct 读写即可。
-def _load_counter(buffer, offset):
-    return struct.unpack_from("<Q", buffer, offset)[0]
+def _counters(buffer):
+    """The epoch, write and read counters as one aligned uint64 view.
 
-
-def _store_counter(buffer, offset, value):
-    struct.pack_into("<Q", buffer, offset, value)
+    The shell reads and writes these counters while this process runs, so each
+    access must be a single 8-byte load or store. struct "<Q" moves one byte at a
+    time, and the shell could see a half-written cursor. A NumPy element access on
+    an aligned native uint64 is one machine load or store, which x64 keeps atomic.
+    """
+    return np.ndarray((3,), dtype=np.uint64, buffer=buffer, offset=EPOCH_OFFSET)
 
 
 class PcmBridgeWriter:
@@ -39,7 +39,7 @@ class PcmBridgeWriter:
                 raise ValueError("invalid_pcm_bridge_magic")
             version, capacity, sample_rate = struct.unpack_from("<III", buffer, 8)
             channels = struct.unpack_from("<H", buffer, 20)[0]
-            actual_epoch = struct.unpack_from("<Q", buffer, 24)[0]
+            actual_epoch = struct.unpack_from("<Q", buffer, EPOCH_OFFSET)[0]
             if version != VERSION or not capacity or not sample_rate or not channels:
                 raise ValueError("invalid_pcm_bridge_header")
             if actual_epoch != epoch:
@@ -51,17 +51,21 @@ class PcmBridgeWriter:
             self.sample_rate = sample_rate
             self.channels = channels
             self.epoch = epoch
+            self._cursors = _counters(buffer)
+            # close() runs on the stream thread while publish() may still run on the output thread.
+            # The view points straight into the mapping, so it must not be used after the unmap.
+            self._lock = threading.Lock()
         except Exception:
             self.shm.close()
             raise
 
     def close(self):
-        self.shm.close()
+        with self._lock:
+            self._cursors = None
+            self.shm.close()
 
     def publish(self, samples, source_rate):
-        """Return False on a full ring or stale epoch; never block inference."""
-        if struct.unpack_from("<Q", self.shm.buf, 24)[0] != self.epoch:
-            return False
+        """Return False on a full ring, stale epoch or closed bridge; never block inference."""
         if source_rate <= 0:
             raise ValueError("invalid_pcm_source_rate")
         pcm = np.asarray(samples, dtype=np.float32)
@@ -89,22 +93,26 @@ class PcmBridgeWriter:
             return True
         if frames > self.capacity:
             raise ValueError("pcm_bridge_block_too_large")
-        read = _load_counter(self.shm.buf, READ_FRAME_OFFSET)
-        write = _load_counter(self.shm.buf, WRITE_FRAME_OFFSET)
-        if write < read or write - read > self.capacity:
-            raise ValueError("invalid_pcm_bridge_cursor")
-        if frames > self.capacity - (write - read):
-            return False
-        start = write % self.capacity
-        first = min(frames, self.capacity - start)
-        frame_bytes = self.channels * 4
         raw = memoryview(pcm).cast("B")
-        data = self.shm.buf
-        first_offset = HEADER_BYTES + start * frame_bytes
-        first_bytes = first * frame_bytes
-        data[first_offset:first_offset + first_bytes] = raw[:first_bytes]
-        if first < frames:
-            tail = (frames - first) * frame_bytes
-            data[HEADER_BYTES:HEADER_BYTES + tail] = raw[first_bytes:]
-        _store_counter(data, WRITE_FRAME_OFFSET, write + frames)
+        frame_bytes = self.channels * 4
+        with self._lock:
+            cursors = self._cursors
+            if cursors is None or int(cursors[0]) != self.epoch:
+                return False
+            read = int(cursors[2])
+            write = int(cursors[1])
+            if write < read or write - read > self.capacity:
+                raise ValueError("invalid_pcm_bridge_cursor")
+            if frames > self.capacity - (write - read):
+                return False
+            start = write % self.capacity
+            first = min(frames, self.capacity - start)
+            data = self.shm.buf
+            first_offset = HEADER_BYTES + start * frame_bytes
+            first_bytes = first * frame_bytes
+            data[first_offset:first_offset + first_bytes] = raw[:first_bytes]
+            if first < frames:
+                tail = (frames - first) * frame_bytes
+                data[HEADER_BYTES:HEADER_BYTES + tail] = raw[first_bytes:]
+            cursors[1] = write + frames
         return True

@@ -179,6 +179,7 @@
     "voiceStopBeforeEngine": "Hay audio reproduciéndose en la salida de voz. Deténlo antes de iniciar la conversión de voz.",
     "voicePlaybackFailed": "Se interrumpió la salida de voz. Comprueba el dispositivo e inténtalo de nuevo.",
     "microphoneBridgeFailed": "Se interrumpió la conexión con el mezclador de audio. Detén y reinicia la conversión de voz.",
+    "microphoneBridgeStopped": "Se interrumpió la conexión con el mezclador de audio y la conversión de voz se detuvo. Vuelve a iniciar la conversión de voz.",
     "playbackCancelled": "Reproducción cancelada.",
     "hotkeySection": "Atajos de audio",
     "hotkeyAdd": "Añadir atajo",

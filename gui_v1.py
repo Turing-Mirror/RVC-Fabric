@@ -3238,7 +3238,18 @@ if __name__ == "__main__":
                     self.gui_config.index_path = idx
                     self.gui_config.index_rate = rate
                     # 重开流的 committed/failed 由 _worker_start 自己记。
-                    self._worker_start(seq=seq)
+                    # 模型三项以这条请求为准：inuse 里可能还留着上一个模型的索引。
+                    # 换音色即离开 DSP，与同采样率热切（_attach_rvc）一致。
+                    self._worker_start(
+                        seq=seq,
+                        model={
+                            "pth_path": pth,
+                            "index_path": idx,
+                            "index_rate": rate,
+                            "dsp_enabled": False,
+                            "function": "vc",
+                        },
+                    )
                     return
 
             job = (pth, idx, rate, seq)
@@ -3644,7 +3655,7 @@ if __name__ == "__main__":
                 **_msg(VC_RUNNING),
             )
 
-        def _worker_start(self, cmd=None, seq=0):
+        def _worker_start(self, cmd=None, seq=0, model=None):
             global flag_vc
             # 应用记录要跟发令的 seq 对上：start 命令自带 seq；由换模型触发的
             # 重开流（采样率变了）拿的是那条 set 的 seq。
@@ -3674,7 +3685,7 @@ if __name__ == "__main__":
                 dsp_hint = bool(cmd.get("dsp_enabled")) or bool(
                     str(cmd.get("dsp_preset") or "").strip()
                 )
-            if not dsp_hint:
+            if not dsp_hint and not isinstance(model, dict):
                 dsp_hint = bool(getattr(self.gui_config, "dsp_enabled", False)) or bool(
                     str(getattr(self.gui_config, "dsp_preset", "") or "").strip()
                 )
@@ -3722,6 +3733,9 @@ if __name__ == "__main__":
                     ):
                         if k in cmd and cmd.get(k) is not None:
                             values[k] = cmd[k]
+                # 内部重开流（换了采样率不同的模型）只带模型三项，不动桥接与设备。
+                if isinstance(model, dict):
+                    values.update(model)
                 printt(
                     "start values pth=%r dsp_enabled=%s preset=%r params=%s function=%r",
                     str(values.get("pth_path") or "")[:80],

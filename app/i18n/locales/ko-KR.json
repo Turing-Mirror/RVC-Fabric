@@ -179,6 +179,7 @@
     "voiceStopBeforeEngine": "오디오가 음성 출력으로 재생 중입니다. 중지한 후 음성 변환을 시작하세요.",
     "voicePlaybackFailed": "음성 출력이 중단되었습니다. 장치를 확인하고 다시 시도하세요.",
     "microphoneBridgeFailed": "오디오 믹서 연결이 끊어졌습니다. 음성 변환을 중지한 후 다시 시작하세요.",
+    "microphoneBridgeStopped": "오디오 믹서 연결이 끊어져 음성 변환이 중지되었습니다. 음성 변환을 다시 시작하세요.",
     "playbackCancelled": "이번 재생이 취소되었습니다.",
     "hotkeySection": "오디오 단축키",
     "hotkeyAdd": "단축키 추가",

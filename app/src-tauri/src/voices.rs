@@ -912,6 +912,9 @@ pub fn select_voice(root: &Path, path: &str, dir: &str, name: &str) -> Result<Va
     cfg.insert("dsp_preset".into(), json!(""));
     cfg.insert("dsp_params".into(), json!({}));
     cfg.insert("function".into(), json!("vc"));
+    // The chosen model and its index, so the inuse sync below does not write the previous ones back.
+    cfg.insert("pth_path".into(), json!(m.get("path").and_then(|v| v.as_str()).unwrap_or("")));
+    cfg.insert("index_path".into(), json!(m.get("index").and_then(|v| v.as_str()).unwrap_or("")));
 
     save_app_config(root, &cfg)?;
 
@@ -1139,6 +1142,21 @@ pub(crate) fn guard_model_dir(root: &Path, md: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// When `md` holds the selected voice, its active index goes to the engine config too.
+fn sync_selected_index(root: &Path, md: &Path, index: &str) {
+    let cfg = load_app_config(root);
+    let selected = cfg
+        .get("last_model_path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let pth = find_pth(md)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if !selected.is_empty() && selected == pth {
+        let _ = sync_inuse_model(root, selected, index);
+    }
+}
+
 pub fn set_active_index(root: &Path, model_dir: &str, index_path: &str) -> Result<Value, String> {
     let md = PathBuf::from(model_dir);
     guard_model_dir(root, &md)?;
@@ -1146,6 +1164,7 @@ pub fn set_active_index(root: &Path, model_dir: &str, index_path: &str) -> Resul
     if index_path.trim().is_empty() {
         side.insert("index".into(), json!(""));
         write_sidecar(&md, &side)?;
+        sync_selected_index(root, &md, "");
         return list_index_bindings(root, model_dir);
     }
     let local = ensure_index_in_model_dir(&md, Path::new(index_path))?;
@@ -1164,24 +1183,7 @@ pub fn set_active_index(root: &Path, model_dir: &str, index_path: &str) -> Resul
     side.insert("index_files".into(), json!(files));
     side.insert("index".into(), json!(local));
     write_sidecar(&md, &side)?;
-    // Keep app selection in sync if this is current model
-    let cfg = load_app_config(root);
-    if cfg
-        .get("last_model_path")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        == find_pth(&md)
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    {
-        let _ = sync_inuse_model(
-            root,
-            cfg.get("last_model_path")
-                .and_then(|v| v.as_str())
-                .unwrap_or(""),
-            &local,
-        );
-    }
+    sync_selected_index(root, &md, &local);
     list_index_bindings(root, model_dir)
 }
 
@@ -1205,6 +1207,7 @@ pub fn bind_index_file(root: &Path, model_dir: &str, index_src: &str) -> Result<
     side.insert("index_files".into(), json!(files));
     side.insert("index".into(), json!(local));
     write_sidecar(&md, &side)?;
+    sync_selected_index(root, &md, &local);
     list_index_bindings(root, model_dir)
 }
 
@@ -1242,10 +1245,14 @@ pub fn unbind_index(root: &Path, model_dir: &str, index_path: &str) -> Result<Va
         .canonicalize()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or(active);
-    if active_r == target {
+    let cleared = active_r == target;
+    if cleared {
         side.insert("index".into(), json!(""));
     }
     write_sidecar(&md, &side)?;
+    if cleared {
+        sync_selected_index(root, &md, "");
+    }
     list_index_bindings(root, model_dir)
 }
 

@@ -97,7 +97,10 @@ impl PcmMapping {
         let write = self.cursor(WRITE_FRAME_OFFSET).load(Ordering::Acquire);
         let mut read = self.cursor(READ_FRAME_OFFSET).load(Ordering::Acquire);
         if write < read || write - read > self.header.capacity_frames as u64 {
-            return Err("invalid_pcm_bridge_cursor".into());
+            return Err(format!(
+                "invalid_pcm_bridge_cursor write={write} read={read} capacity={}",
+                self.header.capacity_frames
+            ));
         }
         if write - read > max_lag_frames as u64 {
             read = write - max_lag_frames as u64;

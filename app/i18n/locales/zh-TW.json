@@ -179,6 +179,7 @@
     "voiceStopBeforeEngine": "音訊正在輸出到語音裝置。請先停止音訊，再開啟變聲。",
     "voicePlaybackFailed": "語音輸出已中斷。請檢查裝置後重試。",
     "microphoneBridgeFailed": "音訊與變聲的混音已中斷。請停止並重新開啟變聲。",
+    "microphoneBridgeStopped": "音訊與變聲的混音已中斷，變聲已停止。請重新開啟變聲。",
     "playbackCancelled": "已取消本次播放。",
     "hotkeySection": "音訊快捷鍵",
     "hotkeyAdd": "新增快捷鍵",

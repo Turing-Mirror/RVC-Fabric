@@ -9,7 +9,7 @@ const RUNTIME_MIRROR: &str = "https://modelscope.cn/models/Kara251/kara-rvc-mode
 const DEFAULT_RELEASE_TAG: &str = "RVC-runtime";
 
 /// 清单来源，按顺序试，第一个能解析成对象的就用。
-const MANIFEST_URLS: &[&str] = &["https://www.turingmirror.com/releases/rvc-fabric/index.json"];
+const MANIFEST_URLS: &[&str] = &["https://www.mirafuwa.com/releases/rvc-fabric/index.json"];
 
 const UA: &str = "RVCFabric-Shell/1.3";
 

@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::update::compare_versions;
 
-const RELEASE_SITE: &str = "https://www.turingmirror.com/releases/rvc-fabric";
+const RELEASE_SITE: &str = "https://www.mirafuwa.com/releases/rvc-fabric";
 
 fn s(v: Option<&Value>) -> String {
     v.and_then(|x| x.as_str()).unwrap_or("").trim().to_string()

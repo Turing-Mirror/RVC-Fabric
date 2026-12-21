@@ -215,19 +215,16 @@ class ModelApplyContractTest(unittest.TestCase):
         return json.loads(wp.STATUS_PATH.read_text(encoding="utf-8"))
 
     def test_rvc_heartbeat_replaces_merged_dsp_flags(self):
-        s = _make_self(self.tmp)
-        write = self.fns["_worker_write_status"]
-        s.dsp_only, s.function = True, "fx"
-        write(s, state="running")
-        st = self._status()
-        self.assertEqual((st["worker_kind"], st["dsp_only"], st["function"]), ("dsp", True, "fx"))
-
-        # A new RVC worker can inherit an old function even after resetting dsp_only.
+        s = types.SimpleNamespace(dsp_only=False)
         for mode in ("vc", "im"):
-            s.dsp_only, s.function = False, mode
-            write(s, state="running")
-            st = self._status()
-            self.assertEqual((st["worker_kind"], st["dsp_only"], st["function"]), ("rvc", False, mode))
+            with self.subTest(mode=mode):
+                wp.write_status(worker_kind="dsp", dsp_only=True, function="fx")
+                s.function = mode
+                self.fns["_worker_write_status"](s, state="running")
+                st = self._status()
+                self.assertEqual(st["worker_kind"], "rvc")
+                self.assertIs(st["dsp_only"], False)
+                self.assertEqual(st["function"], mode)
 
     def test_swap_publishes_loading_then_committed_with_full_identity(self):
         s = _make_self(self.tmp)

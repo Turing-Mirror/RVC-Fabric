@@ -849,27 +849,10 @@ export default function App() {
           /* browser preview */
         });
     };
-    const currentEngine = engineRef.current;
-    // 空闲、也没有用户在途的变声启动：只是记下选择，不动音频流。
-    // 预热/boot 的 starting 不算在途 —— 点音色绝不许启动音频。
-    if (!currentEngine.running && !currentEngine.userStartPending()) {
-      commit();
-      return;
-    }
-    // 正在变声或用户的启动在途：把选择排到真实引擎结果后面。运行中热换
-    // 时旧音色继续出声、旧显示保留到确认；DSP→RVC 走完整 start 并由
-    // vcApplyError 显式判 status —— state:"error" 的 resolve 也是失败。
-    return (async () => {
-      try {
-        await currentEngine.applyVoice();
-        commit();
-      } catch (e) {
-        engineRef.current.reportError?.(
-          e instanceof Error ? e.message : String(e),
-        );
-        throw e;
-      }
-    })();
+    return engineRef.current.applyVoice().then(commit).catch((e) => {
+      engineRef.current.reportError(e instanceof Error ? e.message : String(e));
+      throw e;
+    });
   }, [syncParams]);
 
   // 供不进入依赖的回调（快捷键步进、model_active 对账）读最新已提交音色。

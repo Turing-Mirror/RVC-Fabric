@@ -2535,10 +2535,9 @@ if __name__ == "__main__":
             try:
                 from tools.worker_protocol import write_status
 
-                # status.json 是合并写。回到 RVC 时也要覆盖上次 DSP 留下的两个字段，
-                # 否则界面会把热换音色误判为需要重新开启音频流。
-                mode = str(getattr(self, "function", "") or "vc")
-                dsp = bool(getattr(self, "dsp_only", False)) or mode == "fx"
+                # status.json 合并写入，回到 RVC 时也要覆盖 DSP 留下的字段。
+                mode = self.function
+                dsp = self.dsp_only or mode == "fx"
                 fields.setdefault("worker_kind", "dsp" if dsp else "rvc")
                 fields.setdefault("dsp_only", dsp)
                 fields.setdefault("function", "fx" if dsp else mode)

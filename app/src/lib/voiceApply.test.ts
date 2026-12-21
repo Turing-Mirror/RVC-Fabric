@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const tauri = vi.hoisted(() => ({
   invoke: vi.fn<(cmd: string, args?: unknown) => Promise<unknown>>(),
-  calls: [] as { cmd: string; args?: unknown }[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
@@ -24,22 +23,21 @@ import type { EngineStatus } from "./engine";
 function eng(partial: Partial<VoiceApplyEngine>): VoiceApplyEngine {
   return {
     running: false,
-    status: {},
     userStartPending: () => false,
     awaitUserStart: () => Promise.resolve({}),
     ...partial,
   };
 }
 
-const invoked = (cmd: string) => tauri.calls.filter((c) => c.cmd === cmd);
+const invoked = (cmd: string) => tauri.invoke.mock.calls.filter(([name]) => name === cmd);
 
 describe("applyVoiceToEngine", () => {
   beforeEach(() => {
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    tauri.calls.length = 0;
     tauri.invoke.mockReset();
     tauri.invoke.mockImplementation(async (cmd: string) => {
-      tauri.calls.push({ cmd });
+      if (cmd === "engine_status") return { state: "running", worker_kind: "rvc" };
+      if (cmd === "engine_stop_vc") return { state: "idle" };
       if (cmd === "engine_start_vc") return { state: "running" };
       if (cmd === "engine_swap_model") return 7;
       return {};
@@ -52,32 +50,43 @@ describe("applyVoiceToEngine", () => {
 
   it("引擎空闲：只是记选择，不碰音频流", async () => {
     await expect(applyVoiceToEngine(eng({}))).resolves.toBe("idle");
-    expect(tauri.calls).toEqual([]);
+    expect(tauri.invoke).not.toHaveBeenCalled();
   });
 
   it("预热/boot 的 starting 不算用户在启动：同样不碰音频流", async () => {
-    const e = eng({
-      status: { state: "starting", message_code: "engine.importing" },
-    });
+    tauri.invoke.mockResolvedValueOnce({ state: "starting", message_code: "engine.importing" });
+    const e = eng({ running: false });
     await expect(applyVoiceToEngine(e)).resolves.toBe("idle");
     expect(invoked("engine_start_vc")).toEqual([]);
     expect(invoked("engine_swap_model")).toEqual([]);
   });
 
   it("在跑的 RVC worker：swapModel 的 resolve 即已应用", async () => {
-    const e = eng({ running: true, status: { state: "running" } });
+    const e = eng({ running: true });
     await expect(applyVoiceToEngine(e)).resolves.toBe("applied");
     expect(invoked("engine_swap_model")).toHaveLength(1);
     expect(invoked("engine_start_vc")).toEqual([]);
   });
 
+  it.each([false, true])("RVC 心跳残留 fx (dsp_only=%s) 仍然只热换，不重启音频流", async (dsp_only) => {
+    const status = {
+      state: "running", worker_kind: "rvc", dsp_only, function: "fx",
+      model_active: { pth_path: "old.pth" },
+    };
+    tauri.invoke.mockResolvedValueOnce(status);
+    await expect(applyVoiceToEngine(eng({ running: true }))).resolves.toBe("applied");
+    expect(invoked("engine_swap_model")).toHaveLength(1);
+    expect(invoked("engine_stop_vc")).toEqual([]);
+    expect(invoked("engine_start_vc")).toEqual([]);
+  });
+
   it("swapModel 被 reject：错误如实透出", async () => {
     tauri.invoke.mockImplementation(async (cmd: string) => {
-      tauri.calls.push({ cmd });
+      if (cmd === "engine_status") return { state: "running" };
       if (cmd === "engine_swap_model") throw new Error("worker 换入失败");
       return {};
     });
-    const e = eng({ running: true, status: { state: "running" } });
+    const e = eng({ running: true });
     await expect(applyVoiceToEngine(e)).rejects.toThrow("worker 换入失败");
   });
 
@@ -86,7 +95,8 @@ describe("applyVoiceToEngine", () => {
     // status.json 是合并写的，上一次成功换模型的记录会粘在里面 ——
     // 字段在 ≠ 这次成功。
     tauri.invoke.mockImplementation(async (cmd: string) => {
-      tauri.calls.push({ cmd });
+      if (cmd === "engine_status") return { state: "running", dsp_only: true };
+      if (cmd === "engine_stop_vc") return { state: "idle" };
       if (cmd === "engine_start_vc") {
         return {
           state: "error",
@@ -97,39 +107,55 @@ describe("applyVoiceToEngine", () => {
       }
       return {};
     });
-    const e = eng({
-      running: true,
-      status: { state: "running", dsp_only: true },
-    });
+    const e = eng({ running: true });
     await expect(applyVoiceToEngine(e)).rejects.toThrow("流没起来");
   });
 
   it("DSP worker：startVc 回到 running 才算应用", async () => {
-    const e = eng({
-      running: true,
-      status: { state: "running", worker_kind: "dsp" },
-    });
+    tauri.invoke.mockResolvedValueOnce({ state: "running", worker_kind: "dsp" });
+    const e = eng({ running: true });
     await expect(applyVoiceToEngine(e)).resolves.toBe("applied");
-    expect(invoked("engine_start_vc")).toHaveLength(1);
+    expect(tauri.invoke.mock.calls).toEqual([
+      ["engine_status"],
+      ["engine_stop_vc", { force: false }],
+      ["engine_start_vc"],
+    ]);
+    // 连选第二个音色时，新心跳已经是 RVC，不再停一次流。
+    await expect(applyVoiceToEngine(e)).resolves.toBe("applied");
+    expect(invoked("engine_stop_vc")).toHaveLength(1);
+    expect(invoked("engine_swap_model")).toHaveLength(1);
+  });
+
+  it("DSP 流未停稳时不能再开第二条流", async () => {
+    const status = { state: "running", worker_kind: "dsp" };
+    tauri.invoke.mockResolvedValue(status);
+    await expect(applyVoiceToEngine(eng({ running: true }))).rejects.toThrow();
+    expect(invoked("engine_stop_vc")).toHaveLength(1);
+    expect(invoked("engine_start_vc")).toEqual([]);
+  });
+
+  it.each([{ state: "idle" }, { state: "running", worker_alive: false }])("引擎已经停了：只记选择 %o", async (status) => {
+    tauri.invoke.mockResolvedValueOnce({ ...status, worker_kind: "dsp" });
+    await expect(applyVoiceToEngine(eng({ running: true }))).resolves.toBe("idle");
+    expect(tauri.invoke).toHaveBeenCalledTimes(1);
+    expect(tauri.invoke).toHaveBeenCalledWith("engine_status");
   });
 
   it("DSP worker：startVc 回非 running 非 error 也是失败", async () => {
     tauri.invoke.mockImplementation(async (cmd: string) => {
-      tauri.calls.push({ cmd });
+      if (cmd === "engine_status") return { state: "running", function: "fx" };
+      if (cmd === "engine_stop_vc") return { state: "idle" };
       if (cmd === "engine_start_vc") return { state: "idle" };
       return {};
     });
-    const e = eng({
-      running: true,
-      status: { state: "running", dsp_only: true },
-    });
+    const e = eng({ running: true });
     await expect(applyVoiceToEngine(e)).rejects.toThrow();
+    expect(invoked("engine_start_vc")).toHaveLength(1);
   });
 
   it("用户启动在途时选音色：等启动落定再把最新选择热换进去", async () => {
     const e = eng({
       running: false,
-      status: { state: "starting" },
       userStartPending: () => true,
       awaitUserStart: () => Promise.resolve({ state: "running" }),
     });
@@ -142,7 +168,6 @@ describe("applyVoiceToEngine", () => {
   it("用户启动落定成纯 DSP：选音色要走 startVc 挂上模型", async () => {
     const e = eng({
       running: false,
-      status: { state: "starting" },
       userStartPending: () => true,
       awaitUserStart: () =>
         Promise.resolve({ state: "running", dsp_only: true }),
@@ -154,7 +179,6 @@ describe("applyVoiceToEngine", () => {
   it("用户启动失败：选音色同样失败，不许去补 swap", async () => {
     const e = eng({
       running: false,
-      status: { state: "starting" },
       userStartPending: () => true,
       awaitUserStart: () =>
         Promise.resolve({ state: "error", error: "引擎起不来" }),
@@ -174,7 +198,6 @@ describe("applyVoiceToEngine", () => {
     let waits = 0;
     const e = eng({
       running: true,
-      status: { state: "running" },
       userStartPending: () => true,
       awaitUserStart: () => {
         waits += 1;
@@ -193,7 +216,6 @@ describe("applyVoiceToEngine", () => {
   it("启动落定成 idle（落定前被取消/停掉）：退化成「只是记选择」", async () => {
     const e = eng({
       running: false,
-      status: { state: "starting" },
       userStartPending: () => true,
       awaitUserStart: () => Promise.resolve({ state: "idle" }),
     });

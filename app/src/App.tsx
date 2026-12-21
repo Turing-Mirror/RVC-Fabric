@@ -45,7 +45,6 @@ import { getConfig, onConfigPatch, setConfig, type Config } from "./lib/config";
 import { deactivateDsp, forceKillEngine } from "./lib/engine";
 import type { PageId } from "./lib/nav";
 import { currentVoice, modelKey, type VoiceModel } from "./lib/voices";
-import { applyVoiceToEngine } from "./lib/voiceApply";
 import { requestVoiceSwitch } from "./lib/voiceSwitch";
 import { useUpdateFlow } from "./lib/updateFlow";
 import { pickAutoDevices } from "./lib/deviceSetup";
@@ -267,7 +266,7 @@ export default function App() {
   // 一次启动最多弹一条重要公告、在底部提示一条普通公告，其余等下次启动。
   const [announcementShown, setAnnouncementShown] = useState({ important: false, notice: false });
   const [announcementDetail, setAnnouncementDetail] = useState<Announcement | null>(null);
-  const { syncParams, refreshProvision, noteSwap } = engine;
+  const { syncParams, refreshProvision } = engine;
 
   // Telemetry consent: ask only after the user has actually got value out of
   // the product — 60 s of clean conversion — not at first launch.
@@ -860,10 +859,9 @@ export default function App() {
     // 正在变声或用户的启动在途：把选择排到真实引擎结果后面。运行中热换
     // 时旧音色继续出声、旧显示保留到确认；DSP→RVC 走完整 start 并由
     // vcApplyError 显式判 status —— state:"error" 的 resolve 也是失败。
-    noteSwap();
     return (async () => {
       try {
-        await applyVoiceToEngine(currentEngine);
+        await currentEngine.applyVoice();
         commit();
       } catch (e) {
         engineRef.current.reportError?.(
@@ -872,7 +870,7 @@ export default function App() {
         throw e;
       }
     })();
-  }, [noteSwap, syncParams]);
+  }, [syncParams]);
 
   // 供不进入依赖的回调（快捷键步进、model_active 对账）读最新已提交音色。
   const voiceIdRef = useRef("");

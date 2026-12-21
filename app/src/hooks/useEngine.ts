@@ -19,6 +19,7 @@ import {
 } from "../lib/engine";
 import type { OutputMode } from "../components/Dock";
 import { getConfig } from "../lib/config";
+import { applyVoiceToEngine } from "../lib/voiceApply";
 import { t } from "../i18n/t";
 import { useI18n } from "../i18n";
 
@@ -61,6 +62,12 @@ export function useEngine() {
   // op 的 React 镜像：立起/落定都触发重渲染，让「停止」按钮在准备期就可见。
   const [startPending, setStartPending] = useState(false);
   const [swapHint, setSwapHint] = useState(false);
+  const swapRef = useRef<AbortController | null>(null);
+  const cancelSwap = useCallback(() => {
+    swapRef.current?.abort();
+    swapRef.current = null;
+    setSwapHint(false);
+  }, []);
   const progressRef = useRef<number | null>(null);
   /** The stop started because the microphone bridge failed, while it runs. */
   const bridgeStopRef = useRef<Promise<void> | null>(null);
@@ -101,6 +108,7 @@ export function useEngine() {
   // 卸载时还有在途启动：等待者不能成孤儿，落定 idle 让它们干净收尾。
   useEffect(
     () => () => {
+      swapRef.current?.abort();
       const op = startOpRef.current;
       if (op && op.settled == null) settleStart(op, { state: "idle" });
     },
@@ -161,20 +169,13 @@ export function useEngine() {
           : raw;
       stateRef.current = String(st.state || "idle");
       progressRef.current = loadProgress(st);
-      if (
-        String(st.message_code || "") === "vc.swapping" ||
-        String(st.message_code || "") === "vc.swap_failed" ||
-        String(st.message_code || "") === "vc.running" ||
-        (st.state !== "running" && st.state !== "starting")
-      ) {
-        setSwapHint(false);
-      }
       setStatus(st);
       if (st.mic_bridge_error !== true) bridgeLatchRef.current = false;
       if (st.mic_bridge_error === true) {
         // The voice no longer reaches the output while the engine keeps running.
         // Stop it once, so the dock does not keep saying that voice changing is on.
         if (st.state === "running" && !bridgeLatchRef.current && !startOpRef.current) {
+          cancelSwap();
           bridgeLatchRef.current = true;
           bridgeStopRef.current = stopVc(false)
             .then(
@@ -207,7 +208,7 @@ export function useEngine() {
       if (gen !== statusGenRef.current) return;
       setLastError(String(e));
     }
-  }, [refreshProvision]);
+  }, [refreshProvision, cancelSwap]);
 
   useEffect(() => {
     if (!i18nReady) return;
@@ -347,6 +348,7 @@ export function useEngine() {
     const pendingOp = startOpRef.current;
     const stopping =
       running ||
+      swapRef.current != null ||
       startingRef.current ||
       (pendingOp != null && pendingOp.settled == null);
     // 「开启」意图在按下这一刻就认领：getConfig / 资源检查中间隔着好几个
@@ -410,6 +412,8 @@ export function useEngine() {
     setLastError("");
     try {
       if (stopping) {
+        // DSP → RVC 软停期间用户按了停止：不允许随后重新打开麦克风。
+        cancelSwap();
         // 在途启动被这下取消。还没派发 startVc 的：落定 idle 就行。
         // 已经派发的：worker 可能真在起 —— 等待者不许听一句假的 idle，
         // 要等 stop 的结局；stop 失败则把结算权还给在途 start 自己的结果。
@@ -481,7 +485,7 @@ export function useEngine() {
         setBusy(false);
       }
     }
-  }, [running, refresh, provision, settleStart]);
+  }, [running, refresh, provision, settleStart, cancelSwap]);
 
   /**
    * 用户亲手发起的变声启动还在等结果吗。`starting`/`status.state` 不行：
@@ -602,9 +606,21 @@ export function useEngine() {
     [],
   );
 
-  const noteSwap = useCallback(() => {
+  const applyVoice = useCallback(async () => {
+    const swap = new AbortController();
+    swapRef.current = swap;
     setSwapHint(true);
-  }, []);
+    try {
+      await applyVoiceToEngine({ running, userStartPending, awaitUserStart }, swap.signal);
+    } finally {
+      // 同目标或派发失败时可能没有 vc.running 心跳，提示随请求一起结束。
+      if (swapRef.current === swap) {
+        swapRef.current = null;
+        setSwapHint(false);
+        if (!swap.signal.aborted) await refresh();
+      }
+    }
+  }, [running, userStartPending, awaitUserStart, refresh]);
 
   const hinted: EngineStatus =
     swapHint && !isLoadPhase(status)
@@ -630,7 +646,7 @@ export function useEngine() {
     starting: starting || swapHint,
     busy,
     progress: loadProgress(hinted),
-    noteSwap,
+    applyVoice,
     lastError,
     reportError,
     userStartPending,

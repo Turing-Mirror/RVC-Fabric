@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from tools import worker_protocol as wp  # noqa: E402
 
 METHODS = (
+    "_worker_write_status",
     "_emit_model_apply",
     "_queue_status_hint",
     "_drain_model_events",
@@ -212,6 +213,21 @@ class ModelApplyContractTest(unittest.TestCase):
         if not wp.STATUS_PATH.is_file():
             return {}
         return json.loads(wp.STATUS_PATH.read_text(encoding="utf-8"))
+
+    def test_rvc_heartbeat_replaces_merged_dsp_flags(self):
+        s = _make_self(self.tmp)
+        write = self.fns["_worker_write_status"]
+        s.dsp_only, s.function = True, "fx"
+        write(s, state="running")
+        st = self._status()
+        self.assertEqual((st["worker_kind"], st["dsp_only"], st["function"]), ("dsp", True, "fx"))
+
+        # A new RVC worker can inherit an old function even after resetting dsp_only.
+        for mode in ("vc", "im"):
+            s.dsp_only, s.function = False, mode
+            write(s, state="running")
+            st = self._status()
+            self.assertEqual((st["worker_kind"], st["dsp_only"], st["function"]), ("rvc", False, mode))
 
     def test_swap_publishes_loading_then_committed_with_full_identity(self):
         s = _make_self(self.tmp)

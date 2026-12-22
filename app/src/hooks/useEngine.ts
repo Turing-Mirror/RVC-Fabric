@@ -611,6 +611,7 @@ export function useEngine() {
     // 连选时，上一轮的 refresh 已读到 running，React 可能还显示软停时的 idle。
     if (!running && stateRef.current !== "running" && !userStartPending()) return;
 
+    swapRef.current?.abort();
     const swap = new AbortController();
     swapRef.current = swap;
     setSwapHint(true);

@@ -234,7 +234,7 @@ describe("useEngine 用户启动在途", () => {
   it("热换失败后即使心跳没有切换消息也要清掉提示", async () => {
     tauri.invoke.mockImplementation(async (cmd) => {
       if (cmd === "engine_swap_model") throw new Error("swap failed");
-      return { state: "running", worker_kind: "rvc", function: "fx", message_code: "" };
+      return { state: "running", worker_kind: "rvc", dsp_only: false, function: "fx", message_code: "" };
     });
     const h = await mountEngine();
     await act(async () => {

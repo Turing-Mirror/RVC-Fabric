@@ -2535,12 +2535,13 @@ if __name__ == "__main__":
             try:
                 from tools.worker_protocol import write_status
 
-                # status.json 合并写入，回到 RVC 时也要覆盖 DSP 留下的字段。
-                mode = self.function
-                dsp = self.dsp_only or mode == "fx"
-                fields.setdefault("worker_kind", "dsp" if dsp else "rvc")
+                # worker_kind 固定代表进程身份（RVC 进程永远为 "rvc"），运行模式由
+                # dsp_only 与 function 每次显式覆盖，避免 status.json 合并残留。
+                mode = str(getattr(self, "function", "") or "vc")
+                dsp = bool(getattr(self, "dsp_only", False)) or mode == "fx"
+                fields.setdefault("worker_kind", "rvc")
                 fields.setdefault("dsp_only", dsp)
-                fields.setdefault("function", "fx" if dsp else mode)
+                fields.setdefault("function", mode)
                 fields.setdefault("voice_iso_error", getattr(self, "voice_iso_error", None))
                 write_status(**fields)
             except Exception:
@@ -3229,29 +3230,35 @@ if __name__ == "__main__":
                 )
                 return
 
-            if not getattr(self, "_mobile_endpoint", None) and str(getattr(self.gui_config, "sr_type", "") or "") == "sr_model":
+            need_restart = bool(getattr(self, "dsp_only", False)) or (
+                getattr(self, "_io_device", None) is not None
+                and getattr(self, "_io_device", None) != getattr(self.config, "device", None)
+            )
+            if not need_restart and not getattr(self, "_mobile_endpoint", None) and str(getattr(self.gui_config, "sr_type", "") or "") == "sr_model":
                 sr = self._ckpt_tgt_sr(pth)
                 if sr is None or sr != int(getattr(self.gui_config, "samplerate", 0) or 0):
-                    printt("换模型：采样率要从 %s 变，重开流", self.gui_config.samplerate)
-                    self.gui_config.pth_path = pth
-                    self.gui_config.index_path = idx
-                    self.gui_config.index_rate = rate
-                    # 重开流的 committed/failed 由 _worker_start 自己记。
-                    # 模型三项以这条请求为准：inuse 里可能还留着上一个模型的索引。
-                    # 换音色即离开 DSP，与同采样率热切（_attach_rvc）一致。
-                    self._worker_start(
-                        seq=seq,
-                        model={
-                            "pth_path": pth,
-                            "index_path": idx,
-                            "index_rate": rate,
-                            "dsp_enabled": False,
-                            "dsp_preset": "",
-                            "dsp_params": {},
-                            "function": "vc",
-                        },
-                    )
-                    return
+                    need_restart = True
+            if need_restart:
+                printt("换模型：需要重建流（dsp_only=%s，sr=%s）", getattr(self, "dsp_only", False), getattr(self.gui_config, "samplerate", 0))
+                self.gui_config.pth_path = pth
+                self.gui_config.index_path = idx
+                self.gui_config.index_rate = rate
+                # 重开流的 committed/failed 由 _worker_start 自己记。
+                # 模型三项以这条请求为准：inuse 里可能还留着上一个模型的索引。
+                # 换音色即离开 DSP，与同采样率热切（_attach_rvc）一致。
+                self._worker_start(
+                    seq=seq,
+                    model={
+                        "pth_path": pth,
+                        "index_path": idx,
+                        "index_rate": rate,
+                        "dsp_enabled": False,
+                        "dsp_preset": "",
+                        "dsp_params": {},
+                        "function": "vc",
+                    },
+                )
+                return
 
             job = (pth, idx, rate, seq)
             with self._pending_model_lock:

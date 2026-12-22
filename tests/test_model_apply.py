@@ -226,6 +226,34 @@ class ModelApplyContractTest(unittest.TestCase):
                 self.assertIs(st["dsp_only"], False)
                 self.assertEqual(st["function"], mode)
 
+    def test_rvc_heartbeat_keeps_process_identity_and_survives_early_init(self):
+        # 初始化早期未挂属性时不能抛 AttributeError
+        early = types.SimpleNamespace()
+        self.fns["_worker_write_status"](early, state="starting")
+        st = self._status()
+        self.assertEqual(st["worker_kind"], "rvc")
+        self.assertIs(st["dsp_only"], False)
+        self.assertEqual(st["function"], "vc")
+
+        # RVC 进程处于 DSP/原声旁路时仍保持 worker_kind="rvc"，且不覆盖 function="im"
+        in_dsp = types.SimpleNamespace(dsp_only=True, function="im")
+        self.fns["_worker_write_status"](in_dsp, state="running")
+        st = self._status()
+        self.assertEqual(st["worker_kind"], "rvc")
+        self.assertIs(st["dsp_only"], True)
+        self.assertEqual(st["function"], "im")
+
+    def test_swap_while_dsp_only_restarts_stream_instead_of_queuing_pending(self):
+        s = _make_self(self.tmp)
+        s.dsp_only = True
+        started = []
+        s._worker_start = lambda **kw: started.append(kw)
+        self._swap(s, str(self.tmp / "b.pth"), "", 0.5, seq=55)
+        self.assertEqual(len(started), 1)
+        self.assertEqual(started[0]["seq"], 55)
+        self.assertIs(started[0]["model"]["dsp_enabled"], False)
+        self.assertIsNone(s._pending_model)
+
     def test_swap_publishes_loading_then_committed_with_full_identity(self):
         s = _make_self(self.tmp)
         self._swap(s, str(self.tmp / "b.pth"), str(self.tmp / "b.index"), 0.5, seq=42)

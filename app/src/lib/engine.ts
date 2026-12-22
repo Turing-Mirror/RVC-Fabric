@@ -76,12 +76,11 @@ export type EngineStatus = {
   [key: string]: unknown;
 };
 
-/** 每次心跳都写 worker_kind。旧版合并写状态时可能残留上一次的 fx 或 dsp_only。 */
+/** worker_kind 表示进程身份，dsp_only / function 表示当前运行模式。 */
 export function isDspOnly(st: EngineStatus): boolean {
-  if (st.worker_kind === "rvc" || st.worker_kind === "dsp") {
-    return st.worker_kind === "dsp";
-  }
-  return st.dsp_only === true || st.function === "fx";
+  if (st.worker_kind === "dsp") return true;
+  if (typeof st.dsp_only === "boolean") return st.dsp_only;
+  return st.function === "fx";
 }
 
 export type ProvisionStatus = {

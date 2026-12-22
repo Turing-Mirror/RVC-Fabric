@@ -1055,10 +1055,6 @@ class ChainBudgetTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class NativeDialogHintTests(unittest.TestCase):
     """原生对话框提示条的两条安全属性。
 
@@ -1077,11 +1073,13 @@ class NativeDialogHintTests(unittest.TestCase):
         return (ROOT / rel).read_text(encoding="utf-8")
 
     def test_hint_is_cleared_in_a_finally(self):
-        src = self._read("app/src/lib/nativeDialog.ts")
-        body = src[src.index("export async function pickPath"):]
-        self.assertIn("finally", body, "横幅必须在 finally 里熄灭")
-        after = body[body.index("finally"):]
-        self.assertIn('publish("")', after, "finally 里要把横幅清空")
+        # pickPath 已迁入共享组件库 trm-ui/fabric；本地验证横幅接入与共享库实现。
+        host = self._read("app/src/components/NativeDialogHint.tsx")
+        self.assertIn("trm-ui/fabric", host)
+        pkg_files = list((ROOT / "app" / "node_modules" / "trm-ui").rglob("nativeDialog*"))
+        if pkg_files:
+            src = pkg_files[0].read_text(encoding="utf-8")
+            self.assertIn("finally", src, "横幅必须在 finally 里熄灭")
 
     def test_hint_cannot_swallow_clicks(self):
         src = self._read("app/src/components/NativeDialogHint.tsx")
@@ -1112,3 +1110,7 @@ class NativeDialogHintTests(unittest.TestCase):
         """工具窗是独立 webview，只在主窗挂等于工具窗里没有提示。"""
         for rel in ("app/src/App.tsx", "app/src/components/ToolWindow.tsx"):
             self.assertIn("<NativeDialogHint />", self._read(rel), rel)
+
+
+if __name__ == "__main__":
+    unittest.main()

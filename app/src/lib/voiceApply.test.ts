@@ -50,11 +50,25 @@ describe("applyVoiceToEngine", () => {
   it.each([
     { function: "vc", dsp_only: false },
     { function: "fx", dsp_only: false },
-    { function: "fx", dsp_only: true },
-  ])("RVC 只热换，不因残留的 DSP 字段重启音频流 %o", async (fields) => {
+  ])("RVC 进程 dsp_only=false 时只热换，不重启音频流 %o", async (fields) => {
     tauri.invoke.mockResolvedValueOnce({ state: "running", worker_kind: "rvc", ...fields });
     await expect(applyVoiceToEngine(eng())).resolves.toBe("applied");
     expect(tauri.invoke.mock.calls).toEqual([["engine_status"], ["engine_swap_model"]]);
+  });
+
+  it("RVC 进程处于 dsp_only=true 时软停并重新挂起 RVC", async () => {
+    tauri.invoke.mockResolvedValueOnce({
+      state: "running",
+      worker_kind: "rvc",
+      dsp_only: true,
+      function: "fx",
+    });
+    await expect(applyVoiceToEngine(eng())).resolves.toBe("applied");
+    expect(tauri.invoke.mock.calls).toEqual([
+      ["engine_status"],
+      ["engine_stop_vc", { force: false }],
+      ["engine_start_vc"],
+    ]);
   });
 
   it("swapModel 被 reject：错误如实透出", async () => {

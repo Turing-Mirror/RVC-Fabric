@@ -76,6 +76,14 @@ export type EngineStatus = {
   [key: string]: unknown;
 };
 
+/** 每次心跳都写 worker_kind。旧版合并写状态时可能残留上一次的 fx 或 dsp_only。 */
+export function isDspOnly(st: EngineStatus): boolean {
+  if (st.worker_kind === "rvc" || st.worker_kind === "dsp") {
+    return st.worker_kind === "dsp";
+  }
+  return st.dsp_only === true || st.function === "fx";
+}
+
 export type ProvisionStatus = {
   runtime_ready?: boolean;
   need_provision?: boolean;
@@ -414,11 +422,7 @@ export function statusSub(st: EngineStatus): string {
   const delay = Number(st.real_delay_ms || st.delay_ms || 0);
   const infer = Number(st.infer_ms || 0);
   if (st.state === "running" && (delay > 0 || infer > 0)) {
-    const dsp =
-      st.dsp_only === true ||
-      st.function === "fx" ||
-      st.worker_kind === "dsp";
-    return tStatic(dsp ? "dock.delayLineDsp" : "dock.delayLine", {
+    return tStatic(isDspOnly(st) ? "dock.delayLineDsp" : "dock.delayLine", {
       delay,
       infer,
     });

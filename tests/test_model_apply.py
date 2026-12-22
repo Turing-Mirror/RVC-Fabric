@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from tools import worker_protocol as wp  # noqa: E402
 
 METHODS = (
+    "_worker_write_status",
     "_emit_model_apply",
     "_queue_status_hint",
     "_drain_model_events",
@@ -212,6 +213,18 @@ class ModelApplyContractTest(unittest.TestCase):
         if not wp.STATUS_PATH.is_file():
             return {}
         return json.loads(wp.STATUS_PATH.read_text(encoding="utf-8"))
+
+    def test_rvc_heartbeat_replaces_merged_dsp_flags(self):
+        s = types.SimpleNamespace(dsp_only=False)
+        for mode in ("vc", "im"):
+            with self.subTest(mode=mode):
+                wp.write_status(worker_kind="dsp", dsp_only=True, function="fx")
+                s.function = mode
+                self.fns["_worker_write_status"](s, state="running")
+                st = self._status()
+                self.assertEqual(st["worker_kind"], "rvc")
+                self.assertIs(st["dsp_only"], False)
+                self.assertEqual(st["function"], mode)
 
     def test_swap_publishes_loading_then_committed_with_full_identity(self):
         s = _make_self(self.tmp)

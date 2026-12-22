@@ -157,6 +157,94 @@ describe("useEngine 用户启动在途", () => {
       }
     });
 
+  async function mountEngine() {
+    const h = mountHook(() => useEngine());
+    mounts.push(h);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    return h;
+  }
+
+  it.each([
+    { state: "idle" },
+    { state: "starting", message_code: "engine.importing" },
+  ])("空闲或预热时选音色不操作引擎 %o", async (status) => {
+    tauri.invoke.mockResolvedValue(status);
+    const h = await mountEngine();
+    tauri.invoke.mockClear();
+    await act(async () => {
+      await h.result.current.applyVoice();
+    });
+    expect(tauri.invoke).not.toHaveBeenCalled();
+  });
+
+  it("DSP 换音色等软停时用户按停止，不再打开音频流", async () => {
+    const stop = deferred();
+    const dsp = { state: "running", worker_kind: "dsp" };
+    tauri.invoke.mockImplementation(async (cmd) => {
+      if (cmd === "engine_ensure" || cmd === "engine_status") return dsp;
+      if (cmd === "engine_stop_vc") return stop.promise;
+      return {};
+    });
+    const h = await mountEngine();
+    let applying!: Promise<void>;
+    await act(async () => {
+      applying = h.result.current.applyVoice();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(tauri.invoke).toHaveBeenCalledWith("engine_stop_vc", { force: false });
+    expect(h.result.current.starting).toBe(true);
+    await act(async () => {
+      const stopping = h.result.current.toggleRun();
+      stop.resolve({ state: "idle" });
+      await Promise.all([stopping, applying]);
+    });
+    expect(tauri.invoke.mock.calls.filter(([cmd]) => cmd === "engine_stop_vc")).toHaveLength(1);
+    expect(tauri.invoke).not.toHaveBeenCalledWith("engine_start_vc");
+    expect(h.result.current.running).toBe(false);
+    expect(h.result.current.starting).toBe(false);
+  });
+
+  it("DSP 软停时界面显示空闲，RVC 一启动就能应用排队的下一个音色", async () => {
+    const start = deferred();
+    let status = { state: "running", worker_kind: "dsp" };
+    tauri.invoke.mockImplementation(async (cmd) => {
+      if (cmd === "engine_stop_vc") status = { ...status, state: "idle" };
+      if (cmd === "engine_start_vc") return start.promise;
+      return status;
+    });
+    const h = await mountEngine();
+    let first!: Promise<void>;
+    await act(async () => {
+      first = h.result.current.applyVoice();
+      await vi.advanceTimersByTimeAsync(0);
+      await h.result.current.refresh();
+    });
+    expect(h.result.current.running).toBe(false);
+    await act(async () => {
+      status = { state: "running", worker_kind: "rvc" };
+      start.resolve(status);
+      await first;
+      await h.result.current.applyVoice();
+    });
+    expect(tauri.invoke).toHaveBeenCalledWith("engine_swap_model");
+  });
+
+  it("热换失败后即使心跳没有切换消息也要清掉提示", async () => {
+    tauri.invoke.mockImplementation(async (cmd) => {
+      if (cmd === "engine_swap_model") throw new Error("swap failed");
+      return { state: "running", worker_kind: "rvc", function: "fx", message_code: "" };
+    });
+    const h = await mountEngine();
+    await act(async () => {
+      await expect(h.result.current.applyVoice()).rejects.toThrow("swap failed");
+    });
+    expect(h.result.current.running).toBe(true);
+    expect(h.result.current.starting).toBe(false);
+    expect(h.result.current.progress).toBeNull();
+  });
+
   it("start 在途：userStartPending 为真，awaitUserStart 拿到落定结果", async () => {
     const start = deferred<unknown>();
     baseInvoke(start);

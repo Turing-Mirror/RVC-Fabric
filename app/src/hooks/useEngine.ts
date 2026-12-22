@@ -19,6 +19,7 @@ import {
 } from "../lib/engine";
 import type { OutputMode } from "../components/Dock";
 import { getConfig } from "../lib/config";
+import { applyVoiceToEngine } from "../lib/voiceApply";
 import { t } from "../i18n/t";
 import { useI18n } from "../i18n";
 
@@ -61,6 +62,15 @@ export function useEngine() {
   // op 的 React 镜像：立起/落定都触发重渲染，让「停止」按钮在准备期就可见。
   const [startPending, setStartPending] = useState(false);
   const [swapHint, setSwapHint] = useState(false);
+  const swapRef = useRef<AbortController | null>(null);
+  const dspStopRef = useRef<Promise<EngineStatus> | null>(null);
+  const stopStream = useCallback(() => {
+    // 用户按停止或麦克风断开时，复用换音色已发出的软停，并取消后续启动。
+    swapRef.current?.abort();
+    swapRef.current = null;
+    setSwapHint(false);
+    return dspStopRef.current ?? stopVc(false);
+  }, []);
   const progressRef = useRef<number | null>(null);
   /** The stop started because the microphone bridge failed, while it runs. */
   const bridgeStopRef = useRef<Promise<void> | null>(null);
@@ -101,6 +111,8 @@ export function useEngine() {
   // 卸载时还有在途启动：等待者不能成孤儿，落定 idle 让它们干净收尾。
   useEffect(
     () => () => {
+      swapRef.current?.abort();
+      swapRef.current = null;
       const op = startOpRef.current;
       if (op && op.settled == null) settleStart(op, { state: "idle" });
     },
@@ -161,14 +173,6 @@ export function useEngine() {
           : raw;
       stateRef.current = String(st.state || "idle");
       progressRef.current = loadProgress(st);
-      if (
-        String(st.message_code || "") === "vc.swapping" ||
-        String(st.message_code || "") === "vc.swap_failed" ||
-        String(st.message_code || "") === "vc.running" ||
-        (st.state !== "running" && st.state !== "starting")
-      ) {
-        setSwapHint(false);
-      }
       setStatus(st);
       if (st.mic_bridge_error !== true) bridgeLatchRef.current = false;
       if (st.mic_bridge_error === true) {
@@ -176,7 +180,7 @@ export function useEngine() {
         // Stop it once, so the dock does not keep saying that voice changing is on.
         if (st.state === "running" && !bridgeLatchRef.current && !startOpRef.current) {
           bridgeLatchRef.current = true;
-          bridgeStopRef.current = stopVc(false)
+          bridgeStopRef.current = stopStream()
             .then(
               (stopped) => {
                 statusGenRef.current += 1;
@@ -207,7 +211,7 @@ export function useEngine() {
       if (gen !== statusGenRef.current) return;
       setLastError(String(e));
     }
-  }, [refreshProvision]);
+  }, [refreshProvision, stopStream]);
 
   useEffect(() => {
     if (!i18nReady) return;
@@ -347,6 +351,7 @@ export function useEngine() {
     const pendingOp = startOpRef.current;
     const stopping =
       running ||
+      swapRef.current != null ||
       startingRef.current ||
       (pendingOp != null && pendingOp.settled == null);
     // 「开启」意图在按下这一刻就认领：getConfig / 资源检查中间隔着好几个
@@ -419,7 +424,7 @@ export function useEngine() {
         startingRef.current = false;
         // 软停：只停音频流，worker 进程留下。force 会杀掉整棵 Python，
         // 下次开启还要再冷启动 torch/CUDA。
-        const st = await stopVc(false);
+        const st = await stopStream();
         if (pendingOp && pendingOp.settled == null) {
           settleStart(pendingOp, st.state ? st : { ...st, state: "idle" });
         }
@@ -481,7 +486,7 @@ export function useEngine() {
         setBusy(false);
       }
     }
-  }, [running, refresh, provision, settleStart]);
+  }, [running, refresh, provision, settleStart, stopStream]);
 
   /**
    * 用户亲手发起的变声启动还在等结果吗。`starting`/`status.state` 不行：
@@ -602,9 +607,33 @@ export function useEngine() {
     [],
   );
 
-  const noteSwap = useCallback(() => {
+  const applyVoice = useCallback(async () => {
+    // 连选时，上一轮的 refresh 已读到 running，React 可能还显示软停时的 idle。
+    if (!running && stateRef.current !== "running" && !userStartPending()) return;
+
+    const swap = new AbortController();
+    swapRef.current = swap;
     setSwapHint(true);
-  }, []);
+    try {
+      await applyVoiceToEngine({
+        userStartPending,
+        awaitUserStart,
+        stopDsp() {
+          dspStopRef.current = stopVc(false).finally(() => {
+            dspStopRef.current = null;
+          });
+          return dspStopRef.current;
+        },
+      }, swap.signal);
+    } finally {
+      // 同目标或派发失败时可能没有 vc.running 心跳，提示随请求一起结束。
+      if (swapRef.current === swap) {
+        swapRef.current = null;
+        setSwapHint(false);
+        await refresh();
+      }
+    }
+  }, [running, userStartPending, awaitUserStart, refresh]);
 
   const hinted: EngineStatus =
     swapHint && !isLoadPhase(status)
@@ -630,7 +659,7 @@ export function useEngine() {
     starting: starting || swapHint,
     busy,
     progress: loadProgress(hinted),
-    noteSwap,
+    applyVoice,
     lastError,
     reportError,
     userStartPending,

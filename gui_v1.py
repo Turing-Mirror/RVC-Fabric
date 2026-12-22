@@ -2535,14 +2535,13 @@ if __name__ == "__main__":
             try:
                 from tools.worker_protocol import write_status
 
-                dsp = bool(getattr(self, "dsp_only", False)) or str(
-                    getattr(self, "function", "") or ""
-                ) == "fx"
+                # status.json 合并写入，回到 RVC 时也要覆盖 DSP 留下的字段。
+                mode = self.function
+                dsp = self.dsp_only or mode == "fx"
                 fields.setdefault("worker_kind", "dsp" if dsp else "rvc")
+                fields.setdefault("dsp_only", dsp)
+                fields.setdefault("function", "fx" if dsp else mode)
                 fields.setdefault("voice_iso_error", getattr(self, "voice_iso_error", None))
-                if dsp:
-                    fields.setdefault("dsp_only", True)
-                    fields.setdefault("function", "fx")
                 write_status(**fields)
             except Exception:
                 traceback.print_exc()
@@ -4375,6 +4374,7 @@ if __name__ == "__main__":
             base["progress"] = 100
             base["worker_kind"] = "rvc"
             base["dsp_only"] = False
+            base["function"] = "vc"
             base["voice_iso_error"] = None
             try:
                 from tools.msg_codes import (

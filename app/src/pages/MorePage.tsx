@@ -11,6 +11,7 @@ import { openExternal } from "../lib/external";
 import { allLinks } from "../lib/links";
 import { tip } from "../lib/glossary";
 import {
+  isDspOnly,
   runtimeRecommendation,
   runtimeVariantLabel,
   statusTitle,
@@ -264,13 +265,9 @@ export function MorePage({
 
   const delay = Number(status?.real_delay_ms || status?.delay_ms || 0);
   const infer = Number(status?.infer_ms || 0);
-  const dsp =
-    status?.dsp_only === true ||
-    status?.function === "fx" ||
-    status?.worker_kind === "dsp";
   const latency =
     status?.state === "running"
-      ? dsp
+      ? isDspOnly(status)
         ? t("s.moreDelayDsp", { v0: delay, v1: infer })
         : t("s.4461ca9594", { v0: delay, v1: infer })
       : status?.worker_alive
